@@ -9,6 +9,7 @@ place (`/library/...`), never copied into the project.
 | `sfx/`      | Sound FX   | whooshes, clicks, risers, impacts… (`.mp3 .wav .ogg .m4a`)       |
 | `elements/` | Elements   | overlay art: PNGs with alpha, light leaks, textures, short loops |
 | `svg/`      | SVG        | vector animations authored by Claude (see CLAUDE.md conventions) |
+| `rive/`     | Rive       | `.riv` animations (bring your own; see `library/rive/README.md`) |
 | `fonts/`    | (Font editor) | `.ttf .otf .woff .woff2` — auto-registered, family = file name |
 | `presets/`  | (Inspector → Motion) | saved animation presets, one `.json` each |
 | `templates/`| Templates  | saved templates, one `.json` each, after the built-in ones    |

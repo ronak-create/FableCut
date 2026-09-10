@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Rive clips** — a first-class `rive` kind for `.riv` files. Preview and export
+  share the compositor path: the default artboard is sought to clip-local time
+  and drawn through an offscreen canvas. `@rive-app/canvas-advanced` is loaded
+  lazily from jsDelivr (not an npm dependency); offline, a toast and the clip is
+  skipped. Import, `+ URL`, MCP `fablecut_import_media`, and a **Rive** library
+  tab (`library/rive/`) all recognize `.riv`.
+
 ### Fixed
 - WebVTT caption import and export preserve literal ampersands and angle brackets instead of showing escapes or losing text. Import also decodes numeric references and quotes, skips decoded blank cues, and accepts leading blank lines before the header.
 

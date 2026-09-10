@@ -57,6 +57,7 @@ test("filenameFrom prefers Content-Disposition then the URL path", () => {
   assert.equal(kindFromName("hero.mov"), "video");
   assert.equal(kindFromName("whoosh.mp3"), "audio");
   assert.equal(kindFromName("sticker.svg"), "svg");
+  assert.equal(kindFromName("loop.riv"), "rive");
   assert.equal(kindFromName("notes.txt"), null);
 });
 

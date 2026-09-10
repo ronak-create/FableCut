@@ -668,7 +668,7 @@ const state = {
   webCodecs: false,      // VideoEncoder + Annex-B H.264 supported
   dirtyTimeline: true, gesture: false,
   workAreaPlay: false,   // when true, play + Home/End stay inside IN/OUT
-  binTab: "project",     // project | elements | sfx | svg | shapes
+  binTab: "project",     // project | elements | sfx | svg | rive | shapes
   disabledTracks: new Set(), // mirror of project.disabledTracks for fast lookup
   lockedTracks: new Set(),   // mirror of project.lockedTracks
   untargetedTracks: new Set(), // mirror of project.untargetedTracks
@@ -831,7 +831,8 @@ function toggleTrackTargeted(id) {
 const runtime = {
   clipEls: new Map(),   // clipId -> HTMLMediaElement
   clipGain: new Map(),  // clipId -> GainNode
-  mediaAux: new Map(),  // mediaId -> {img?, thumb?, svgText?, svgAnimated?}
+  mediaAux: new Map(),  // mediaId -> {img?, thumb?, svgText?, svgAnimated?, riveFile?}
+  riveInst: new Map(),  // clipId -> {canvas, renderer, artboard, anim?, sm?, mediaId}
   audioBufs: new Map(), // media src -> Promise<AudioBuffer> (waveforms + export mix); by file, so a relinked entry decodes its new one
   wavePeaks: new Map(), // mediaId -> {src, channels: Float32Array[], max: Float32Array} | Float32Array (legacy) | {src, pending}
   library: {},          // dir -> [{name, rel, src, size}] cached /api/library results
@@ -1267,7 +1268,7 @@ function localTimeForMedia(c, mediaTarget) {
 let toastTimer = null;
 /* A symbol that phones draw as a colour emoji. Desktop shows the character; the
    compact layouts show the icon compact.css has under the same name. */
-const GLYPHS = { play: "▶", pause: "⏸", folder: "📁", browse: "📂", audio: "🎵", svg: "✨", image: "🖼", video: "🎞", sfx: "🔊", piece: "🧩", warn: "⚠", get: "⬇" };
+const GLYPHS = { play: "▶", pause: "⏸", folder: "📁", browse: "📂", audio: "🎵", svg: "✨", rive: "◈", image: "🖼", video: "🎞", sfx: "🔊", piece: "🧩", warn: "⚠", get: "⬇" };
 const glyph = (name) => `<span class="gx gx-${name}">${GLYPHS[name]}</span>`;
 /** On a phone or tablet the same hint in touch words ("tap" for "click"; compact.js has the list). */
 const touchWords = (s) => (self.FableCutCompact && monCompact() ? FableCutCompact.words(s) : s);
@@ -1655,6 +1656,8 @@ function applyProject(data, opts = {}) {
   // clearing the maps — otherwise nodes stay wired to live track buses and leak.
   for (const id of new Set([...runtime.clipEls.keys(), ...runtime.clipGain.keys()]))
     releaseClipEl(id);
+  for (const inst of runtime.riveInst.values()) destroyRiveInst(inst);
+  runtime.riveInst.clear();
   if (runtime.audio) syncAudioGraphTracks();
   // Drop Source if its media vanished from the new document
   if (state.source.mediaId && !getMedia(state.source.mediaId)) clearSource();
@@ -2018,6 +2021,7 @@ function fieldInUse() {
  * Shared by importFiles, addLibraryItem and probeMissingMeta. */
 async function loadMediaMetadata(m) {
   if (m.kind === "svg") { await loadSvgMedia(m); return; }
+  if (m.kind === "rive") { await loadRiveMedia(m); return; }
   if (m.kind === "image") {
     const gen = runtime.projectGen;
     const img = await loadImage(m.src);
@@ -2037,6 +2041,10 @@ async function probeMissingMeta() {
   for (const m of project.media) {
     if (m.kind === "svg") {
       if (!runtime.mediaAux.get(m.id)?.svgText) { try { await loadMediaMetadata(m); changed = true; } catch { } }
+      continue;
+    }
+    if (m.kind === "rive") {
+      if (!runtime.mediaAux.get(m.id)?.riveFile) { try { await loadMediaMetadata(m); changed = true; } catch { } }
       continue;
     }
     if (m.kind !== "image" && (m.duration == null || isNaN(m.duration))) {
@@ -2300,6 +2308,7 @@ function mediaKindFromFile(file) {
   if (t.startsWith("image/")) return "image";
   const ext = (file.name.split(".").pop() || "").toLowerCase();
   if (ext === "svg") return "svg";
+  if (ext === "riv") return "rive";
   if (["mp4", "mov", "webm", "mkv", "m4v", "avi", "mpg", "mpeg"].includes(ext)) return "video";
   if (["mp3", "wav", "m4a", "aac", "ogg", "flac", "wma"].includes(ext)) return "audio";
   if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif"].includes(ext)) return "image";
@@ -3506,8 +3515,8 @@ els.binList.addEventListener("click", (e) => {
 });
 
 /* ═══════════════════ ASSET LIBRARY (./library on the server) ═══════════════
-   Read-only default assets in four tabs: Elements (overlay art), Sound FX,
-   SVG (Claude-authored vector animations), plus fonts consumed by the font
+   Read-only default assets in five tabs: Elements (overlay art), Sound FX,
+   SVG (vector animations), Rive (.riv), plus fonts consumed by the font
    editor. Files are used in place (src under /library/…) — never copied. */
 async function fetchLibrary(dir) {
   try { runtime.library[dir] = await (await fetch("/api/library?dir=" + dir)).json(); }
@@ -3516,6 +3525,7 @@ async function fetchLibrary(dir) {
 }
 function libKind(name) {
   if (/\.svg$/i.test(name)) return "svg";
+  if (/\.riv$/i.test(name)) return "rive";
   if (AUDIO_EXT.test(name)) return "audio";
   if (VIDEO_EXT.test(name)) return "video";
   if (IMAGE_EXT.test(name)) return "image";
@@ -3526,7 +3536,7 @@ function libKind(name) {
  * render a real thumbnail in both callers, so their icon is never actually
  * shown). Shared by renderBin and renderLibrary. */
 function mediaKindIcon(kind, other) {
-  return glyph(["audio", "svg", "image", "video"].includes(kind) ? kind : other);
+  return glyph(["audio", "svg", "rive", "image", "video"].includes(kind) ? kind : other);
 }
 /* Find-or-create the project media entry for a library file (dedup by src). */
 function mediaForLibraryItem(f) {
@@ -3548,6 +3558,9 @@ async function addLibraryItem(f, trackId, at) {
     if (m.kind === "video") grabThumb(m).catch(() => { });
   }
   if (m.kind === "svg" && !runtime.mediaAux.get(m.id)?.svgText) {
+    try { await loadMediaMetadata(m); } catch { }
+  }
+  if (m.kind === "rive" && !runtime.mediaAux.get(m.id)?.riveFile) {
     try { await loadMediaMetadata(m); } catch { }
   }
   if (m.kind === "image" && !runtime.mediaAux.get(m.id)?.img) {
@@ -3578,7 +3591,7 @@ function renderLibrary() {
   const dir = state.binTab;
   // a library listing that arrives after the user moved to a tab drawn elsewhere must not replace it
   if (dir === "project" || dir === "music" || dir === "shapes" || dir === "templates") return;
-  const files = runtime.library[dir] || [];
+  const files = (runtime.library[dir] || []).filter((f) => libKind(f.name));
   const focus = searchFocus();
   els.libList.innerHTML = "";
   if (dir === "sfx") {
@@ -3590,7 +3603,7 @@ function renderLibrary() {
     els.libList.appendChild(head);
   } else if (!files.length) {
     els.libList.innerHTML = `<div class="bin-empty">
-      <div class="bin-empty-icon">${glyph(dir === "sfx" ? "sfx" : dir === "svg" ? "svg" : "piece")}</div>
+      <div class="bin-empty-icon">${glyph(dir === "sfx" ? "sfx" : dir === "svg" ? "svg" : dir === "rive" ? "rive" : "piece")}</div>
       <p>No assets yet.</p>
       <p class="hint">Drop files into<br><b>library/${dir}/</b><br>— this list live-updates.</p></div>`;
     return;
@@ -4603,7 +4616,7 @@ function redo() {
 }
 
 function defaultTrackFor(kind) {
-  return kind === "audio" ? "A1" : kind === "svg" ? "V3" : "V1";
+  return kind === "audio" ? "A1" : (kind === "svg" || kind === "rive") ? "V3" : "V1";
 }
 /* ── Clip enable / lock / link ── Each acts on the selection's whole linked
    group, so picture and stems never end up in different states. */
@@ -5718,7 +5731,14 @@ function clipKeyframesHtml(c) {
   }
   return html + `</div>`;
 }
+function pruneRiveInsts() {
+  const live = new Set(project.clips.map((c) => c.id));
+  for (const [id, inst] of runtime.riveInst) {
+    if (!live.has(id)) { destroyRiveInst(inst); runtime.riveInst.delete(id); }
+  }
+}
 function rebuildClips() {
+  pruneRiveInsts();
   fitTrackHeights();
   const w = contentWidth(), pad = tlPad();
   els.tracksContent.style.width = w + "px";
@@ -5741,7 +5761,7 @@ function rebuildClips() {
     div.style.left = c.start * state.pps + "px";
     div.style.width = Math.max(8, c.duration * state.pps) + "px";
     let body = "";
-    if (c.kind === "video" && trackSizeShowsThumbs()) {
+    if ((c.kind === "video" || c.kind === "rive") && trackSizeShowsThumbs()) {
       const thumb = runtime.mediaAux.get(c.mediaId)?.thumb;
       if (thumb && thumb.startsWith("/api/")) { const tm = getMedia(c.mediaId); if (tm) loadServerThumb(tm, thumb); }
       if (thumb) body += `<div class="thumbs" style="background-image:url('${thumb}')"></div>`;
@@ -7195,8 +7215,9 @@ els.timelineScroll.addEventListener("drop", (e) => {
   const m = getMedia(mid); if (!m) return;
   const track = trackAtEvent(e), at = snapTime(timeAtEvent(e), null);
   // library assets may not be probed yet — addLibraryItem fills metadata first
-  if ((m.duration == null && m.kind !== "image" && m.kind !== "svg") ||
-    (m.kind === "svg" && !runtime.mediaAux.get(m.id)?.svgText))
+  if ((m.duration == null && m.kind !== "image" && m.kind !== "svg" && m.kind !== "rive") ||
+    (m.kind === "svg" && !runtime.mediaAux.get(m.id)?.svgText) ||
+    (m.kind === "rive" && !runtime.mediaAux.get(m.id)?.riveFile))
     addLibraryItem({ name: m.name, src: m.src }, track, at);
   else
     addClipFromMedia(m, track, at);
@@ -7465,7 +7486,7 @@ function renderInspector(lite) {
   }
   if (c.kind === "shape") html += shapeSectionHtml(c, p, row) + `<div class="insp-section"><h3>Look</h3>${slider("blur", 0, 40, 0.5, p.blur, "px")}${slider("shake", 0, 40, 0.5, p.shake, "px")}${slider("shakeSpeed", 1, 30, 0.5, p.shakeSpeed)}</div>`;
   if (c.kind === "comp") html += templateSectionHtml(c, row) + compSectionHtml(c, row);
-  if (c.kind === "video" || c.kind === "image" || c.kind === "svg" || c.kind === "comp") {
+  if (c.kind === "video" || c.kind === "image" || c.kind === "svg" || c.kind === "rive" || c.kind === "comp") {
     html += `<div class="insp-section"><h3>Layout</h3>
       ${sel("Fit", "fit", ["contain", "cover", "stretch", "none"], p.fit)}
       ${row("Crop L/R %", `<input type="number" data-k="cropL" min="0" max="95" value="${escapeHtml(p.cropL)}" style="max-width:58px">
@@ -7494,7 +7515,7 @@ function renderInspector(lite) {
       </div>`;
     }
   }
-  if (c.kind === "video" || c.kind === "image" || c.kind === "svg" || c.kind === "adjust" || c.kind === "comp") {
+  if (c.kind === "video" || c.kind === "image" || c.kind === "svg" || c.kind === "rive" || c.kind === "adjust" || c.kind === "comp") {
     html += `<div class="insp-section"><h3>Filter / Color</h3>
       ${sel("Preset", "filterPreset", Object.keys(FILTER_PRESETS), p.filterPreset)}
       ${slider("brightness", 0, 200, 1, p.brightness, "%")}
@@ -8927,6 +8948,8 @@ function getClipEl(c) {
 }
 function releaseClipEl(id) {
   stopLateVoice(id);   // a sound it was still playing late goes with it
+  const ri = runtime.riveInst.get(id);
+  if (ri) { destroyRiveInst(ri); runtime.riveInst.delete(id); }
   const el = runtime.clipEls.get(id);
   if (el) { try { el.pause(); el.src = ""; } catch { } runtime.clipEls.delete(id); }
   const chain = runtime.clipGain.get(id);
@@ -11728,7 +11751,7 @@ function syncMedia(from = null) {
   // Timeline lookahead grows with preview rate so wall-clock budget stays ≈VIDEO_PREFETCH_SEC.
   const prefetchTl = VIDEO_PREFETCH_SEC * Math.max(rate, 1);
   for (const c of mediaClips()) {
-    if (c.kind === "text" || c.kind === "image" || c.kind === "svg" || c.kind === "adjust") continue;
+    if (c.kind === "text" || c.kind === "image" || c.kind === "svg" || c.kind === "rive" || c.kind === "adjust") continue;
     const el = getClipEl(c); if (!el) continue;
     const enabled = clipRenders(c);
     const mt = mediaTimeAt(c, t);
@@ -12119,6 +12142,193 @@ async function prepareSvgFrame(c, t) {
     pruneSvgFrames(aux);
     aux.lastImg = img;
   } catch { }
+}
+
+/* ═════════════ RIVE (.riv) ═══════════════════════════════════════════════
+   Runtime is @rive-app/canvas-advanced, loaded lazily from jsDelivr the first
+   time a clip of kind "rive" is probed or drawn — same shape as MediaPipe
+   bgRemove. Not an npm dependency. Offline: toast and skip the clip. Preview
+   and export share this path: seek the artboard to clip-local time, paint
+   onto an offscreen canvas, then drawImage into the compositor. */
+const RIVE_CDN = "https://cdn.jsdelivr.net/npm/@rive-app/canvas-advanced@2.42.1";
+const riveRt = { rive: null, loading: null, failed: false };
+function riveWasmUrl(file) {
+  const n = String(file || "");
+  if (/fallback/i.test(n)) return RIVE_CDN + "/rive_fallback.wasm";
+  return RIVE_CDN + "/rive.wasm";
+}
+function ensureRive() {
+  if (riveRt.rive || riveRt.failed) return riveRt.loading || Promise.resolve();
+  if (!riveRt.loading) {
+    riveRt.loading = import(RIVE_CDN + "/canvas_advanced.mjs").then(async (mod) => {
+      const RiveCanvas = mod.default;
+      riveRt.rive = await RiveCanvas({ locateFile: (f) => riveWasmUrl(f) });
+    }).catch(() => {
+      riveRt.failed = true;
+      toast("Rive unavailable — couldn't load the runtime (offline?).");
+    });
+  }
+  return riveRt.loading;
+}
+function riveDelete(o) {
+  if (!o) return;
+  try { if (typeof o.delete === "function") o.delete(); } catch { }
+  try { if (typeof o.unref === "function") o.unref(); } catch { }
+}
+function destroyRiveInst(inst) {
+  if (!inst) return;
+  riveDelete(inst.anim);
+  riveDelete(inst.sm);
+  riveDelete(inst.artboard);
+  riveDelete(inst.renderer);
+  inst.anim = inst.sm = inst.artboard = inst.renderer = inst.smDef = null;
+}
+function riveArtboardSize(artboard) {
+  const b = artboard.bounds || {};
+  const w = Math.max(1, Math.round((b.maxX || 0) - (b.minX || 0)));
+  const h = Math.max(1, Math.round((b.maxY || 0) - (b.minY || 0)));
+  return { w: w || 500, h: h || 500 };
+}
+function seekRiveInst(inst, t) {
+  const rive = riveRt.rive;
+  if (!rive || !inst.artboard) return;
+  if (inst.anim) {
+    const d = Math.max(1e-4, inst.anim.duration || 1);
+    const loop = inst.anim.loopValue | 0;
+    let u = t;
+    if (loop === 0) u = Math.min(Math.max(0, t), d);
+    else if (loop === 2) {
+      const cycle = d * 2, m = ((t % cycle) + cycle) % cycle;
+      u = m <= d ? m : cycle - m;
+    } else u = ((t % d) + d) % d;
+    inst.anim.time = u;
+    inst.anim.apply(1);
+    inst.artboard.advance(0);
+    return;
+  }
+  if (inst.sm) {
+    if (t + 1e-4 < (inst.lastT || 0)) {
+      riveDelete(inst.sm);
+      inst.sm = new rive.StateMachineInstance(inst.smDef, inst.artboard);
+      inst.lastT = 0;
+    }
+    const dt = Math.max(0, t - (inst.lastT || 0));
+    if (dt > 0) {
+      inst.sm.advance(dt);
+      inst.artboard.advance(dt);
+    }
+    inst.lastT = t;
+  }
+}
+function paintRiveInst(inst) {
+  const rive = riveRt.rive;
+  if (!rive || !inst.renderer || !inst.artboard) return inst.canvas;
+  inst.renderer.clear();
+  inst.renderer.save();
+  inst.renderer.align(rive.Fit.contain, rive.Alignment.center, {
+    minX: 0, minY: 0, maxX: inst.canvas.width, maxY: inst.canvas.height,
+  }, inst.artboard.bounds);
+  inst.artboard.draw(inst.renderer);
+  inst.renderer.restore();
+  rive.resolveAnimationFrame();
+  return inst.canvas;
+}
+async function makeRiveInst(file, w, h) {
+  const rive = riveRt.rive;
+  const artboard = file.defaultArtboard();
+  if (!artboard) throw new Error("rive artboard");
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, w);
+  canvas.height = Math.max(1, h);
+  const renderer = rive.makeRenderer(canvas);
+  const inst = { canvas, renderer, artboard, anim: null, sm: null, smDef: null, lastT: 0, mediaId: null };
+  if (artboard.animationCount() > 0)
+    inst.anim = new rive.LinearAnimationInstance(artboard.animationByIndex(0), artboard);
+  else if (artboard.stateMachineCount() > 0) {
+    inst.smDef = artboard.stateMachineByIndex(0);
+    inst.sm = new rive.StateMachineInstance(inst.smDef, artboard);
+  }
+  return inst;
+}
+async function loadRiveMedia(m) {
+  await ensureRive();
+  if (riveRt.failed || !riveRt.rive) throw new Error("rive runtime");
+  const bytes = new Uint8Array(await (await fetch(m.src)).arrayBuffer());
+  const file = await riveRt.rive.load(bytes);
+  if (!file) throw new Error("rive load");
+  const artboard = file.defaultArtboard();
+  if (!artboard) { riveDelete(file); throw new Error("rive artboard"); }
+  const { w, h } = riveArtboardSize(artboard);
+  m.width = w; m.height = h;
+  let duration = 5;
+  if (artboard.animationCount() > 0) {
+    const anim = new riveRt.rive.LinearAnimationInstance(artboard.animationByIndex(0), artboard);
+    if (anim.duration > 0) duration = anim.duration;
+    riveDelete(anim);
+  }
+  riveDelete(artboard);
+  for (const [id, inst] of runtime.riveInst) {
+    if (inst.mediaId === m.id) { destroyRiveInst(inst); runtime.riveInst.delete(id); }
+  }
+  const aux = runtime.mediaAux.get(m.id) || {};
+  if (aux.riveFile && aux.riveFile !== file) riveDelete(aux.riveFile);
+  aux.riveFile = file;
+  runtime.mediaAux.set(m.id, aux);
+  m.duration = duration;
+  grabRiveThumb(m).catch(() => { });
+}
+async function ensureRiveClip(c) {
+  await ensureRive();
+  if (riveRt.failed || !riveRt.rive) return null;
+  let inst = runtime.riveInst.get(c.id);
+  if (inst && inst.mediaId !== c.mediaId) {
+    destroyRiveInst(inst);
+    runtime.riveInst.delete(c.id);
+    inst = null;
+  }
+  if (inst) return inst;
+  const m = getMedia(c.mediaId);
+  if (!m) return null;
+  if (!runtime.mediaAux.get(m.id)?.riveFile) {
+    try { await loadRiveMedia(m); } catch { return null; }
+  }
+  const file = runtime.mediaAux.get(m.id)?.riveFile;
+  if (!file) return null;
+  const w = Math.min(2048, m.width || 500);
+  const h = Math.min(2048, m.height || 500);
+  inst = await makeRiveInst(file, w, h);
+  inst.mediaId = m.id;
+  runtime.riveInst.set(c.id, inst);
+  return inst;
+}
+function getRiveCanvas(c, t) {
+  const inst = runtime.riveInst.get(c.id);
+  if (!inst || inst.mediaId !== c.mediaId) {
+    ensureRiveClip(c).then(() => { state.dirtyTimeline = true; }).catch(() => { });
+    return inst && inst.mediaId === c.mediaId ? inst.canvas : null;
+  }
+  seekRiveInst(inst, Math.max(0, mediaTimeAt(c, t)));
+  return paintRiveInst(inst);
+}
+async function prepareRiveFrame(c, t) {
+  const inst = await ensureRiveClip(c);
+  if (!inst) return;
+  seekRiveInst(inst, Math.max(0, mediaTimeAt(c, t)));
+  paintRiveInst(inst);
+}
+async function grabRiveThumb(m) {
+  await ensureRive();
+  const file = runtime.mediaAux.get(m.id)?.riveFile;
+  if (!file || !riveRt.rive) return;
+  const inst = await makeRiveInst(file, m.width || 160, m.height || 90);
+  seekRiveInst(inst, 0);
+  paintRiveInst(inst);
+  const c = document.createElement("canvas");
+  c.width = 160; c.height = 90;
+  c.getContext("2d").drawImage(inst.canvas, 0, 0, 160, 90);
+  destroyRiveInst(inst);
+  runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: c.toDataURL("image/jpeg", 0.6) });
+  renderBin(); state.dirtyTimeline = true;
 }
 
 /* ═════════════ AI BACKGROUND REMOVAL (MediaPipe selfie segmentation) ════════
@@ -13960,6 +14170,9 @@ function drawClipPicture(c, W, H, t, layered) {
   } else if (c.kind === "svg") {
     src = getSvgImage(c, t);
     if (src) { sw = src.naturalWidth || src.width; sh = src.naturalHeight || src.height; }
+  } else if (c.kind === "rive") {
+    src = getRiveCanvas(c, t);
+    if (src) { sw = src.width; sh = src.height; }
   } else if (c.kind === "video") {
     const frame = runtime.exportFrames && runtime.exportFrames.get(c.id);
     src = frame || getClipEl(c);
@@ -18808,6 +19021,7 @@ async function prepareFrameAssets(t) {
   for (const c of mediaClips()) {
     if (!activeAt(c, t) || !clipRenders(c)) continue;
     if (c.kind === "svg") await prepareSvgFrame(c, t);
+    if (c.kind === "rive") await prepareRiveFrame(c, t);
     if (c.props?.bgRemove && (c.kind === "video" || c.kind === "image")) {
       const el = c.kind === "video" ? getClipEl(c) : runtime.mediaAux.get(c.mediaId)?.img;
       if (el) { try { await requestMask(c.id, el, true); } catch { } }

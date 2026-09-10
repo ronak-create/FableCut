@@ -99,6 +99,7 @@ const MIME = {
   ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac",
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
   ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
+  ".riv": "application/octet-stream",
   ".ico": "image/x-icon",
   ".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2",
 };
@@ -256,6 +257,12 @@ if (process.env.FABLECUT_NO_FS_WATCH !== "1") {
 /* ── Helpers ── */
 function safeName(name) {
   return name.replace(/[^\w.\- ()\[\]]+/g, "_").slice(0, 120) || "file";
+}
+/* Keep README / .gitkeep in the folders (git + humans) but out of the UI tabs. */
+function isLibraryAsset(name) {
+  if (!name || name.startsWith(".")) return false;
+  if (/^(readme|license|licenses)(\.|$)/i.test(name)) return false;
+  return true;
 }
 function sendJSON(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -1185,7 +1192,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  /* API: default-asset library listing (./library/{sfx,elements,svg,fonts}) */
+  /* API: default-asset library listing (./library/{sfx,elements,svg,rive,fonts,presets,templates,workflows}) */
   if (p === "/api/library" && req.method === "GET") {
     const dir = url.searchParams.get("dir");
     if (!LIBRARY_SUBDIRS.includes(dir)) { sendJSON(res, 400, { error: "dir must be one of " + LIBRARY_SUBDIRS.join("|") }); return; }
@@ -1197,7 +1204,7 @@ const server = http.createServer(async (req, res) => {
           const full = path.join(d, f), r = rel ? rel + "/" + f : f;
           const st = fs.statSync(full);
           if (st.isDirectory()) walk(full, r);
-          else out.push({
+          else if (isLibraryAsset(f)) out.push({
             name: f, rel: r, size: st.size,
             src: "/library/" + dir + "/" + r.split("/").map(encodeURIComponent).join("/"),
           });

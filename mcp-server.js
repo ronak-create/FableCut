@@ -125,6 +125,7 @@ const KIND_BY_EXT = {
   ".mp4": "video", ".webm": "video", ".mov": "video", ".mkv": "video", ".m4v": "video", ".avi": "video",
   ".mp3": "audio", ".wav": "audio", ".ogg": "audio", ".m4a": "audio", ".aac": "audio", ".flac": "audio",
   ".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image", ".svg": "svg",
+  ".riv": "rive",
 };
 function ffprobeDuration(file) {
   try {
@@ -226,7 +227,7 @@ const TOOLS = [
   },
   {
     name: "fablecut_import_media",
-    description: "Import a media file into FableCut's media library and register it in the project. Pass a local absolute path (copied, including .svg) or an https:// URL (downloaded into ./media/; video/audio/image only — remote SVG is refused). The URL is never kept as the playback src — CORS would break export. Returns the created media entry (use its id in clips).",
+    description: "Import a media file into FableCut's media library and register it in the project. Pass a local absolute path (copied, including .svg / .riv) or an https:// URL (downloaded into ./media/; video/audio/image/rive — remote SVG is refused). The URL is never kept as the playback src — CORS would break export. Returns the created media entry (use its id in clips).",
     inputSchema: {
       type: "object",
       properties: { path: { type: "string", description: "Absolute path to a local file, or an https:// URL to download" } },
@@ -1370,7 +1371,7 @@ async function registerFile(target, kind, extra = {}) {
     name: extra.name || path.basename(target),
     kind,
     src: "/media/" + encodeURIComponent(path.basename(target)),
-    duration: kind === "image" || kind === "svg" ? undefined : ffprobeDuration(target),
+    duration: kind === "image" || kind === "svg" || kind === "rive" ? undefined : ffprobeDuration(target),
   };
   Object.assign(entry, infoForEntry(await probeFile(target), entry));
   if (extra.license) entry.license = extra.license;
@@ -1898,7 +1899,7 @@ async function callTool(name, args, attempt = 0) {
       const files = fs.existsSync(MEDIA_DIR)
         ? fs.readdirSync(MEDIA_DIR).filter((f) => fs.statSync(path.join(MEDIA_DIR, f)).isFile())
         : [];
-      const libSummary = ["sfx", "elements", "svg", "fonts"].map((d) => {
+      const libSummary = ["sfx", "elements", "svg", "rive", "fonts"].map((d) => {
         const dir = path.join(LIBRARY_DIR, d);
         const n = fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
         return `${d}: ${n}`;

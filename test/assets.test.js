@@ -161,3 +161,13 @@ test("inspector sliders advertise and handle Ctrl/Cmd-click reset", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   assert.match(html, /inspector label or slider/);
 });
+
+test("Rive is a first-class kind loaded from CDN, not npm", () => {
+  const app = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+  assert.match(app, /kind === "rive"/);
+  assert.match(app, /@rive-app\/canvas-advanced@2\.42\.1/);
+  assert.ok(fs.existsSync(path.join(ROOT, "library", "rive", "README.md")),
+    "library/rive/README.md should ship so the tab has somewhere to drop files");
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  assert.equal(pkg.dependencies?.["@rive-app/canvas-advanced"], undefined);
+});

@@ -20,6 +20,7 @@ const KIND_BY_EXT = {
   ".mp4": "video", ".webm": "video", ".mov": "video", ".mkv": "video", ".m4v": "video", ".avi": "video",
   ".mp3": "audio", ".wav": "audio", ".ogg": "audio", ".m4a": "audio", ".aac": "audio", ".flac": "audio",
   ".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image", ".svg": "svg",
+  ".riv": "rive",
 };
 const EXT_BY_MIME = {
   "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov",
@@ -198,7 +199,7 @@ function saveResponse(res, u, destDir, { signal, maxBytes, name: wanted }) {
   }
   if (!kind) {
     res.resume();
-    return Promise.reject(new Error("unsupported media type (need a video, audio, or image URL)"));
+    return Promise.reject(new Error("unsupported media type (need a video, audio, image, or Rive URL)"));
   }
   const declared = parseInt(res.headers["content-length"], 10);
   if (declared > maxBytes) {
