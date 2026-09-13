@@ -43,7 +43,9 @@ overwriting. On conflict, re-read, re-apply your change, and call it again.
 
 `fablecut_import_media` copies a local file into the project and registers it
 with its details read from the file: duration, resolution, frame rate, codecs,
-audio channels and size. `.riv` files become `kind: "rive"`. The compact view's MEDIA lines show them for every
+audio channels and size. `.riv` files become `kind: "rive"`. Optional
+`props.riveArtboard` / `props.riveAnimation` pick a named artboard and linear
+animation; omit them for the file default. The compact view's MEDIA lines show them for every
 file (plus tags, favorites and `uses:N`), so read them there instead of shelling
 out to ffprobe. Without ffprobe on the machine only the size is known at first;
 the open editor fills in duration and resolution, so check a field is there

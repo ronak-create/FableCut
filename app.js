@@ -87,6 +87,8 @@ const DEFAULT_PROPS = {
   boxW: 0, boxH: 0,                            // text box (px); 0 = hug content. Resize handles edit these.
   boxFit: false,                               // false = wrap at fixed fontSize; true = scale font to fit box
   vAlign: "middle",                            // top | middle | bottom — vertical align of the text block in the box
+  riveArtboard: "",                            // .riv artboard name; "" = file default
+  riveAnimation: "",                           // linear animation name; "" = first on that artboard
 };
 const ANIMATABLE = ["x", "y", "scale", "rotation", "opacity", "volume", "pan", "duck", "speed",
   "brightness", "contrast", "saturation", "hue", "blur", "grayscale", "sepia", "invert",
@@ -831,8 +833,8 @@ function toggleTrackTargeted(id) {
 const runtime = {
   clipEls: new Map(),   // clipId -> HTMLMediaElement
   clipGain: new Map(),  // clipId -> GainNode
-  mediaAux: new Map(),  // mediaId -> {img?, thumb?, svgText?, svgAnimated?, riveFile?}
-  riveInst: new Map(),  // clipId -> {canvas, renderer, artboard, anim?, sm?, mediaId}
+  mediaAux: new Map(),  // mediaId -> {img?, thumb?, svgText?, svgAnimated?, riveFile?, riveCatalog?}
+  riveInst: new Map(),  // clipId -> {canvas, renderer, artboard, anim?, sm?, mediaId, selKey}
   audioBufs: new Map(), // media src -> Promise<AudioBuffer> (waveforms + export mix); by file, so a relinked entry decodes its new one
   wavePeaks: new Map(), // mediaId -> {src, channels: Float32Array[], max: Float32Array} | Float32Array (legacy) | {src, pending}
   library: {},          // dir -> [{name, rel, src, size}] cached /api/library results
@@ -1168,6 +1170,11 @@ function applyInspectorReset(keys, channelWide) {
     else refused = !resetPropAtPlayhead(c, k) || refused;
   }
   if (refused) toast("Move the playhead over the clip to edit its keyframes");
+  if (keys.some((k) => k === "riveArtboard" || k === "riveAnimation")) {
+    if (keys.includes("riveArtboard")) c.props.riveAnimation = "";
+    releaseClipEl(c.id);
+    state.dirtyTimeline = true;
+  }
   scheduleSave();
   renderInspector();
 }
@@ -1658,6 +1665,7 @@ function applyProject(data, opts = {}) {
     releaseClipEl(id);
   for (const inst of runtime.riveInst.values()) destroyRiveInst(inst);
   runtime.riveInst.clear();
+  pruneRiveMedia();
   if (runtime.audio) syncAudioGraphTracks();
   // Drop Source if its media vanished from the new document
   if (state.source.mediaId && !getMedia(state.source.mediaId)) clearSource();
@@ -2876,6 +2884,7 @@ function removeMediaFromBin(m) {
   project.media = project.media.filter((x) => x.id !== m.id);
   for (const c of project.clips) if (c.mediaId === m.id) releaseClipEl(c.id);   // its players (and a sound still playing late) go too, as a deleted clip's do
   project.clips = project.clips.filter((c) => c.mediaId !== m.id);
+  pruneRiveMedia();
   // and its clips inside comps (and on the main timeline while a comp is open)
   project.comps = (project.comps || []).map((cp) => ({ ...cp, clips: (cp.clips || []).filter((c) => c.mediaId !== m.id) }));
   runtime.compGen = (runtime.compGen || 0) + 1;
@@ -4770,13 +4779,13 @@ function addClipFromMedia(m, trackId, at) {
   if (isTrackLocked(trackId)) { toast(`${trackId} is locked — unlock it to add clips`); return null; }
   pushUndo();
   const start = Math.max(0, at ?? state.time);
-  const duration = m.duration || 5;
   const name = m.name.replace(/\.[^.]+$/, "");
   const c = {
     id: "c_" + uid(), mediaId: m.id, kind, track: trackId,
-    start, in: 0, duration, name,
+    start, in: 0, duration: m.duration || 5, name,
     props: { ...DEFAULT_PROPS },
   };
+  if (kind === "rive") applyDefaultRiveSelection(c, m);
   project.clips.push(c);
   // Video+audio: picture on a V track; one linked stem per source channel on A-tracks.
   // Mute the video clip so audio isn't doubled. If channel count isn't known yet,
@@ -5732,9 +5741,9 @@ function clipKeyframesHtml(c) {
   return html + `</div>`;
 }
 function pruneRiveInsts() {
-  const live = new Set(project.clips.map((c) => c.id));
-  for (const [id, inst] of runtime.riveInst) {
-    if (!live.has(id)) { destroyRiveInst(inst); runtime.riveInst.delete(id); }
+  for (const id of riveOrphanInstIds(project.clips.map((c) => c.id), [...runtime.riveInst.keys()])) {
+    destroyRiveInst(runtime.riveInst.get(id));
+    runtime.riveInst.delete(id);
   }
 }
 function rebuildClips() {
@@ -7456,6 +7465,26 @@ function renderInspector(lite) {
       + (p.matte ? row("Matte track", `<select data-k="matteTrack">${opts(p.matteTrack)}</select>`, "matteTrack")
         + (clipMatte(c) ? "" : `<div class="insp-note">No video track above to take the matte from — pick one.</div>`) : "");
   };
+  if (c.kind === "rive") {
+    const cat = runtime.mediaAux.get(c.mediaId)?.riveCatalog;
+    const resolved = riveResolveSelection(cat, p.riveArtboard, p.riveAnimation);
+    const abNames = (cat?.artboards || []).map((a) => a.name);
+    if (p.riveArtboard && !abNames.includes(p.riveArtboard)) abNames.unshift(p.riveArtboard);
+    const animNames = (resolved.artboard?.animations || []).map((a) => a.name);
+    if (p.riveAnimation && !animNames.includes(p.riveAnimation)) animNames.unshift(p.riveAnimation);
+    const srcHint = resolved.animation
+      ? `${resolved.animation.duration.toFixed(2)}s · ${riveLoopLabel(resolved.animation.loop)}`
+      : (cat ? "No timeline-scrubbable animation" : "Loading…");
+    html += `<div class="insp-section"><h3>Rive</h3>
+      ${abNames.length
+        ? sel("Artboard", "riveArtboard", abNames, p.riveArtboard || resolved.artboard?.name || "")
+        : row("Artboard", `<span style="opacity:.75">${cat ? "None" : "Loading…"}</span>`)}
+      ${animNames.length
+        ? sel("Animation", "riveAnimation", animNames, p.riveAnimation || resolved.animation?.name || "")
+        : row("Animation", `<span style="opacity:.75">${cat ? "None" : "Loading…"}</span>`)}
+      ${row("Source", `<span style="opacity:.75">${srcHint}</span>`)}
+    </div>`;
+  }
   if (c.kind === "adjust") {
     html += `<div class="insp-section"><h3>Adjustment layer</h3>
       ${slider("opacity", 0, 1, 0.01, p.opacity)}
@@ -7757,6 +7786,20 @@ function renderInspector(lite) {
           saveLastTransition(side, c[key]);
           state.dirtyTimeline = true;
         }
+      }
+      else if (k === "riveArtboard" || k === "riveAnimation") {
+        c.props[k] = String(v);
+        if (k === "riveArtboard") {
+          const cat = runtime.mediaAux.get(c.mediaId)?.riveCatalog;
+          const ab = cat?.artboards?.find((a) => a.name === c.props.riveArtboard);
+          if (ab && !ab.animations.some((a) => a.name === c.props.riveAnimation))
+            c.props.riveAnimation = ab.animations[0]?.name || "";
+        }
+        releaseClipEl(c.id);
+        state.dirtyTimeline = true;
+        scheduleSave();
+        renderInspector();
+        return;
       }
       else if (ANIMATABLE.includes(k)) {
         if (!setAnimProp(c, k, v))
@@ -12148,8 +12191,59 @@ async function prepareSvgFrame(c, t) {
    Runtime is @rive-app/canvas-advanced, loaded lazily from jsDelivr the first
    time a clip of kind "rive" is probed or drawn — same shape as MediaPipe
    bgRemove. Not an npm dependency. Offline: toast and skip the clip. Preview
-   and export share this path: seek the artboard to clip-local time, paint
-   onto an offscreen canvas, then drawImage into the compositor. */
+   and export share this path: absolute-seek a named linear animation to
+   frame-quantized clip-local time, paint onto an offscreen canvas, then
+   drawImage into the compositor. State machines are catalogued only. */
+function riveQuantizeTime(t, fps) {
+  const f = fps > 0 ? fps : 30;
+  return Math.round(Number(t) * f) / f;
+}
+function riveLoopLabel(loop) {
+  const n = loop | 0;
+  return n === 2 ? "ping-pong" : n === 1 ? "loop" : "one-shot";
+}
+function riveMapAnimTime(t, duration, loopValue) {
+  const d = Math.max(1e-4, Number(duration) || 0);
+  const x = Number(t) || 0;
+  const loop = loopValue | 0;
+  if (loop === 0) return Math.min(Math.max(0, x), d);
+  if (loop === 2) {
+    const cycle = d * 2, m = ((x % cycle) + cycle) % cycle;
+    return m <= d ? m : cycle - m;
+  }
+  return ((x % d) + d) % d;
+}
+function riveResolveSelection(catalog, artboardName, animationName) {
+  const artboards = catalog && catalog.artboards;
+  if (!artboards || !artboards.length)
+    return { artboard: null, animation: null, fallback: false };
+  const wantAb = artboardName == null ? "" : String(artboardName);
+  const wantAn = animationName == null ? "" : String(animationName);
+  let fallback = false;
+  let artboard = wantAb ? artboards.find((a) => a.name === wantAb) : null;
+  if (!artboard) {
+    if (wantAb) fallback = true;
+    artboard = artboards.find((a) => a.name === catalog.defaultArtboard) || artboards[0];
+  }
+  const anims = artboard.animations || [];
+  let animation = wantAn ? anims.find((a) => a.name === wantAn) : null;
+  if (!animation) {
+    if (wantAn) fallback = true;
+    animation = anims[0] || null;
+  }
+  return { artboard, animation, fallback };
+}
+function riveSelectionKey(mediaId, artboard, animation) {
+  return String(mediaId || "") + "\0" + String(artboard || "") + "\0" + String(animation || "");
+}
+function riveOrphanInstIds(liveClipIds, instIds) {
+  const live = new Set(liveClipIds);
+  return instIds.filter((id) => !live.has(id));
+}
+function riveOrphanMediaIds(liveMediaIds, auxIds) {
+  const live = new Set(liveMediaIds);
+  return auxIds.filter((id) => !live.has(id));
+}
 const RIVE_CDN = "https://cdn.jsdelivr.net/npm/@rive-app/canvas-advanced@2.42.1";
 const riveRt = { rive: null, loading: null, failed: false };
 function riveWasmUrl(file) {
@@ -12189,36 +12283,82 @@ function riveArtboardSize(artboard) {
   const h = Math.max(1, Math.round((b.maxY || 0) - (b.minY || 0)));
   return { w: w || 500, h: h || 500 };
 }
+function riveCatalogFromFile(file) {
+  const artboards = [];
+  let defaultArtboard = "";
+  try {
+    const def = file.defaultArtboard();
+    if (def) { defaultArtboard = def.name || ""; riveDelete(def); }
+  } catch { }
+  const n = file.artboardCount ? file.artboardCount() : 0;
+  for (let i = 0; i < n; i++) {
+    let ab = null;
+    try { ab = file.artboardByIndex(i); } catch { continue; }
+    if (!ab) continue;
+    const animations = [];
+    const ac = ab.animationCount ? ab.animationCount() : 0;
+    for (let j = 0; j < ac; j++) {
+      let a = null;
+      try { a = ab.animationByIndex(j); } catch { continue; }
+      if (!a) continue;
+      animations.push({
+        name: a.name || "",
+        duration: a.duration > 0 ? a.duration : 0,
+        fps: a.fps > 0 ? a.fps : 60,
+        loop: a.loopValue | 0,
+      });
+    }
+    const stateMachines = [];
+    const sc = ab.stateMachineCount ? ab.stateMachineCount() : 0;
+    for (let j = 0; j < sc; j++) {
+      let sm = null;
+      try { sm = ab.stateMachineByIndex(j); } catch { continue; }
+      if (sm && sm.name) stateMachines.push(sm.name);
+    }
+    const { w, h } = riveArtboardSize(ab);
+    artboards.push({ name: ab.name || "", width: w, height: h, animations, stateMachines });
+    riveDelete(ab);
+  }
+  if (!defaultArtboard && artboards[0]) defaultArtboard = artboards[0].name;
+  return { defaultArtboard, artboards };
+}
+function riveFileArtboard(file, name) {
+  if (name) {
+    try {
+      const ab = file.artboardByName(name);
+      if (ab) return ab;
+    } catch { }
+  }
+  try { return file.defaultArtboard(); } catch { return null; }
+}
+function riveFileAnimDef(artboard, name) {
+  if (!artboard) return null;
+  if (name && artboard.animationByName) {
+    try {
+      const a = artboard.animationByName(name);
+      if (a) return a;
+    } catch { }
+  }
+  const n = artboard.animationCount ? artboard.animationCount() : 0;
+  for (let i = 0; i < n; i++) {
+    let a = null;
+    try { a = artboard.animationByIndex(i); } catch { continue; }
+    if (!a) continue;
+    if (!name || a.name === name) return a;
+  }
+  return n > 0 ? artboard.animationByIndex(0) : null;
+}
 function seekRiveInst(inst, t) {
-  const rive = riveRt.rive;
-  if (!rive || !inst.artboard) return;
+  if (!inst.artboard) return;
   if (inst.anim) {
-    const d = Math.max(1e-4, inst.anim.duration || 1);
-    const loop = inst.anim.loopValue | 0;
-    let u = t;
-    if (loop === 0) u = Math.min(Math.max(0, t), d);
-    else if (loop === 2) {
-      const cycle = d * 2, m = ((t % cycle) + cycle) % cycle;
-      u = m <= d ? m : cycle - m;
-    } else u = ((t % d) + d) % d;
-    inst.anim.time = u;
+    const d = inst.animDuration || inst.anim.duration || 1;
+    const loop = inst.animLoop ?? (inst.anim.loopValue | 0);
+    inst.anim.time = riveMapAnimTime(t, d, loop);
     inst.anim.apply(1);
     inst.artboard.advance(0);
     return;
   }
-  if (inst.sm) {
-    if (t + 1e-4 < (inst.lastT || 0)) {
-      riveDelete(inst.sm);
-      inst.sm = new rive.StateMachineInstance(inst.smDef, inst.artboard);
-      inst.lastT = 0;
-    }
-    const dt = Math.max(0, t - (inst.lastT || 0));
-    if (dt > 0) {
-      inst.sm.advance(dt);
-      inst.artboard.advance(dt);
-    }
-    inst.lastT = t;
-  }
+  inst.artboard.advance(0);
 }
 function paintRiveInst(inst) {
   const rive = riveRt.rive;
@@ -12233,22 +12373,65 @@ function paintRiveInst(inst) {
   rive.resolveAnimationFrame();
   return inst.canvas;
 }
-async function makeRiveInst(file, w, h) {
+function seekAndPaintRive(inst, sourceTime, fps) {
+  seekRiveInst(inst, riveQuantizeTime(Math.max(0, sourceTime), fps));
+  return paintRiveInst(inst);
+}
+function makeRiveInst(file, w, h, artboardName, animationName) {
   const rive = riveRt.rive;
-  const artboard = file.defaultArtboard();
+  const artboard = riveFileArtboard(file, artboardName);
   if (!artboard) throw new Error("rive artboard");
+  const size = riveArtboardSize(artboard);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, w);
-  canvas.height = Math.max(1, h);
+  canvas.width = Math.max(1, Math.min(2048, w || size.w));
+  canvas.height = Math.max(1, Math.min(2048, h || size.h));
   const renderer = rive.makeRenderer(canvas);
-  const inst = { canvas, renderer, artboard, anim: null, sm: null, smDef: null, lastT: 0, mediaId: null };
-  if (artboard.animationCount() > 0)
-    inst.anim = new rive.LinearAnimationInstance(artboard.animationByIndex(0), artboard);
-  else if (artboard.stateMachineCount() > 0) {
-    inst.smDef = artboard.stateMachineByIndex(0);
-    inst.sm = new rive.StateMachineInstance(inst.smDef, artboard);
+  const inst = {
+    canvas, renderer, artboard, anim: null, sm: null, smDef: null, lastT: 0,
+    mediaId: null, artboardName: artboard.name || artboardName || "",
+    animationName: animationName || "", animDuration: 0, animLoop: 0, selKey: "",
+  };
+  const def = riveFileAnimDef(artboard, animationName);
+  if (def) {
+    inst.anim = new rive.LinearAnimationInstance(def, artboard);
+    inst.animationName = def.name || animationName || "";
+    inst.animDuration = inst.anim.duration || def.duration || 0;
+    inst.animLoop = (inst.anim.loopValue ?? def.loopValue) | 0;
   }
+  inst.selKey = riveSelectionKey("", inst.artboardName, inst.animationName);
   return inst;
+}
+function applyDefaultRiveSelection(c, m) {
+  const sel = riveResolveSelection(runtime.mediaAux.get(m.id)?.riveCatalog, "", "");
+  if (sel.artboard) c.props.riveArtboard = sel.artboard.name;
+  if (sel.animation) {
+    c.props.riveAnimation = sel.animation.name;
+    if (sel.animation.duration > 0) c.duration = sel.animation.duration;
+  }
+}
+function riveNotifyFallback(c, sel) {
+  if (!sel.fallback) return;
+  const gotAb = sel.artboard?.name || "";
+  const gotAn = sel.animation?.name || "";
+  toast(`Rive selection missing — using ${gotAb || "default"} / ${gotAn || "none"}`);
+  c.props.riveArtboard = gotAb;
+  c.props.riveAnimation = gotAn;
+}
+function pruneRiveMedia() {
+  const live = project.media.filter((m) => m.kind === "rive").map((m) => m.id);
+  const held = [...runtime.mediaAux].filter(([, aux]) => aux.riveFile || aux.riveCatalog).map(([id]) => id);
+  for (const id of riveOrphanMediaIds(live, held)) {
+    const aux = runtime.mediaAux.get(id);
+    if (!aux) continue;
+    riveDelete(aux.riveFile);
+    aux.riveFile = aux.riveCatalog = null;
+  }
+}
+function riveClipSelKey(c) {
+  const sel = riveResolveSelection(
+    runtime.mediaAux.get(c.mediaId)?.riveCatalog, c.props?.riveArtboard, c.props?.riveAnimation);
+  return riveSelectionKey(c.mediaId, sel.artboard?.name || c.props?.riveArtboard || "",
+    sel.animation?.name || c.props?.riveAnimation || "");
 }
 async function loadRiveMedia(m) {
   await ensureRive();
@@ -12256,32 +12439,31 @@ async function loadRiveMedia(m) {
   const bytes = new Uint8Array(await (await fetch(m.src)).arrayBuffer());
   const file = await riveRt.rive.load(bytes);
   if (!file) throw new Error("rive load");
-  const artboard = file.defaultArtboard();
-  if (!artboard) { riveDelete(file); throw new Error("rive artboard"); }
-  const { w, h } = riveArtboardSize(artboard);
-  m.width = w; m.height = h;
-  let duration = 5;
-  if (artboard.animationCount() > 0) {
-    const anim = new riveRt.rive.LinearAnimationInstance(artboard.animationByIndex(0), artboard);
-    if (anim.duration > 0) duration = anim.duration;
-    riveDelete(anim);
-  }
-  riveDelete(artboard);
+  const catalog = riveCatalogFromFile(file);
+  const def = riveResolveSelection(catalog, "", "");
+  if (def.artboard) { m.width = def.artboard.width; m.height = def.artboard.height; }
+  else { m.width = m.width || 500; m.height = m.height || 500; }
+  m.duration = (def.animation && def.animation.duration > 0) ? def.animation.duration : 5;
   for (const [id, inst] of runtime.riveInst) {
     if (inst.mediaId === m.id) { destroyRiveInst(inst); runtime.riveInst.delete(id); }
   }
   const aux = runtime.mediaAux.get(m.id) || {};
   if (aux.riveFile && aux.riveFile !== file) riveDelete(aux.riveFile);
   aux.riveFile = file;
+  aux.riveCatalog = catalog;
   runtime.mediaAux.set(m.id, aux);
-  m.duration = duration;
+  for (const c of project.clips) {
+    if (c.kind === "rive" && c.mediaId === m.id)
+      riveNotifyFallback(c, riveResolveSelection(catalog, c.props?.riveArtboard, c.props?.riveAnimation));
+  }
   grabRiveThumb(m).catch(() => { });
 }
 async function ensureRiveClip(c) {
   await ensureRive();
   if (riveRt.failed || !riveRt.rive) return null;
+  const want = riveClipSelKey(c);
   let inst = runtime.riveInst.get(c.id);
-  if (inst && inst.mediaId !== c.mediaId) {
+  if (inst && (inst.mediaId !== c.mediaId || inst.selKey !== want)) {
     destroyRiveInst(inst);
     runtime.riveInst.delete(c.id);
     inst = null;
@@ -12292,37 +12474,39 @@ async function ensureRiveClip(c) {
   if (!runtime.mediaAux.get(m.id)?.riveFile) {
     try { await loadRiveMedia(m); } catch { return null; }
   }
-  const file = runtime.mediaAux.get(m.id)?.riveFile;
+  const aux = runtime.mediaAux.get(m.id);
+  const file = aux?.riveFile;
   if (!file) return null;
-  const w = Math.min(2048, m.width || 500);
-  const h = Math.min(2048, m.height || 500);
-  inst = await makeRiveInst(file, w, h);
+  const sel = riveResolveSelection(aux.riveCatalog, c.props?.riveArtboard, c.props?.riveAnimation);
+  riveNotifyFallback(c, sel);
+  const w = Math.min(2048, sel.artboard?.width || m.width || 500);
+  const h = Math.min(2048, sel.artboard?.height || m.height || 500);
+  inst = makeRiveInst(file, w, h, sel.artboard?.name || "", sel.animation?.name || "");
   inst.mediaId = m.id;
+  inst.selKey = riveSelectionKey(m.id, inst.artboardName, inst.animationName);
   runtime.riveInst.set(c.id, inst);
   return inst;
 }
 function getRiveCanvas(c, t) {
+  const want = riveClipSelKey(c);
   const inst = runtime.riveInst.get(c.id);
-  if (!inst || inst.mediaId !== c.mediaId) {
+  if (!inst || inst.mediaId !== c.mediaId || inst.selKey !== want) {
     ensureRiveClip(c).then(() => { state.dirtyTimeline = true; }).catch(() => { });
-    return inst && inst.mediaId === c.mediaId ? inst.canvas : null;
+    return null;
   }
-  seekRiveInst(inst, Math.max(0, mediaTimeAt(c, t)));
-  return paintRiveInst(inst);
+  return seekAndPaintRive(inst, mediaTimeAt(c, t), projectFps());
 }
-async function prepareRiveFrame(c, t) {
-  const inst = await ensureRiveClip(c);
-  if (!inst) return;
-  seekRiveInst(inst, Math.max(0, mediaTimeAt(c, t)));
-  paintRiveInst(inst);
+async function prepareRiveFrame(c) {
+  await ensureRiveClip(c);
 }
 async function grabRiveThumb(m) {
   await ensureRive();
-  const file = runtime.mediaAux.get(m.id)?.riveFile;
+  const aux = runtime.mediaAux.get(m.id);
+  const file = aux?.riveFile;
   if (!file || !riveRt.rive) return;
-  const inst = await makeRiveInst(file, m.width || 160, m.height || 90);
-  seekRiveInst(inst, 0);
-  paintRiveInst(inst);
+  const sel = riveResolveSelection(aux.riveCatalog, "", "");
+  const inst = makeRiveInst(file, 160, 90, sel.artboard?.name || "", sel.animation?.name || "");
+  seekAndPaintRive(inst, 0, 30);
   const c = document.createElement("canvas");
   c.width = 160; c.height = 90;
   c.getContext("2d").drawImage(inst.canvas, 0, 0, 160, 90);

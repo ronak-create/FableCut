@@ -1,0 +1,185 @@
+/* Unit tests for Rive catalogue selection, loop time-mapping, and cleanup
+   helpers in app.js. The runtime WASM path is browser-only; these functions
+   are pure and sliced out of the source the same way keyframes.test.js works. */
+"use strict";
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const path = require("node:path");
+const fs = require("node:fs");
+const { ROOT } = require("./helpers");
+
+const SRC = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+
+function slice(startMarker, endMarker) {
+  const a = SRC.indexOf(startMarker);
+  const b = SRC.indexOf(endMarker, a);
+  assert.ok(a >= 0, `start marker not found: ${startMarker}`);
+  assert.ok(b > a, `end marker not found after it: ${endMarker}`);
+  return SRC.slice(a, b);
+}
+
+const LOGIC = slice("function riveQuantizeTime(", "const RIVE_CDN =");
+const {
+  riveQuantizeTime, riveLoopLabel, riveMapAnimTime, riveResolveSelection,
+  riveSelectionKey, riveOrphanInstIds, riveOrphanMediaIds,
+} = new Function(`${LOGIC}\nreturn {
+  riveQuantizeTime, riveLoopLabel, riveMapAnimTime, riveResolveSelection,
+  riveSelectionKey, riveOrphanInstIds, riveOrphanMediaIds,
+};`)();
+
+const CAT = {
+  defaultArtboard: "Main",
+  artboards: [
+    {
+      name: "Main", width: 800, height: 450,
+      animations: [
+        { name: "Intro", duration: 1.2, fps: 60, loop: 0 },
+        { name: "Idle", duration: 2, fps: 60, loop: 1 },
+      ],
+      stateMachines: ["Hover"],
+    },
+    {
+      name: "Alt", width: 400, height: 400,
+      animations: [
+        { name: "Spin", duration: 0.8, fps: 30, loop: 2 },
+      ],
+      stateMachines: [],
+    },
+    {
+      name: "Empty", width: 100, height: 100,
+      animations: [],
+      stateMachines: ["OnlySM"],
+    },
+  ],
+};
+
+function seekSource(c, timelineT, fps) {
+  const speed = c.props?.speed || 1;
+  const local = Math.min(Math.max(0, timelineT - c.start), c.duration);
+  return riveQuantizeTime(c.in + local * speed, fps);
+}
+
+test("empty selection resolves to the default artboard and first animation", () => {
+  const sel = riveResolveSelection(CAT, "", "");
+  assert.equal(sel.fallback, false);
+  assert.equal(sel.artboard.name, "Main");
+  assert.equal(sel.animation.name, "Intro");
+});
+
+test("named artboard and animation resolve by name, never by index", () => {
+  const sel = riveResolveSelection(CAT, "Alt", "Spin");
+  assert.equal(sel.fallback, false);
+  assert.equal(sel.artboard.name, "Alt");
+  assert.equal(sel.animation.name, "Spin");
+  assert.equal(sel.animation.loop, 2);
+});
+
+test("missing names fall back to the default artboard / first animation", () => {
+  const sel = riveResolveSelection(CAT, "GoneBoard", "GoneAnim");
+  assert.equal(sel.fallback, true);
+  assert.equal(sel.artboard.name, "Main");
+  assert.equal(sel.animation.name, "Intro");
+});
+
+test("artboard change with a stale animation name falls back on that board", () => {
+  const sel = riveResolveSelection(CAT, "Alt", "Intro");
+  assert.equal(sel.fallback, true);
+  assert.equal(sel.artboard.name, "Alt");
+  assert.equal(sel.animation.name, "Spin");
+});
+
+test("artboard with no linear animation reports no scrubbable item", () => {
+  const sel = riveResolveSelection(CAT, "Empty", "");
+  assert.equal(sel.fallback, false);
+  assert.equal(sel.artboard.name, "Empty");
+  assert.equal(sel.animation, null);
+});
+
+test("missing catalogue is not a fallback", () => {
+  const sel = riveResolveSelection(null, "Main", "Intro");
+  assert.equal(sel.fallback, false);
+  assert.equal(sel.artboard, null);
+  assert.equal(sel.animation, null);
+});
+
+test("selection key changes when media, artboard, or animation changes", () => {
+  const a = riveSelectionKey("m1", "Main", "Intro");
+  assert.equal(a, riveSelectionKey("m1", "Main", "Intro"));
+  assert.notEqual(a, riveSelectionKey("m2", "Main", "Intro"));
+  assert.notEqual(a, riveSelectionKey("m1", "Alt", "Intro"));
+  assert.notEqual(a, riveSelectionKey("m1", "Main", "Idle"));
+});
+
+test("quantize snaps to project fps like animated SVG", () => {
+  assert.equal(riveQuantizeTime(0.2, 30), 0.2);
+  assert.equal(riveQuantizeTime(1.1, 30), Math.round(1.1 * 30) / 30);
+  assert.equal(riveQuantizeTime(0.8, 24), Math.round(0.8 * 24) / 24);
+  assert.equal(riveQuantizeTime(0.016, 0), Math.round(0.016 * 30) / 30);
+});
+
+test("one-shot clamps and holds the last frame", () => {
+  assert.equal(riveLoopLabel(0), "one-shot");
+  assert.equal(riveMapAnimTime(-0.2, 1.2, 0), 0);
+  assert.equal(riveMapAnimTime(0.5, 1.2, 0), 0.5);
+  assert.equal(riveMapAnimTime(1.2, 1.2, 0), 1.2);
+  assert.equal(riveMapAnimTime(3, 1.2, 0), 1.2);
+});
+
+test("loop wraps; ping-pong reflects", () => {
+  assert.equal(riveLoopLabel(1), "loop");
+  assert.ok(Math.abs(riveMapAnimTime(2.5, 2, 1) - 0.5) < 1e-12);
+  assert.ok(Math.abs(riveMapAnimTime(-0.25, 2, 1) - 1.75) < 1e-12);
+  assert.equal(riveLoopLabel(2), "ping-pong");
+  assert.ok(Math.abs(riveMapAnimTime(0.3, 0.8, 2) - 0.3) < 1e-12);
+  assert.ok(Math.abs(riveMapAnimTime(1.0, 0.8, 2) - 0.6) < 1e-12);
+  assert.ok(Math.abs(riveMapAnimTime(1.6, 0.8, 2)) < 1e-12);
+});
+
+test("non-sequential source times map independently (0.8 → 0.2 → 1.1)", () => {
+  const d = 1.2;
+  const times = [0.8, 0.2, 1.1].map((t) => riveMapAnimTime(riveQuantizeTime(t, 30), d, 0));
+  assert.deepEqual(times, [
+    riveMapAnimTime(riveQuantizeTime(0.8, 30), d, 0),
+    riveMapAnimTime(riveQuantizeTime(0.2, 30), d, 0),
+    riveMapAnimTime(riveQuantizeTime(1.1, 30), d, 0),
+  ]);
+  assert.ok(times[0] > times[1]);
+  assert.ok(times[2] > times[0]);
+});
+
+test("trim and static speed map through in + local×speed, then quantize", () => {
+  const c = { start: 4, in: 0.3, duration: 2, props: { speed: 2 } };
+  assert.equal(seekSource(c, 4, 30), riveQuantizeTime(0.3, 30));
+  assert.equal(seekSource(c, 5, 30), riveQuantizeTime(0.3 + 2, 30));
+  assert.equal(seekSource(c, 10, 30), riveQuantizeTime(0.3 + 4, 30));
+  const mapped = riveMapAnimTime(seekSource(c, 5, 30), 2, 1);
+  assert.ok(Math.abs(mapped - 0.3) < 1e-12);
+});
+
+test("speed-ramp source time is the integral of speed, then loop-mapped", () => {
+  // two holds: 3× for 1.1s, then 0.4× — same shape as the CLAUDE.md recipe.
+  const segs = [{ t: 0, v: 3 }, { t: 1.1, v: 3 }, { t: 1.3, v: 0.4 }];
+  const integral = (local) => {
+    let acc = 0, prevT = 0, prevV = segs[0].v;
+    for (const kf of segs) {
+      const t = Math.min(local, kf.t);
+      acc += ((prevV + kf.v) / 2) * (t - prevT);
+      prevT = kf.t; prevV = kf.v;
+      if (kf.t >= local) break;
+    }
+    if (local > prevT) acc += prevV * (local - prevT);
+    return acc;
+  };
+  const clipIn = 0.2;
+  const source = riveQuantizeTime(clipIn + integral(1.3), 30);
+  const u = riveMapAnimTime(source, 4, 1);
+  assert.ok(source > clipIn + 3);
+  assert.ok(u >= 0 && u < 4);
+});
+
+test("cleanup drops instances and File handles that left the project", () => {
+  assert.deepEqual(riveOrphanInstIds(["c1", "c2"], ["c1", "c2", "c_gone"]), ["c_gone"]);
+  assert.deepEqual(riveOrphanInstIds(["c1"], ["c1"]), []);
+  assert.deepEqual(riveOrphanMediaIds(["m_keep"], ["m_keep", "m_old"]), ["m_old"]);
+  assert.deepEqual(riveOrphanMediaIds(["m_a", "m_b"], ["m_b"]), []);
+});

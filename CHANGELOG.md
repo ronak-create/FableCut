@@ -9,8 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Rive clips** — a first-class `rive` kind for `.riv` files. Preview and export
-  share the compositor path: the default artboard is sought to clip-local time
-  and drawn through an offscreen canvas. `@rive-app/canvas-advanced` is loaded
+  share the compositor path: a named linear animation is sought to
+  frame-quantized clip-local time and drawn through an offscreen canvas.
+  Per-clip `props.riveArtboard` / `props.riveAnimation` select by name (empty =
+  file default artboard + first linear animation); the inspector exposes both
+  as dropdowns. One-shot / loop / ping-pong mapping is absolute (no Rive-owned
+  clock), so scrubbing and export match. `@rive-app/canvas-advanced` is loaded
   lazily from jsDelivr (not an npm dependency); offline, a toast and the clip is
   skipped. Import, `+ URL`, MCP `fablecut_import_media`, and a **Rive** library
   tab (`library/rive/`) all recognize `.riv`.

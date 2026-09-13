@@ -57,6 +57,7 @@
     textAnim: "none", wordRate: 0.15, highlightColor: "#ffd166", direction: "auto", count: 0, countDecimals: 0, countSeparator: "", boxW: 0, boxH: 0, boxFit: false, vAlign: "middle",
     anchorX: 0, anchorY: 0, trimStart: 0, trimEnd: 100, trimOffset: 0,
     autoOrient: false, motionBlur: 0, motionBlurSamples: 8, pathOffset: 0, pathAlign: "start",
+    riveArtboard: "", riveAnimation: "",
   };
 
   /* ── Timeline edits (patch ops split … crossfade) ──

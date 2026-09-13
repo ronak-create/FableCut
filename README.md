@@ -349,10 +349,12 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 
 **Rive clips**
 
-- A first-class `rive` clip kind for `.riv` files. The compositor seeks the
-  default artboard to clip-local time (preview and export share the path).
-  `@rive-app/canvas-advanced` is fetched from a CDN on first use — not an npm
-  dependency; offline, a toast and the clip is skipped.
+- A first-class `rive` clip kind for `.riv` files. Each clip picks an artboard
+  and a linear animation by name (`riveArtboard` / `riveAnimation`); the
+  compositor seeks that animation to frame-quantized clip-local time
+  (preview and export share the path). One-shot / loop / ping-pong come from
+  the file. `@rive-app/canvas-advanced` is fetched from a CDN on first use —
+  not an npm dependency; offline, a toast and the clip is skipped.
 
 **Remake a reference video**
 

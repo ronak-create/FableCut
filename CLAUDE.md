@@ -289,7 +289,7 @@ SVG, Shapes, Templates); a group remembers the tab last open in it.
 | `library/sfx/`      | **SFX** | 30 sound effects in `starter/` that ship with FableCut, plus the user's own (the tab also searches sound effects online — see "Music") |
 | `library/elements/` | **Elements** | overlay art: alpha PNGs, light leaks, textures, stickers |
 | `library/svg/`      | **SVG**      | animated vector graphics **you author** (convention below) |
-| `library/rive/`     | **Rive**     | `.riv` animations (default artboard; CDN runtime, see below) |
+| `library/rive/`     | **Rive**     | `.riv` animations (per-clip artboard + linear animation; CDN runtime, see below) |
 | `library/fonts/`    | font editor  | `.ttf/.otf/.woff/.woff2`, auto-registered, family name = file name; a variable font draws every `weight` |
 | `library/presets/`  | Inspector → Motion → Presets | saved animation presets, one `.json` each (see "Presets and templates") |
 | `library/templates/`| **Templates** | saved templates, one `.json` each, listed after the built-in ones |
@@ -379,25 +379,37 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
 
 Import a `.riv` file into `media/` (or drop one in `library/rive/`) and
 register it as `"kind": "rive"`. Place the clip on a video track (default **V3**,
-same as SVG). Preview and export share one compositor path: the file is sought to
-clip-local time, painted onto an offscreen canvas, then `drawImage`'d.
+same as SVG). Preview and export share one compositor path: a named linear
+animation is sought to clip-local time, painted onto an offscreen canvas, then
+`drawImage`'d.
 
 The runtime is **`@rive-app/canvas-advanced`**, loaded lazily from jsDelivr the
 first time a Rive clip is probed or drawn — same shape as MediaPipe `bgRemove`.
 It is **not** an npm dependency. Offline: a toast, and the clip is skipped.
 
-**Playback (basic):**
-1. Default artboard.
-2. First linear animation if the artboard has any (one-shot / loop / ping-pong
-   from the file). `in` is an offset into that animation, like video.
-3. Else the first state machine, advanced by delta time (recreated if time
-   jumps backward).
-4. Duration = that first animation's length, or **5 s** if the file is
-   state-machine-only. Size = artboard bounds.
+**Playback (linear animations only — exactly scrubbable):**
+1. Probe enumerates every artboard and its linear animations (name, duration,
+   FPS, loop mode) into runtime media metadata — not `project.json`.
+2. Each clip selects by **name**: `props.riveArtboard` and `props.riveAnimation`.
+   Empty / omitted = the file's default artboard and that board's first linear
+   animation (backward-compatible). Resolve by name, never index.
+3. If a named item disappears after the source file is replaced, the clip falls
+   back to that default and the UI toasts.
+4. Seek is absolute and frame-quantized to `project.fps` (same as animated SVG):
+   `sourceTime = mediaTimeAt(clip, t)` (honors `in`, `speed`, speed ramps), then
+   clamp / wrap / reflect for one-shot / loop / ping-pong. The engine sets
+   `animation.time` and `apply(1)` — it does **not** `advance(delta)` or run a
+   Rive-owned loop, so `0.8 → 0.2 → 1.1` yields the same frame either way.
+5. One-shots hold the final frame past the source duration; loops wrap; existing
+   clip length is preserved when you change the selection. New clips take the
+   selected animation's duration.
+6. Files with no linear animation still draw (bind pose) but are not
+   timeline-scrubbable. State-machine names may appear in probe metadata; they
+   are not offered as animations.
 
 Layout / filter / motion props work like SVG. No chroma key or `bgRemove` on
-Rive clips. Two clips of the same `.riv` at different times in one frame each
-get their own runtime instance.
+Rive clips. Two clips of the same `.riv` (or the same file with different
+artboard/animation selections) each get their own runtime instance.
 
 ## project.json schema
 
@@ -597,6 +609,12 @@ These are quick looks. For real grading use `props.grade` (see "Color" below).
 | `textPath` | — | set the title along a path: one shape item (`path`, `line`, `ellipse`, `rect`, `polygon`, `star`) whose outline is the baseline; more lines follow on parallel curves below it. See "Motion paths, motion blur and text on a path" |
 | `pathOffset` · `pathAlign` | 0 · "start" | where along the path the text sits (% of its length, keyframable, wraps on closed paths) · which end of the text sits there: start · center · end |
 | `fontCutSet` | (curated) | array of font family names cycled by `font-cut`, e.g. `["Anton","Bebas Neue","Archivo Black","Oswald"]`; each is auto-loaded |
+
+**Rive clips only** (`kind:"rive"`):
+| prop | default | notes |
+|---|---|---|
+| `riveArtboard` | "" | artboard name; `""` = the file's default artboard |
+| `riveAnimation` | "" | linear animation name on that artboard; `""` = the first linear animation. State machines are not selectable. Missing names fall back to those defaults. |
 
 **Title styles (one-tap cohesive looks).** Text clips created in the UI now
 rotate through curated styles so titles vary instead of all looking basic (the
@@ -2939,8 +2957,10 @@ rotate with normal props & keyframes; the SVG's own CSS animation plays on top,
 frame-accurately.
 
 **Rive overlay**: drop a `.riv` into `library/rive/` (or import into `media/`),
-register `{kind:"rive", src:"/library/rive/foo.riv"}`, clip on V2/V3. Plays the
-default artboard's first animation. Scale/move/grade like any visual clip.
+register `{kind:"rive", src:"/library/rive/foo.riv"}`, clip on V2/V3. Default is
+the file's default artboard + first linear animation; pick another with
+`props: {riveArtboard:"Hero", riveAnimation:"Intro"}`. Scale/move/grade like
+any visual clip.
 
 **Whoosh on a cut**: `whoosh-short.mp3` (0.45 s) from `library/sfx/starter/` on A2, starting
 0.22 s before the cut so it peaks on it.
