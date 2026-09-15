@@ -10,6 +10,10 @@ the runtime file here.
 Clips of kind `rive` play a named linear animation (inspector **Artboard** /
 **Animation**, or `props.riveArtboard` / `props.riveAnimation`). Empty props
 use the file's default artboard and that board's first linear animation.
-State machines are not timeline-scrubbable. Layout, filter and motion props
-work like SVG overlays. The runtime (`@rive-app/canvas-advanced`) is fetched
-from a CDN on first use — not an npm dependency.
+Click a `.riv` here (or a clip on the timeline) to edit view-model
+**data binding** fields in the inspector. Library selection writes
+`media.riveData` (defaults for new clips); a selected clip writes
+`props.riveData` (overrides). State machines
+are not timeline-scrubbable. Layout, filter and motion props work like SVG
+overlays. The runtime (`@rive-app/canvas-advanced`) is fetched from a CDN on
+first use — not an npm dependency.

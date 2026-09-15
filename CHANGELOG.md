@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Rive data binding** — clicking a Rive library item (or a rive clip) lists
+  the file's view-model fields in the inspector so strings, numbers, booleans,
+  colors and enums can be edited. Values persist as `props.riveData` (clip)
+  / `media.riveData` (defaults for new clips) and apply on the compositor path
+  (preview and export).
 - **Rive clips** — a first-class `rive` kind for `.riv` files. Preview and export
   share the compositor path: a named linear animation is sought to
   frame-quantized clip-local time and drawn through an offscreen canvas.

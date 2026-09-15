@@ -393,6 +393,9 @@ It is **not** an npm dependency. Offline: a toast, and the clip is skipped.
 2. Each clip selects by **name**: `props.riveArtboard` and `props.riveAnimation`.
    Empty / omitted = the file's default artboard and that board's first linear
    animation (backward-compatible). Resolve by name, never index.
+   View-model **data binding** fields are listed in the inspector when you click
+   a Rive library item or a rive clip. Persist overrides as `props.riveData`
+   (path → value). Lists, images, fonts, artboards, and triggers are not editable.
 3. If a named item disappears after the source file is replaced, the clip falls
    back to that default and the UI toasts.
 4. Seek is absolute and frame-quantized to `project.fps` (same as animated SVG):
@@ -473,7 +476,8 @@ artboard/animation selections) each get their own runtime instance.
       "fps": 29.97, "codec": "h264", "audioCodec": "aac", "audioChannels": 2, "sampleRate": 48000,
       "size": 45200000, "bitrate": 29300000, // probed from the file (read-only; see "Media management")
       "favorite": true, "tags": [ "interview", "day 1" ],   // optional: bin organization
-      "folderId": null },                    // optional: id of a folders[] entry
+      "folderId": null,                      // optional: id of a folders[] entry
+      "riveData": { "text": "LIVE" } },      // optional: view-model defaults for kind:"rive" (new clips copy these)
     { "id": "m_abd", "name": "intro.denoise-medium.flac", "kind": "audio", "src": "/media/intro.denoise-medium.flac",
       "derivedFrom": "m_abc", "denoise": "medium" }  // a noise-reduced copy of m_abc (see "Audio mix")
   ],
@@ -615,6 +619,7 @@ These are quick looks. For real grading use `props.grade` (see "Color" below).
 |---|---|---|
 | `riveArtboard` | "" | artboard name; `""` = the file's default artboard |
 | `riveAnimation` | "" | linear animation name on that artboard; `""` = the first linear animation. State machines are not selectable. Missing names fall back to those defaults. |
+| `riveData` | | map of data-binding **path → value** applied to the artboard's default view-model instance (string / number / boolean / `#rrggbb` / enum name). Nested properties use `/` (`"Header/title"`). The inspector lists whatever the `.riv` exposes. Media-level `media.riveData` is the default for new clips; clip `props.riveData` overrides. |
 
 **Title styles (one-tap cohesive looks).** Text clips created in the UI now
 rotate through curated styles so titles vary instead of all looking basic (the
@@ -2960,7 +2965,9 @@ frame-accurately.
 register `{kind:"rive", src:"/library/rive/foo.riv"}`, clip on V2/V3. Default is
 the file's default artboard + first linear animation; pick another with
 `props: {riveArtboard:"Hero", riveAnimation:"Intro"}`. Scale/move/grade like
-any visual clip.
+any visual clip. Click the library item (or the clip) to edit view-model
+fields in the inspector — persist them as `props.riveData`, e.g.
+`{riveData:{text:"LIVE"}}`.
 
 **Whoosh on a cut**: `whoosh-short.mp3` (0.45 s) from `library/sfx/starter/` on A2, starting
 0.22 s before the cut so it peaks on it.

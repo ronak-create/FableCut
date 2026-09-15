@@ -1834,8 +1834,10 @@ body.track-size-s .clip.selected {
   cursor: help;
 }
 
-.insp-row label.insp-reset:hover {
-  color: #cfc8ff;
+.insp-row.insp-rive-bind label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .insp-ctrls {

@@ -22,9 +22,15 @@ const LOGIC = slice("function riveQuantizeTime(", "const RIVE_CDN =");
 const {
   riveQuantizeTime, riveLoopLabel, riveMapAnimTime, riveResolveSelection,
   riveSelectionKey, riveOrphanInstIds, riveOrphanMediaIds,
+  riveNormalizeBindType, riveBindIsLeaf, riveColorToHex, riveHexToColor,
+  riveColorFromValue, riveGuessBindType, riveBindFieldsForArtboard,
+  riveResolvedBindData, riveSetBindData, riveClearBindKey, riveBindLabel,
 } = new Function(`${LOGIC}\nreturn {
   riveQuantizeTime, riveLoopLabel, riveMapAnimTime, riveResolveSelection,
   riveSelectionKey, riveOrphanInstIds, riveOrphanMediaIds,
+  riveNormalizeBindType, riveBindIsLeaf, riveColorToHex, riveHexToColor,
+  riveColorFromValue, riveGuessBindType, riveBindFieldsForArtboard,
+  riveResolvedBindData, riveSetBindData, riveClearBindKey, riveBindLabel,
 };`)();
 
 const CAT = {
@@ -37,6 +43,15 @@ const CAT = {
         { name: "Idle", duration: 2, fps: 60, loop: 1 },
       ],
       stateMachines: ["Hover"],
+      bindings: {
+        viewModel: "News",
+        properties: [
+          { path: "text", name: "text", type: "string", value: "BREAKING" },
+          { path: "live", name: "live", type: "boolean", value: true },
+          { path: "accent", name: "accent", type: "color", value: "#ff3366" },
+          { path: "Header/title", name: "title", type: "string", value: "City" },
+        ],
+      },
     },
     {
       name: "Alt", width: 400, height: 400,
@@ -182,4 +197,59 @@ test("cleanup drops instances and File handles that left the project", () => {
   assert.deepEqual(riveOrphanInstIds(["c1"], ["c1"]), []);
   assert.deepEqual(riveOrphanMediaIds(["m_keep"], ["m_keep", "m_old"]), ["m_old"]);
   assert.deepEqual(riveOrphanMediaIds(["m_a", "m_b"], ["m_b"]), []);
+});
+
+test("bind types normalize from strings, aliases, and C++ integers", () => {
+  assert.equal(riveNormalizeBindType("string"), "string");
+  assert.equal(riveNormalizeBindType("enumType"), "enum");
+  assert.equal(riveNormalizeBindType("viewModel"), "viewModel");
+  assert.equal(riveNormalizeBindType("ViewModel"), "viewModel");
+  assert.equal(riveNormalizeBindType(1), "string");
+  assert.equal(riveNormalizeBindType(6), "enum");
+  assert.equal(riveNormalizeBindType(8), "viewModel");
+  assert.equal(riveBindIsLeaf("string"), true);
+  assert.equal(riveBindIsLeaf("enumType"), true);
+  assert.equal(riveBindIsLeaf("viewModel"), false);
+  assert.equal(riveBindIsLeaf("list"), false);
+  assert.equal(riveBindIsLeaf("trigger"), false);
+});
+
+test("Rive colors round-trip through #rrggbb and unsigned ARGB", () => {
+  assert.equal(riveColorToHex(0xFF3366AA), "#3366aa");
+  assert.equal(riveColorToHex(-1), "#ffffff"); // 0xFFFFFFFF as signed
+  assert.equal(riveHexToColor("#3366aa") >>> 0, (0xFF3366AA) >>> 0);
+  assert.equal(riveHexToColor("#abc") >>> 0, (0xFFAABBCC) >>> 0);
+  assert.equal(riveColorFromValue("#ff0000") >>> 0, riveHexToColor("#ff0000"));
+  assert.equal(riveColorFromValue(0x80FF0000) >>> 0, 0x80FF0000 >>> 0);
+  assert.equal(riveGuessBindType("#ff3366"), "color");
+  assert.equal(riveGuessBindType("hello"), "string");
+  assert.equal(riveGuessBindType(true), "boolean");
+  assert.equal(riveGuessBindType(1.5), "number");
+});
+
+test("bind fields come from the resolved artboard's view-model catalog", () => {
+  const main = riveBindFieldsForArtboard(CAT, "Main");
+  assert.equal(main.length, 4);
+  assert.equal(main[0].path, "text");
+  const alt = riveBindFieldsForArtboard(CAT, "Alt");
+  assert.deepEqual(alt, []);
+  assert.deepEqual(riveBindFieldsForArtboard(null, "Main"), []);
+});
+
+test("resolved bind data overlays clip values on file defaults", () => {
+  const fields = riveBindFieldsForArtboard(CAT, "Main");
+  const merged = riveResolvedBindData(fields, { text: "LIVE", extra: 9 });
+  assert.equal(merged.text, "LIVE");
+  assert.equal(merged.live, true);
+  assert.equal(merged.accent, "#ff3366");
+  assert.equal(merged["Header/title"], "City");
+  assert.equal(merged.extra, 9);
+  const set = riveSetBindData({ text: "A" }, "live", false);
+  assert.equal(set.text, "A");
+  assert.equal(set.live, false);
+  assert.equal(riveClearBindKey(set, "text").live, false);
+  assert.equal(riveClearBindKey(set, "text").text, undefined);
+  assert.equal(riveClearBindKey({ text: "A" }, "text"), undefined);
+  assert.equal(riveBindLabel("Header/title"), "title");
+  assert.equal(riveBindLabel("text"), "text");
 });

@@ -671,6 +671,8 @@ const state = {
   dirtyTimeline: true, gesture: false,
   workAreaPlay: false,   // when true, play + Home/End stay inside IN/OUT
   binTab: "project",     // project | elements | sfx | svg | rive | shapes
+  libSelSrc: null,       // selected library file src (Rive tab → data-binding inspector)
+  libRiveArtboard: "",   // artboard name while inspecting a library .riv with no clip
   disabledTracks: new Set(), // mirror of project.disabledTracks for fast lookup
   lockedTracks: new Set(),   // mirror of project.lockedTracks
   untargetedTracks: new Set(), // mirror of project.untargetedTracks
@@ -1805,12 +1807,13 @@ function projectJSONHere() {
       ({ id, name, parentId: parentId || null, open: open !== false })),
     tracks: serializeTracks(),
     media: media.filter((m) => !m.transient).map((m) => {
-      const { id, name, kind, src, duration, width, height, folderId, derivedFrom, denoise } = m;
+      const { id, name, kind, src, duration, width, height, folderId, derivedFrom, denoise, riveData } = m;
       const mo = { id, name, kind, src, duration, width, height, folderId: folderId || null };
       for (const k of MediaLib.INFO_KEYS) if (m[k] != null) mo[k] = m[k];
       if (m.favorite === true) mo.favorite = true;
       if (m.tags && m.tags.length) mo.tags = m.tags.slice();
       if (derivedFrom) { mo.derivedFrom = derivedFrom; if (denoise) mo.denoise = denoise; }
+      if (riveData && typeof riveData === "object" && Object.keys(riveData).length) mo.riveData = riveData;
       const lic = FableCutMusic.cleanLicense(m.license);
       if (lic) mo.license = lic;
       return mo;
@@ -3638,6 +3641,8 @@ function renderLibrary() {
     const nameEl = item.querySelector(".bin-name");
     nameEl.textContent = f.name;
     nameEl.title = f.rel || f.name;
+    item.dataset.src = f.src;
+    item.classList.toggle("selected", f.src === state.libSelSrc);
     item.addEventListener("dragstart", (e) => {
       const m = mediaForLibraryItem(f);
       if (!m) { e.preventDefault(); return; }
@@ -3645,16 +3650,51 @@ function renderLibrary() {
       e.dataTransfer.effectAllowed = "copy";
     });
     item.addEventListener("dblclick", () => addLibraryItem(f, null, state.time));
-    item.querySelector(".lib-add").addEventListener("click", () => addLibraryItem(f, null, state.time));
+    item.querySelector(".lib-add").addEventListener("click", (e) => {
+      e.stopPropagation();
+      addLibraryItem(f, null, state.time);
+    });
+    item.addEventListener("click", (e) => {
+      if (e.target.closest(".lib-add, .lib-play")) return;
+      if (kind === "rive") selectLibraryRive(f);
+      else if (state.libSelSrc) {
+        state.libSelSrc = null;
+        syncLibSelection();
+        if (!state.selId) renderInspector();
+      }
+    });
     const play = item.querySelector(".lib-play");
-    if (play) play.addEventListener("click", () => toggleSfxPreview(f, play));
+    if (play) play.addEventListener("click", (e) => { e.stopPropagation(); toggleSfxPreview(f, play); });
     els.libList.appendChild(item);
   }
 }
 /* The bin's tabs: Project, Audio (Music, SFX) and Graphics (Elements, SVG,
-   Shapes, Templates); a group shows its own row of tabs and reopens the one
+   Rive, Shapes, Templates); a group shows its own row of tabs and reopens the one
    last used in it. */
 const binGroupTab = { audio: "music", graphics: "elements" };
+function syncLibSelection() {
+  if (!els.libList) return;
+  for (const item of els.libList.querySelectorAll(".lib-item[data-src]"))
+    item.classList.toggle("selected", item.dataset.src === state.libSelSrc);
+}
+async function selectLibraryRive(f) {
+  /* Library click always inspects the file (media.riveData defaults) — not the
+     timeline clips that happen to use it. Clip selection stays for timeline clicks. */
+  const prev = state.libSelSrc;
+  state.libSelSrc = f.src;
+  if (prev !== f.src) state.libRiveArtboard = "";
+  state.selIds = new Set();
+  state.selId = null;
+  const m = mediaForLibraryItem(f);
+  renderInspector();
+  syncLibSelection();
+  state.dirtyTimeline = true;
+  if (!m) return;
+  if (!runtime.mediaAux.get(m.id)?.riveCatalog) {
+    try { await loadRiveMedia(m); } catch { }
+  }
+  if (state.libSelSrc === f.src) renderInspector();
+}
 function setBinTab(tab) {
   if (tab !== state.binTab) musicPreviewStop();
   state.binTab = tab;
@@ -3678,6 +3718,7 @@ function setBinTab(tab) {
   else if (tab === "music") renderMusicTab();
   else if (tab === "templates") { renderTemplatesTab(); fetchSaved("templates").then(() => { if (state.binTab === "templates") renderTemplatesTab(); }); }
   else if (!isProj) fetchLibrary(tab).then(renderLibrary);
+  if (!state.selId) renderInspector();
 }
 
 /* ═══════════════════════════ MUSIC (Openverse) ═══════════════════════════ */
@@ -4785,7 +4826,13 @@ function addClipFromMedia(m, trackId, at) {
     start, in: 0, duration: m.duration || 5, name,
     props: { ...DEFAULT_PROPS },
   };
-  if (kind === "rive") applyDefaultRiveSelection(c, m);
+  if (kind === "rive") {
+    applyDefaultRiveSelection(c, m);
+    if (state.libSelSrc === m.src && state.libRiveArtboard)
+      c.props.riveArtboard = state.libRiveArtboard;
+    if (m.riveData && typeof m.riveData === "object" && Object.keys(m.riveData).length)
+      c.props.riveData = { ...m.riveData };
+  }
   project.clips.push(c);
   // Video+audio: picture on a V track; one linked stem per source channel on A-tracks.
   // Mute the video clip so audio isn't doubled. If channel count isn't known yet,
@@ -7349,13 +7396,18 @@ function setSelection(ids, primary) {
   state.selIds = new Set(ids);
   state.selId = primary !== undefined ? primary : ([...state.selIds].pop() ?? null);
   if (state.selId && !state.selIds.has(state.selId)) state.selIds.add(state.selId);
+  const c = getClip(state.selId);
+  if (c?.kind === "rive") state.libSelSrc = getMedia(c.mediaId)?.src || state.libSelSrc;
+  else if (c) state.libSelSrc = null;
   state.dirtyTimeline = true;
   renderInspector();
   syncBinSelectionFromTimeline();
+  syncLibSelection();
 }
 /* Plain call replaces the selection; {toggle:true} (ctrl/cmd/shift+click)
    adds/removes the clip from it. */
 function selectClip(id, opts) {
+  if (id == null) { state.libSelSrc = null; state.libRiveArtboard = ""; }
   if (opts && opts.toggle && id != null) {
     const s = new Set(state.selIds);
     state.transFocus = null;
@@ -7392,11 +7444,113 @@ function clipStatusBar(c) {
       linked ? "Video and audio move together — click to unlink (Ctrl/Cmd+L)" : "Click to relink with its audio (select both, Ctrl/Cmd+L)") : "") +
     `</div>`;
 }
+function riveColorInputValue(v) {
+  if (typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v.trim()))
+    return riveColorToHex(riveHexToColor(v));
+  return riveColorToHex(v);
+}
+function riveBindFieldRow(f, v) {
+  const path = String(f.path || "");
+  const label = escapeHtml(riveBindLabel(path) || path);
+  const type = riveNormalizeBindType(f.type);
+  const enc = escapeHtml(path);
+  let inner = "";
+  if (type === "boolean") {
+    inner = `<input type="checkbox" data-rive-path="${enc}" data-rive-type="boolean"${v ? " checked" : ""}>`;
+  } else if (type === "number" || type === "integer") {
+    const n = Number(v);
+    inner = `<input type="number" data-rive-path="${enc}" data-rive-type="${type}" step="${type === "integer" ? "1" : "any"}" value="${escapeHtml(Number.isFinite(n) ? n : 0)}">`;
+  } else if (type === "color") {
+    inner = `<input type="color" data-rive-path="${enc}" data-rive-type="color" value="${escapeHtml(riveColorInputValue(v))}">`;
+  } else if (type === "enum") {
+    const cur = String(v ?? "");
+    const opts = Array.isArray(f.values) ? f.values.map(String) : [];
+    const all = opts.includes(cur) || !cur ? opts : [cur, ...opts];
+    inner = `<select data-rive-path="${enc}" data-rive-type="enum">${all.map((o) =>
+      `<option value="${escapeHtml(o)}"${o === cur ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select>`;
+  } else {
+    inner = `<input type="text" data-rive-path="${enc}" data-rive-type="string" value="${escapeHtml(v ?? "")}">`;
+  }
+  return `<div class="insp-row insp-rive-bind"><label class="insp-reset" data-rive-reset="${enc}" title="${enc} — Ctrl-click restores the file default">${label}</label>${inner}</div>`;
+}
+function riveBindFieldsHtml(fields, data, loading) {
+  if (loading) return `<div class="insp-row"><label>Data</label><span style="opacity:.75">${escapeHtml(loading)}</span></div>`;
+  if (!fields.length) return "";
+  return fields.map((f) => riveBindFieldRow(f, data && Object.hasOwn(data, f.path) ? data[f.path] : f.value)).join("");
+}
+function wireRiveBindInspector(onChange, onReset) {
+  els.inspector.querySelectorAll("[data-rive-path]").forEach((input) => {
+    const path = input.dataset.rivePath;
+    const type = input.dataset.riveType;
+    const read = () => input.type === "checkbox" ? input.checked
+      : input.type === "number" ? parseFloat(input.value)
+        : input.value;
+    input.addEventListener("input", () => onChange(path, type, read()));
+    input.addEventListener("focus", () => pushUndo(), { once: true });
+  });
+  els.inspector.querySelectorAll("[data-rive-reset]").forEach((lab) => {
+    lab.addEventListener("click", (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      pushUndo();
+      onReset(lab.dataset.riveReset);
+    });
+  });
+}
+function renderLibraryRiveInspector(lite) {
+  const m = project.media.find((x) => x.src === state.libSelSrc && x.kind === "rive");
+  if (lite) return true;
+  if (!m) {
+    els.inspector.innerHTML = `<div class="insp-section"><h3>Rive</h3>
+      <div class="insp-row"><label>Data</label><span style="opacity:.75">Loading…</span></div></div>`;
+    renderKfGraphsPanel();
+    return true;
+  }
+  const cat = runtime.mediaAux.get(m.id)?.riveCatalog;
+  const abNames = (cat?.artboards || []).map((a) => a.name);
+  const abCur = state.libRiveArtboard || cat?.defaultArtboard || abNames[0] || "";
+  const fields = riveBindFieldsForArtboard(cat, abCur);
+  const data = riveResolvedBindData(fields, m.riveData);
+  const vmName = riveResolveSelection(cat, abCur, "").artboard?.bindings?.viewModel || "";
+  const onTimeline = project.clips.some((c) => c.mediaId === m.id && c.kind === "rive");
+  const hint = onTimeline
+    ? "Defaults for new clips from this file. Timeline clips keep their own overrides — select a clip to edit those."
+    : "Not on the timeline yet — data below is the default for new clips. Click ＋ to add one.";
+  const abRow = abNames.length
+    ? `<div class="insp-row"><label>Artboard</label><select data-lib-ab>${abNames.map((o) =>
+      `<option value="${escapeHtml(o)}"${o === abCur ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></div>`
+    : `<div class="insp-row"><label>Artboard</label><span style="opacity:.75">${cat ? "None" : "Loading…"}</span></div>`;
+  els.inspector.innerHTML = `<div class="insp-section"><h3>Rive — ${escapeHtml(m.name)}</h3>
+    <div class="insp-multi">${hint}</div>
+    ${abRow}
+    ${vmName ? `<div class="insp-row"><label>View model</label><span style="opacity:.75">${escapeHtml(vmName)}</span></div>` : ""}
+    ${riveBindFieldsHtml(fields, data, cat ? "" : "Loading…")}
+    ${cat && !fields.length ? `<div class="insp-row"><label>Data</label><span style="opacity:.75">No data-binding fields</span></div>` : ""}
+  </div>`;
+  const abSel = els.inspector.querySelector("[data-lib-ab]");
+  if (abSel) abSel.addEventListener("change", () => {
+    state.libRiveArtboard = abSel.value;
+    renderInspector();
+  });
+  wireRiveBindInspector((path, type, value) => {
+    m.riveData = riveSetBindData(m.riveData, path, value);
+    state.dirtyTimeline = true;
+    scheduleSave();
+  }, (path) => {
+    m.riveData = riveClearBindKey(m.riveData, path);
+    state.dirtyTimeline = true;
+    scheduleSave();
+    renderInspector();
+  });
+  renderKfGraphsPanel();
+  return true;
+}
 function renderInspector(lite) {
   if (!lite) window.dispatchEvent(new Event("fablecut:selection"));   // the compact tool bar follows it
   if (colorState.open && !lite) renderColorPage();
   const c = getClip(state.selId);
   if (!c) {
+    if (state.binTab === "rive" && state.libSelSrc && renderLibraryRiveInspector(lite)) return;
     els.inspector.innerHTML = `<div class="inspector-empty">Select a clip to edit its<br>transform, effects &amp; audio.</div>`;
     renderKfGraphsPanel();
     return;
@@ -7467,6 +7621,10 @@ function renderInspector(lite) {
   };
   if (c.kind === "rive") {
     const cat = runtime.mediaAux.get(c.mediaId)?.riveCatalog;
+    if (!cat) {
+      const m = getMedia(c.mediaId);
+      if (m) loadRiveMedia(m).catch(() => { });
+    }
     const resolved = riveResolveSelection(cat, p.riveArtboard, p.riveAnimation);
     const abNames = (cat?.artboards || []).map((a) => a.name);
     if (p.riveArtboard && !abNames.includes(p.riveArtboard)) abNames.unshift(p.riveArtboard);
@@ -7475,6 +7633,10 @@ function renderInspector(lite) {
     const srcHint = resolved.animation
       ? `${resolved.animation.duration.toFixed(2)}s · ${riveLoopLabel(resolved.animation.loop)}`
       : (cat ? "No timeline-scrubbable animation" : "Loading…");
+    const fields = riveBindFieldsForArtboard(cat, p.riveArtboard);
+    const bindMedia = getMedia(c.mediaId);
+    const bindData = riveResolvedBindData(fields, { ...(bindMedia?.riveData || {}), ...(c.props?.riveData || {}) });
+    const vmName = resolved.artboard?.bindings?.viewModel || "";
     html += `<div class="insp-section"><h3>Rive</h3>
       ${abNames.length
         ? sel("Artboard", "riveArtboard", abNames, p.riveArtboard || resolved.artboard?.name || "")
@@ -7483,7 +7645,11 @@ function renderInspector(lite) {
         ? sel("Animation", "riveAnimation", animNames, p.riveAnimation || resolved.animation?.name || "")
         : row("Animation", `<span style="opacity:.75">${cat ? "None" : "Loading…"}</span>`)}
       ${row("Source", `<span style="opacity:.75">${srcHint}</span>`)}
-    </div>`;
+      ${vmName ? row("View model", `<span style="opacity:.75">${escapeHtml(vmName)}</span>`) : ""}
+    </div>
+    ${fields.length || !cat ? `<div class="insp-section"><h3>Data</h3>
+      ${riveBindFieldsHtml(fields, bindData, cat ? "" : "Loading…")}
+    </div>` : ""}`;
   }
   if (c.kind === "adjust") {
     html += `<div class="insp-section"><h3>Adjustment layer</h3>
@@ -7983,6 +8149,19 @@ function renderInspector(lite) {
   bindTemplateControls(c);
   bindPresetControls(c);
   syncInspectorOffClip(c);
+  if (c.kind === "rive") {
+    const clip = c;
+    wireRiveBindInspector((path, type, value) => {
+      clip.props.riveData = riveSetBindData(clip.props.riveData, path, value);
+      state.dirtyTimeline = true;
+      scheduleSave();
+    }, (path) => {
+      clip.props.riveData = riveClearBindKey(clip.props.riveData, path);
+      state.dirtyTimeline = true;
+      scheduleSave();
+      renderInspector();
+    });
+  }
   renderKfGraphsPanel();
 }
 /* One listener for every slider: capture so preventDefault runs before the
@@ -12244,6 +12423,87 @@ function riveOrphanMediaIds(liveMediaIds, auxIds) {
   const live = new Set(liveMediaIds);
   return auxIds.filter((id) => !live.has(id));
 }
+/* Data-binding (View Model) helpers. Types may arrive as strings from the JS
+   enum or as the C++ integer. Leaf types are the ones the inspector can edit. */
+const RIVE_BIND_TYPE_BY_INT = ["none", "string", "number", "boolean", "color",
+  "list", "enum", "trigger", "viewModel", "integer", "listIndex", "image", "artboard", "font"];
+const RIVE_BIND_LEAVES = new Set(["string", "number", "integer", "boolean", "color", "enum"]);
+function riveNormalizeBindType(t) {
+  if (t == null) return "none";
+  if (typeof t === "number" || (typeof t === "string" && /^\d+$/.test(t)))
+    return RIVE_BIND_TYPE_BY_INT[t | 0] || "none";
+  const aliases = {
+    enumtype: "enum", enum: "enum", viewmodel: "viewModel", listindex: "listIndex",
+    assetimage: "image", image: "image", assetfont: "font", font: "font",
+  };
+  const low = String(t).toLowerCase();
+  return aliases[low] || (t === "viewModel" || t === "listIndex" ? t : low);
+}
+function riveBindIsLeaf(type) {
+  return RIVE_BIND_LEAVES.has(riveNormalizeBindType(type));
+}
+function riveColorToHex(n) {
+  const v = Number(n) >>> 0;
+  const r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+  const h = (x) => x.toString(16).padStart(2, "0");
+  return "#" + h(r) + h(g) + h(b);
+}
+function riveHexToColor(hex) {
+  const s = String(hex || "").trim().replace(/^#/, "");
+  let r = 0, g = 0, b = 0, a = 255;
+  if (s.length === 3) {
+    r = parseInt(s[0] + s[0], 16); g = parseInt(s[1] + s[1], 16); b = parseInt(s[2] + s[2], 16);
+  } else if (s.length === 8) {
+    a = parseInt(s.slice(0, 2), 16); r = parseInt(s.slice(2, 4), 16);
+    g = parseInt(s.slice(4, 6), 16); b = parseInt(s.slice(6, 8), 16);
+  } else if (s.length >= 6) {
+    r = parseInt(s.slice(0, 2), 16); g = parseInt(s.slice(2, 4), 16); b = parseInt(s.slice(4, 6), 16);
+  }
+  if (![r, g, b, a].every(Number.isFinite)) return 0xFF000000 >>> 0;
+  return ((a & 255) << 24 | (r & 255) << 16 | (g & 255) << 8 | (b & 255)) >>> 0;
+}
+function riveColorFromValue(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return v >>> 0;
+  if (typeof v === "string" && v.trim()) return riveHexToColor(v);
+  return 0xFF000000 >>> 0;
+}
+function riveGuessBindType(v) {
+  if (typeof v === "boolean") return "boolean";
+  if (typeof v === "number") return "number";
+  if (typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v.trim())) return "color";
+  return "string";
+}
+function riveBindFieldsForArtboard(catalog, artboardName) {
+  const sel = riveResolveSelection(catalog, artboardName, "");
+  const props = sel.artboard?.bindings?.properties;
+  return Array.isArray(props) ? props : [];
+}
+function riveResolvedBindData(properties, data) {
+  const out = {};
+  for (const p of properties || []) {
+    if (!p || !p.path) continue;
+    if (data && Object.hasOwn(data, p.path)) out[p.path] = data[p.path];
+    else if (p.value !== undefined) out[p.path] = p.value;
+  }
+  if (data) for (const [k, v] of Object.entries(data)) if (!Object.hasOwn(out, k)) out[k] = v;
+  return out;
+}
+function riveSetBindData(data, path, value) {
+  const next = { ...(data || {}) };
+  next[path] = value;
+  return next;
+}
+function riveClearBindKey(data, path) {
+  if (!data || !Object.hasOwn(data, path)) return data;
+  const next = { ...data };
+  delete next[path];
+  return Object.keys(next).length ? next : undefined;
+}
+function riveBindLabel(path) {
+  const s = String(path || "");
+  const i = s.lastIndexOf("/");
+  return i >= 0 ? s.slice(i + 1) : s;
+}
 const RIVE_CDN = "https://cdn.jsdelivr.net/npm/@rive-app/canvas-advanced@2.42.1";
 const riveRt = { rive: null, loading: null, failed: false };
 function riveWasmUrl(file) {
@@ -12273,9 +12533,11 @@ function destroyRiveInst(inst) {
   if (!inst) return;
   riveDelete(inst.anim);
   riveDelete(inst.sm);
+  riveDelete(inst.vmi);
+  riveDelete(inst.vm);
   riveDelete(inst.artboard);
   riveDelete(inst.renderer);
-  inst.anim = inst.sm = inst.artboard = inst.renderer = inst.smDef = null;
+  inst.anim = inst.sm = inst.vmi = inst.vm = inst.artboard = inst.renderer = inst.smDef = null;
 }
 function riveArtboardSize(artboard) {
   const b = artboard.bounds || {};
@@ -12316,7 +12578,9 @@ function riveCatalogFromFile(file) {
       if (sm && sm.name) stateMachines.push(sm.name);
     }
     const { w, h } = riveArtboardSize(ab);
-    artboards.push({ name: ab.name || "", width: w, height: h, animations, stateMachines });
+    const isDefault = defaultArtboard ? (ab.name || "") === defaultArtboard : artboards.length === 0;
+    const bindings = riveCatalogBindings(file, ab, isDefault);
+    artboards.push({ name: ab.name || "", width: w, height: h, animations, stateMachines, bindings });
     riveDelete(ab);
   }
   if (!defaultArtboard && artboards[0]) defaultArtboard = artboards[0].name;
@@ -12347,6 +12611,146 @@ function riveFileAnimDef(artboard, name) {
     if (!name || a.name === name) return a;
   }
   return n > 0 ? artboard.animationByIndex(0) : null;
+}
+function riveReadBindField(inst, localName, type) {
+  const t = riveNormalizeBindType(type);
+  try {
+    if (t === "string") {
+      const p = inst.string(localName);
+      return p ? String(p.value ?? "") : "";
+    }
+    if (t === "number" || t === "integer") {
+      const p = inst.number(localName);
+      const n = p ? Number(p.value) : 0;
+      return Number.isFinite(n) ? n : 0;
+    }
+    if (t === "boolean") {
+      const p = inst.boolean(localName);
+      return !!(p && p.value);
+    }
+    if (t === "color") {
+      const p = inst.color(localName);
+      return riveColorToHex(p ? p.value : 0);
+    }
+    if (t === "enum") {
+      const p = inst.enum(localName);
+      let values = [];
+      try { values = p && p.values ? [...p.values] : []; } catch { values = []; }
+      return { value: p ? String(p.value ?? "") : "", values };
+    }
+  } catch { }
+  return t === "boolean" ? false : t === "number" || t === "integer" ? 0 : "";
+}
+function riveFlattenBindProps(inst, prefix) {
+  if (!inst || typeof inst.getProperties !== "function") return [];
+  let list = [];
+  try { list = inst.getProperties() || []; } catch { return []; }
+  const out = [];
+  for (const p of list) {
+    const name = p && p.name ? String(p.name) : "";
+    if (!name) continue;
+    const type = riveNormalizeBindType(p.type);
+    const path = prefix ? prefix + "/" + name : name;
+    if (type === "viewModel") {
+      let nested = null;
+      try { nested = inst.viewModel(name); } catch { }
+      if (nested) out.push(...riveFlattenBindProps(nested, path));
+      continue;
+    }
+    if (!riveBindIsLeaf(type)) continue;
+    const field = { path, name, type };
+    const got = riveReadBindField(inst, name, type);
+    if (type === "enum" && got && typeof got === "object") {
+      field.value = got.value;
+      field.values = got.values || [];
+    } else {
+      field.value = got;
+    }
+    out.push(field);
+  }
+  return out;
+}
+function riveCatalogBindings(file, artboard, isDefault) {
+  const empty = { viewModel: "", properties: [] };
+  if (!file || !artboard) return empty;
+  let vm = null;
+  try { vm = file.defaultArtboardViewModel ? file.defaultArtboardViewModel(artboard) : null; } catch { vm = null; }
+  if (!vm && isDefault && file.viewModelCount) {
+    try { if (file.viewModelCount() > 0) vm = file.viewModelByIndex(0); } catch { }
+  }
+  if (!vm) return empty;
+  let inst = null;
+  try { inst = vm.defaultInstance ? vm.defaultInstance() : null; } catch { }
+  if (!inst) try { inst = vm.instance ? vm.instance() : null; } catch { }
+  const viewModel = vm.name || "";
+  const properties = inst ? riveFlattenBindProps(inst, "") : [];
+  riveDelete(inst);
+  riveDelete(vm);
+  return { viewModel, properties };
+}
+function riveWriteBind(vmi, path, type, value) {
+  if (!vmi || path == null || path === "") return false;
+  const t = riveNormalizeBindType(type) || riveGuessBindType(value);
+  try {
+    if (t === "string") {
+      const p = vmi.string(path);
+      if (!p) return false;
+      p.value = String(value ?? "");
+      return true;
+    }
+    if (t === "number" || t === "integer") {
+      const p = vmi.number(path);
+      if (!p) return false;
+      const n = Number(value);
+      p.value = Number.isFinite(n) ? n : 0;
+      return true;
+    }
+    if (t === "boolean") {
+      const p = vmi.boolean(path);
+      if (!p) return false;
+      p.value = !!value;
+      return true;
+    }
+    if (t === "color") {
+      const p = vmi.color(path);
+      if (!p) return false;
+      p.value = riveColorFromValue(value);
+      return true;
+    }
+    if (t === "enum") {
+      const p = vmi.enum(path);
+      if (!p) return false;
+      p.value = String(value ?? "");
+      return true;
+    }
+  } catch { }
+  return false;
+}
+function applyRiveBindData(inst, data, properties) {
+  if (!inst || !inst.vmi) return;
+  const resolved = riveResolvedBindData(properties, data);
+  const typeOf = (path) => {
+    const hit = (properties || []).find((p) => p.path === path);
+    return hit ? hit.type : riveGuessBindType(resolved[path]);
+  };
+  for (const [path, value] of Object.entries(resolved))
+    riveWriteBind(inst.vmi, path, typeOf(path), value);
+}
+function bindRiveViewModel(inst, file) {
+  if (!inst || !inst.artboard || !file) return;
+  let vm = null;
+  try { vm = file.defaultArtboardViewModel ? file.defaultArtboardViewModel(inst.artboard) : null; } catch { }
+  if (!vm && file.viewModelCount) {
+    try { if (file.viewModelCount() > 0) vm = file.viewModelByIndex(0); } catch { }
+  }
+  if (!vm) return;
+  let vmi = null;
+  try { vmi = vm.defaultInstance ? vm.defaultInstance() : null; } catch { }
+  if (!vmi) try { vmi = vm.instance ? vm.instance() : null; } catch { }
+  if (!vmi) { riveDelete(vm); return; }
+  try { inst.artboard.bindViewModelInstance(vmi); } catch { }
+  inst.vm = vm;
+  inst.vmi = vmi;
 }
 function seekRiveInst(inst, t) {
   if (!inst.artboard) return;
@@ -12399,6 +12803,7 @@ function makeRiveInst(file, w, h, artboardName, animationName) {
     inst.animLoop = (inst.anim.loopValue ?? def.loopValue) | 0;
   }
   inst.selKey = riveSelectionKey("", inst.artboardName, inst.animationName);
+  bindRiveViewModel(inst, file);
   return inst;
 }
 function applyDefaultRiveSelection(c, m) {
@@ -12457,6 +12862,9 @@ async function loadRiveMedia(m) {
       riveNotifyFallback(c, riveResolveSelection(catalog, c.props?.riveArtboard, c.props?.riveAnimation));
   }
   grabRiveThumb(m).catch(() => { });
+  const sel = getClip(state.selId);
+  if ((sel && sel.kind === "rive" && sel.mediaId === m.id) || state.libSelSrc === m.src)
+    renderInspector();
 }
 async function ensureRiveClip(c) {
   await ensureRive();
@@ -12494,6 +12902,10 @@ function getRiveCanvas(c, t) {
     ensureRiveClip(c).then(() => { state.dirtyTimeline = true; }).catch(() => { });
     return null;
   }
+  const aux = runtime.mediaAux.get(c.mediaId);
+  const fields = riveBindFieldsForArtboard(aux?.riveCatalog, c.props?.riveArtboard);
+  const m = getMedia(c.mediaId);
+  applyRiveBindData(inst, { ...(m?.riveData || {}), ...(c.props?.riveData || {}) }, fields);
   return seekAndPaintRive(inst, mediaTimeAt(c, t), projectFps());
 }
 async function prepareRiveFrame(c) {

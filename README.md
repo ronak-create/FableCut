@@ -353,8 +353,12 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   and a linear animation by name (`riveArtboard` / `riveAnimation`); the
   compositor seeks that animation to frame-quantized clip-local time
   (preview and export share the path). One-shot / loop / ping-pong come from
-  the file. `@rive-app/canvas-advanced` is fetched from a CDN on first use —
-  not an npm dependency; offline, a toast and the clip is skipped.
+  the file. Click a Rive library item or clip to edit **data-binding** fields
+  (view-model strings, numbers, booleans, colors, enums) in the inspector —
+  library selection stores `media.riveData` (defaults for new clips); clip
+  selection stores `props.riveData`. `@rive-app/canvas-advanced` is fetched from a
+  CDN on first use — not an npm dependency; offline, a toast and the clip is
+  skipped.
 
 **Remake a reference video**
 

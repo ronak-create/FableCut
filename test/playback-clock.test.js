@@ -232,7 +232,7 @@ test("switching to Source, or playing it, stops a timeline sound still finishing
 test("a late sound's entry goes when its clip is released, or Audio Hold pauses playback (the loop can sleep again)", () => {
   const calls = [];
   const env = {
-    runtime: { clipEls: new Map([["c_a", { pause() {}, src: "x" }]]), clipGain: new Map() }, disposeClipChain() {},
+    runtime: { clipEls: new Map([["c_a", { pause() {}, src: "x" }]]), clipGain: new Map(), riveInst: new Map() }, disposeClipChain() {},
     stopLateVoice(id) { calls.push(["stopLateVoice", id]); }, stopLateVoices() { calls.push(["stopLateVoices"]); },
     state: { playing: true, source: { playing: false }, exporting: false, rendering: false, audioHold: false },
     pauseSource() { calls.push(["pauseSource"]); }, syncPlayButton() {}, refreshAudioHold() {}, stopAudioHoldNodes() {},
@@ -275,7 +275,7 @@ test("removing a file from the bin releases its clips' players (and a sound stil
   const project = { media: [{ id: "m_a" }, { id: "m_b" }], clips: [{ id: "c1", mediaId: "m_a" }, { id: "c2", mediaId: "m_b" }], comps: [] };
   const env = {
     project, state: { compCtx: null, source: {} }, runtime: {}, SeqLib: { others: () => [] }, seqRoot: () => project,
-    pushUndo() {}, releaseClipEl(id) { released.push(id); }, clearSource() {}, renderBin() {}, scheduleSave() {}, renderInspector() {},
+    pushUndo() {}, releaseClipEl(id) { released.push(id); }, pruneRiveMedia() {}, clearSource() {}, renderBin() {}, scheduleSave() {}, renderInspector() {},
     toast() {}, openSequenceName: () => "Main",
   };
   // eslint-disable-next-line no-new-func
