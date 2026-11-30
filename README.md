@@ -317,7 +317,9 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   locks aspect). Inside a box, text wraps at the fixed font size by default;
   enable **Scale to fit** to shrink the font so the whole block fits. **V-align**
   (top / middle / bottom) places the text block vertically in the box. Set Box
-  W/H to `0` to return to hug-content sizing.
+  W/H to `0` to return to hug-content sizing. **Bg shape** (`bgShape`):
+  `lines` puts a pill behind each line (stacked lines join into one shape),
+  `box` one rounded box filling the text box, or the whole block without one.
 
 **Animated SVG clips**
 
