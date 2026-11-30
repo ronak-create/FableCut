@@ -13,8 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sequence holding only that part, framed on the subject, with a hook title,
   word-timed captions and, with `export`, a file in `exports/`. The source
   timeline is left as it was.
+- **One background box for a title.** A text clip's new **Bg shape** (`bgShape`)
+  set to **box** draws its background as a single rounded box: the text box
+  (`boxW` × `boxH`) when it has one, so a brand box or lower-third can be taller
+  than its text, else the whole block of lines. **lines** (the default) keeps a
+  pill per line.
 
 ### Fixed
+- **Text backgrounds no longer overlap on wrapped lines.** At usual line
+  heights each line's pill ran into the next, and with a see-through
+  background the overlap showed as a darker band across the text. Stacked
+  pills now meet halfway between the lines and are filled as one shape.
 - **An export no longer sits at 0% for good.** Fast export hands its frames
   only to encoder workers that have started. A worker that never ran (one held
   at its first line by a debugger attached to the tab, as test tools do) kept

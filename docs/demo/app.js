@@ -75,6 +75,7 @@ const DEFAULT_PROPS = {
   glow: 0, glowColor: "",                      // neon glow (glowColor defaults to fill)
   textAnim: "none", wordRate: 0.15, direction: "auto", highlightColor: "#ffd166",
   strokeWidth: 0, strokeColor: "#000000", bgColor: "#000000", bgOpacity: 0,
+  bgShape: "lines",                            // lines = a pill per line · box = one box (the text box, else the block)
   boxW: 0, boxH: 0,                            // text box (px); 0 = hug content. Resize handles edit these.
   boxFit: false,                               // false = wrap at fixed fontSize; true = scale font to fit box
   vAlign: "middle",                            // top | middle | bottom — vertical align of the text block in the box
@@ -7208,6 +7209,7 @@ function renderInspector(lite) {
       ${row("Stroke col.", `<input type="color" data-k="strokeColor" value="${p.strokeColor}">`, "", "strokeColor")}
       ${row("Bg color", `<input type="color" data-k="bgColor" value="${p.bgColor}">`, "", "bgColor")}
       ${slider("bgOpacity", 0, 1, 0.05, p.bgOpacity)}
+      ${sel("Bg shape", "bgShape", ["lines", "box"], p.bgShape === "box" ? "box" : "lines")}
       ${slider("textShadow", 0, 40, 1, p.textShadow)}
       ${slider("glow", 0, 100, 1, p.glow)}
       ${row("Glow color", `<input type="color" data-k="glowColor" value="${p.glowColor || p.color}">
@@ -15978,18 +15980,38 @@ function drawText(c, p, local) {
   }
   const shadowBlur = (p.textShadow === 0 ? 0 : (+p.textShadow || 12)) * size / 100;
 
-  // background pill per line (static — anchors the animated words)
+  // text background (static — anchors the animated words)
   if (p.bgOpacity > 0) {
     ctx2d.fillStyle = hexToRgba(p.bgColor || "#000", clamp(p.bgOpacity, 0, 1));
     const padX = size * 0.4, padY = size * 0.18, r = size * 0.28;
-    rawLines.forEach((ln, i) => {
-      if (!ln.trim()) return;
-      const w = lineWidths[i];
-      const y = y0 + i * lh;
-      ctx2d.beginPath();
-      ctx2d.roundRect(lineCx(i) - w / 2 - padX, y - lh / 2 - padY + lh * 0.08, w + padX * 2, lh + padY * 2 - lh * 0.16, r);
-      ctx2d.fill();
-    });
+    const half = (lh + padY * 2 - lh * 0.16) / 2; // a lone pill's half height
+    ctx2d.beginPath();
+    if (p.bgShape === "box") {
+      // one box: the text box when there is one, else the whole block plus padding
+      if (useBox) ctx2d.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, Math.min(r, boxW / 2, boxH / 2));
+      else ctx2d.roundRect(-blockW / 2 - padX, y0 - half, blockW + padX * 2, (nLines - 1) * lh + half * 2, r);
+    } else {
+      // a pill per line; where neighbours would overlap they meet halfway instead,
+      // and the whole shape is filled once, so no strip is painted twice
+      const pills = rawLines.map((ln, i) => {
+        if (!ln.trim()) return null;
+        const w = lineWidths[i];
+        return { l: lineCx(i) - w / 2 - padX, r: lineCx(i) + w / 2 + padX, y: y0 + i * lh };
+      });
+      const meet = half * 2 >= lh;
+      pills.forEach((q, i) => {
+        if (!q) return;
+        const up = meet ? pills[i - 1] : null, down = meet ? pills[i + 1] : null;
+        const top = up ? q.y - lh / 2 : q.y - half;
+        const bot = down ? q.y + lh / 2 : q.y + half;
+        // a corner a neighbour covers is square, so stacked pills read as one shape
+        const tl = up && up.l <= q.l + 1 ? 0 : r, tr = up && up.r >= q.r - 1 ? 0 : r;
+        const bl = down && down.l <= q.l + 1 ? 0 : r, br = down && down.r >= q.r - 1 ? 0 : r;
+        const rr = (v) => Math.min(v, (bot - top) / 2, (q.r - q.l) / 2);
+        ctx2d.roundRect(q.l, top, q.r - q.l, bot - top, [rr(tl), rr(tr), rr(br), rr(bl)]);
+      });
+    }
+    ctx2d.fill();
   }
 
   const fillFor = (y) => {

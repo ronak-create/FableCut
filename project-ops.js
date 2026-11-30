@@ -53,7 +53,7 @@
     text: "Title", fontSize: 72, color: "#ffffff", color2: "", font: "Segoe UI",
     bold: true, weight: 0, italic: false, uppercase: false, align: "center",
     letterSpacing: 0, lineHeight: 1.2, textShadow: 12, glow: 0, glowColor: "",
-    strokeWidth: 0, strokeColor: "#000", bgColor: "#000", bgOpacity: 0,
+    strokeWidth: 0, strokeColor: "#000", bgColor: "#000", bgOpacity: 0, bgShape: "lines",
     textAnim: "none", wordRate: 0.15, highlightColor: "#ffd166", direction: "auto", boxW: 0, boxH: 0, boxFit: false, vAlign: "middle",
     anchorX: 0, anchorY: 0, trimStart: 0, trimEnd: 100, trimOffset: 0,
     autoOrient: false, motionBlur: 0, motionBlurSamples: 8, pathOffset: 0, pathAlign: "start",
@@ -279,6 +279,7 @@
       if (p.motionBlurSamples != null && !(Number.isInteger(p.motionBlurSamples) && p.motionBlurSamples >= 2 && p.motionBlurSamples <= 32)) throw new Error(`${label}: props.motionBlurSamples is a whole number 2…32`);
       if (p.autoOrient != null && typeof p.autoOrient !== "boolean") throw new Error(`${label}: props.autoOrient is true or false`);
       if (p.pathAlign != null && !["start", "center", "end"].includes(p.pathAlign)) throw new Error(`${label}: props.pathAlign is start | center | end`);
+      if (p.bgShape != null && !["lines", "box"].includes(p.bgShape)) throw new Error(`${label}: props.bgShape is lines | box`);
       if (p.textPath != null) {
         if (c.kind !== "text") throw new Error(`${label}: textPath goes on text clips`);
         try { p.textPath = Motion.normalizeTextPath(p.textPath, true); } catch (err) { throw new Error(`${label}: props.${err.message}`); }
