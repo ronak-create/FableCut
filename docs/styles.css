@@ -743,8 +743,9 @@ h1, h2, h3 { font-weight: 600; margin: 0; }
   padding: 0; border: 0; background: transparent; color: #ededef; overflow: visible;
 }
 .demo-dlg::backdrop { background: rgb(5 5 7 / .78); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.demo-box { overflow: hidden; border-radius: var(--radius); border: 1px solid rgb(255 255 255 / .12); background: #000; }
-.demo-box video { width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.demo-box { overflow: hidden; border-radius: var(--radius); border: 1px solid rgb(255 255 255 / .12); background: #000 center / cover no-repeat; }
+.demo-box iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.demo-cap a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .demo-cap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 4px 0; font-size: 13.5px; color: rgb(255 255 255 / .62); }
 .demo-close {
   flex: none; display: inline-flex; align-items: center; gap: 6px;

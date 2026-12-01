@@ -647,15 +647,13 @@
 </footer>
 
 <dialog class="demo-dlg" id="demoDlg" aria-label="FableCut Studio demo">
-  <div class="demo-box">
-    <video controls playsinline preload="none" poster="./showcase/fablecut-studio-demo.jpg"
-           data-src="./showcase/fablecut-studio-demo.mp4">
-      Your browser cannot play this video.
-      <a href="./showcase/fablecut-studio-demo.mp4">Download the demo</a>.
-    </video>
+  <div class="demo-box" style="background-image:url(./showcase/fablecut-intro.jpg)">
+    <!-- YouTube loads only when the dialog opens (privacy-enhanced mode) -->
+    <iframe title="What is FableCut? (YouTube)" data-src="https://www.youtube-nocookie.com/embed/z7pV3ERCmTw?autoplay=1&amp;rel=0&amp;playsinline=1"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
   <div class="demo-cap">
-    <span>An agent cuts a reel in FableCut Studio over MCP, live. AI voice. Music: LoFi by prettyjohn1 (Pixabay).</span>
+    <span>Real FableCut Studio, real agent edits over MCP. <a href="https://youtu.be/z7pV3ERCmTw" target="_blank" rel="noopener">Watch on YouTube</a></span>
     <button class="demo-close" type="button" data-close><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Close</button>
   </div>
 </dialog>
