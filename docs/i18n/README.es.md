@@ -26,7 +26,7 @@
 
 </div>
 
-[![FableCut Studio demo](../showcase/fablecut-studio-demo-play.jpg)](https://fablecut.space/showcase/fablecut-studio-demo.mp4)
+[![What is FableCut? (YouTube)](../showcase/fablecut-intro-play.jpg)](https://youtu.be/z7pV3ERCmTw)
 
 FableCut es un editor de vídeo no lineal al estilo Premiere que funciona
 enteramente en tu navegador — y que expone toda su línea de tiempo como **un

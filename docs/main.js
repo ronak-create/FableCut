@@ -122,22 +122,25 @@
     }
   });
 
-  /* ── Demo reel in a dialog; the video only downloads when asked for ── */
+  /* ── Demo film in a dialog; YouTube only loads when asked for ── */
   var dlg = document.getElementById("demoDlg");
-  if (dlg && typeof dlg.showModal === "function") {
-    var video = dlg.querySelector("video");
+  var film = dlg && dlg.querySelector("iframe");
+  if (film && typeof dlg.showModal === "function") {
     document.querySelectorAll("[data-demo]").forEach(function (b) {
       b.addEventListener("click", function () {
-        if (!video.getAttribute("src")) video.src = video.getAttribute("data-src");
+        film.src = film.getAttribute("data-src");
         dlg.showModal();
-        var p = video.play();
-        if (p && p.catch) p.catch(function () { });
       });
     });
     dlg.addEventListener("click", function (e) {
       if (e.target === dlg || e.target.closest("[data-close]")) dlg.close();
     });
-    dlg.addEventListener("close", function () { video.pause(); });
+    dlg.addEventListener("close", function () { film.removeAttribute("src"); });
+  } else if (film) {
+    /* no <dialog> support: open the film on YouTube instead */
+    document.querySelectorAll("[data-demo]").forEach(function (b) {
+      b.addEventListener("click", function () { window.open("https://youtu.be/z7pV3ERCmTw", "_blank", "noopener"); });
+    });
   }
 
   /* ── Showcase reels: load when near, play while on screen, sound on ask ── */
