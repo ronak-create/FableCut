@@ -27,7 +27,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/ronak-create/FableCut/releases/download/v1.22.1/fablecut.mcpb",
-      "fileSha256": "4a92127cfb80e49b3a6dff3dd7d1cf1a5744e92864f078105faeaa8fae4fdcd9",
+      "fileSha256": "b2ada6869c3e7c58fc12b3340db42264122f9fda7e31532e64ba4229511dfeb2",
       "transport": {
         "type": "stdio"
       }
