@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.22.1] - 2026-12-03
+
+### Security
+- **Projects from other people are checked as they load.** A project file made for
+  it could run script in the editor when it was opened, or when its clips were
+  selected. Ids, kinds, colours, sizes and option names are now checked for the
+  characters markup is made of as a project, a saved template or preset, the Projects
+  list or a version is read (in an id they are replaced, in every reference to it too),
+  and the Inspector, the timeline and the dialogs escape every value they show. Names,
+  titles, notes and other written text are kept exactly as they are. Please update
+  before opening projects you didn't make yourself.
+
 ## [1.22.0] - 2026-11-30
 
 ### Added
@@ -1127,7 +1139,8 @@ the report in [#1](https://github.com/ronak-create/FableCut/issues/1) — thanks
 - Three control surfaces for AI agents: **MCP server**, direct `project.json`
   editing, and a **REST API** with live-reload over server-sent events.
 
-[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.22.0...HEAD
+[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.22.1...HEAD
+[1.22.1]: https://github.com/ronak-create/FableCut/compare/v1.22.0...v1.22.1
 [1.22.0]: https://github.com/ronak-create/FableCut/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/ronak-create/FableCut/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/ronak-create/FableCut/compare/v1.19.0...v1.20.0

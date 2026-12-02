@@ -2214,6 +2214,16 @@ user drops favourite takes on, cut into the edit from the Source monitor.
 
 ### Semantics
 
+- **Values are checked on load.** Kinds, option names and other values that aren't written
+  text never need quotes, angle brackets or backticks: the editor takes those characters out
+  as it reads a project. A key written with one of them is dropped with its value, and so is
+  a colour that isn't written as one (`#` and hex digits, `rgb()` / `hsl()`, or a single
+  word). A `width`, `height` or `fps` given as text becomes the number it
+  starts with, or is dropped when it starts with none. In an id those characters (and `&`,
+  `\`) each become another character instead, in every reference to it too: keep ids to
+  letters, digits, `_` and `-` and they never change. Written text (names, titles, notes,
+  tags, credits, `src`) is kept as it is.
+
 - Rendering order: V1 is drawn first, then V2, V3, … on top. SVG/image/text clips
   go on any V track (higher V lanes are handy overlay lanes). Add lanes with the
   timeline **+V** / **+A** buttons (or by listing them in `tracks`); up to 16 per kind.
