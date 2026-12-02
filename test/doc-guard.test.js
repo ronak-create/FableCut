@@ -76,6 +76,13 @@ test("every reference follows its id: the open sequence, collections, templates,
   assert.deepEqual([doc.media[0].name, doc.media[0].src, doc.clips[0].props.text, f[1].default, doc.sequences[1].name], ["m&1", "/media/a&b.mp4", "m&1", "m&1", "R&B"]);
 });
 
+test("a font that reads like an id stays a font; a key with markup in it goes with its value", () => {
+  const doc = clean({ media: [{ id: "L'Avenir", kind: "image" }], clips: [{ id: "c", mediaId: "L'Avenir", props: { font: "L'Avenir", fontCutSet: ["L'Avenir"], "it's": 1, size: 40 } }] });
+  assert.equal(doc.clips[0].mediaId, doc.media[0].id);
+  assert.notEqual(doc.media[0].id, "L'Avenir");
+  assert.deepEqual(doc.clips[0].props, { font: "L'Avenir", fontCutSet: ["L'Avenir"], size: 40 });
+});
+
 test("ids that differ still differ, keep their length, and a second cleaning changes nothing", () => {
   const ids = ["cut1", "cut&1", "cut'1", "cut<1", "cut\\1", "cut\n1", "c&ut1"];
   const doc = clean({ sequences: ids.map((id) => ({ id, name: id })) }), got = doc.sequences.map((s) => s.id);

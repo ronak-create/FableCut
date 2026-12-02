@@ -54,8 +54,9 @@
   }
   function text(v, k, ids) {
     if (PROSE.has(k)) return v;
+    if (/^font/i.test(k)) return strip(v, IN_FONT);         // never a reference, even when an id reads the same
     if (IDS.has(k) || /Tracks$/.test(k) || ids.has(v)) return word(v);
-    return strip(v, WORDS.has(k) ? IN_WORD : /^font/i.test(k) ? IN_FONT : MARKUP);
+    return strip(v, WORDS.has(k) ? IN_WORD : MARKUP);
   }
   function walk(o, key, depth, ids) {
     if (!o || typeof o !== "object") return;

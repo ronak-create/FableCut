@@ -2216,7 +2216,8 @@ user drops favourite takes on, cut into the edit from the Source monitor.
 
 - **Values are checked on load.** Ids, kinds, colours, option names and sizes never
   need quotes, angle brackets or backticks: the editor takes those characters out of them
-  as it reads a project, and drops a colour it can't read. In an id those characters (and
+  as it reads a project, and drops a colour it can't read, or a key written with one of
+  them, with its value. In an id those characters (and
   `&`, `\`) each become another character instead, in every reference to it too: keep ids to
   letters, digits, `_` and `-` and they never change. Written text (names, titles, notes,
   tags, credits, `src`) is kept as it is.
