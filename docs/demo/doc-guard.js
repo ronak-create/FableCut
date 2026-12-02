@@ -36,26 +36,41 @@
   const DEPTH = 60;
 
   const strip = (s, re) => s.replace(re, "");
-  /** The same cleaning for an id and for every reference to it: one character for one (a braille pattern per
-      code), so they still match, keep their length, and never fall together with another id. */
-  const word = (s) => s.replace(IN_WORD, (c) => String.fromCharCode(0x2800 + c.charCodeAt(0)));
+  /** One character for one (a braille pattern per code, or the same place in a later block), so an id keeps its length. */
+  const word = (s, block = 0x2800) => s.replace(IN_WORD, (c) => String.fromCharCode(block + c.charCodeAt(0)));
 
   function clean(doc) {
-    const ids = new Set();
-    unsafeIds(doc, ids, 0);
+    const ids = new Map(), taken = new Set();                // id as written → as loaded · every id the document has
+    allIds(doc, taken, 0);
+    ids.taken = taken;
+    for (const id of [...taken]) rename(id, ids);            // first, so that a reference is found under any key
     walk(doc, "", 0, ids);
     return doc;
   }
-  /** The ids that will change, so that a reference is found under any key. */
-  function unsafeIds(o, ids, depth) {
+  function allIds(o, taken, depth) {
     if (!o || typeof o !== "object" || depth > DEPTH) return;
-    if (!Array.isArray(o) && typeof o.id === "string" && word(o.id) !== o.id) ids.add(o.id);
-    for (const k of Object.keys(o)) unsafeIds(o[k], ids, depth + 1);
+    if (!Array.isArray(o) && typeof o.id === "string") taken.add(o.id);
+    for (const k of Object.keys(o)) allIds(o[k], taken, depth + 1);
+  }
+  /** An id, or a reference to one: the same answer for both, and never another item's id. */
+  function rename(s, ids) {
+    if (ids.has(s)) return ids.get(s);
+    let to = word(s);
+    if (to === s) return s;
+    for (let block = 0x2900; ids.taken.has(to) && block < 0xd800; block += 0x100) to = word(s, block);
+    ids.taken.add(to);
+    ids.set(s, to);
+    return to;
+  }
+  function target(s, ids) {                                  // "<clip id>:<path>"
+    const i = s.indexOf(":");
+    return i < 0 ? rename(s, ids) : rename(s.slice(0, i), ids) + word(s.slice(i));
   }
   function text(v, k, ids) {
     if (PROSE.has(k)) return v;
     if (/^font/i.test(k)) return strip(v, IN_FONT);         // never a reference, even when an id reads the same
-    if (IDS.has(k) || /Tracks$/.test(k) || ids.has(v)) return word(v);
+    if (k === "targets") return target(v, ids);
+    if (IDS.has(k) || /Tracks$/.test(k) || ids.has(v)) return rename(v, ids);
     return strip(v, WORDS.has(k) ? IN_WORD : MARKUP);
   }
   function walk(o, key, depth, ids) {
@@ -65,10 +80,10 @@
       for (let i = 0; i < o.length; i++) if (typeof o[i] === "string") { const t = text(o[i], key, ids); if (t !== o[i]) o[i] = t; } else walk(o[i], key, depth + 1, ids);
       return;
     }
-    if (o.type === "media" && ids.has(o.default)) o.default = word(o.default);   // a template field's file; other defaults are text
+    if (o.type === "media" && ids.has(o.default)) o.default = ids.get(o.default);   // a template field's file; other defaults are text
     for (let k of Object.keys(o)) {
       const v = o[k];
-      if (ids.has(k)) { delete o[k]; k = word(k); o[k] = v; }        // a table with a row per id
+      if (ids.has(k)) { delete o[k]; k = ids.get(k); o[k] = v; }        // a table with a row per id
       if (strip(k, MARKUP) !== k) { delete o[k]; continue; }   // the editor prints property and channel names
       if (typeof v !== "string") { walk(v, k, depth + 1, ids); continue; }
       if (SIZES.has(k)) { const n = parseFloat(v); if (Number.isFinite(n)) o[k] = n; else delete o[k]; }

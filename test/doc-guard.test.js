@@ -76,6 +76,24 @@ test("every reference follows its id: the open sequence, collections, templates,
   assert.deepEqual([doc.media[0].name, doc.media[0].src, doc.clips[0].props.text, f[1].default, doc.sequences[1].name], ["m&1", "/media/a&b.mp4", "m&1", "m&1", "R&B"]);
 });
 
+test("an id the editor saved before and the same id written again stay two items, each with its references", () => {
+  const was = clean({ media: [{ id: "a<" }] }).media[0].id;   // what "a<" became in an earlier save
+  for (const media of [[{ id: was }, { id: "a<" }], [{ id: "a<" }, { id: was }]]) {
+    const doc = clean({ media: JSON.parse(JSON.stringify(media)), clips: media.map((m, i) => ({ id: "c" + i, mediaId: m.id })), collections: [{ id: "k", media: media.map((m) => m.id) }],
+      fields: media.map((m) => ({ targets: [m.id + ":mediaId"] })), table: { [was]: 1, "a<": 2 } }), got = doc.media.map((m) => m.id);
+    assert.notEqual(got[0], got[1]);
+    assert.ok(got.includes(was), "the one that was fine is left alone");
+    got.forEach((id) => { assert.equal(id.length, 2); assert.doesNotMatch(id, /[<>"'`&\\]/); });
+    assert.deepEqual(doc.clips.map((c) => c.mediaId), got);
+    assert.deepEqual(doc.collections[0].media, got);
+    assert.deepEqual(doc.fields.map((f) => f.targets[0]), got.map((id) => id + ":mediaId"));
+    assert.deepEqual(doc.table, { [was]: 1, [got.find((id) => id !== was)]: 2 });
+    assert.deepEqual(clean(JSON.parse(JSON.stringify(doc))), doc);
+  }
+  const lost = clean({ media: [{ id: was }], clips: [{ id: "c", mediaId: "a<" }] });
+  assert.notEqual(lost.clips[0].mediaId, was, "a reference to nothing doesn't find another item");
+});
+
 test("a font that reads like an id stays a font; a key with markup in it goes with its value", () => {
   const doc = clean({ media: [{ id: "L'Avenir", kind: "image" }], clips: [{ id: "c", mediaId: "L'Avenir", props: { font: "L'Avenir", fontCutSet: ["L'Avenir"], "it's": 1, size: 40 } }] });
   assert.equal(doc.clips[0].mediaId, doc.media[0].id);
