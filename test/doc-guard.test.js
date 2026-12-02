@@ -94,6 +94,15 @@ test("an id the editor saved before and the same id written again stay two items
   assert.notEqual(lost.clips[0].mediaId, was, "a reference to nothing doesn't find another item");
 });
 
+test("even with every replacement taken, no two items share an id", () => {
+  const media = [{ id: "a<" }, { id: "a\ud73c\u28ff" }];
+  for (let block = 0x2800; block < 0xd800; block += 0x100) media.push({ id: "a" + String.fromCharCode(block + 0x3c) });
+  const doc = clean({ media, clips: [{ id: "c", mediaId: "a<" }] });
+  assert.equal(new Set(doc.media.map((m) => m.id)).size, media.length);
+  assert.equal(doc.clips[0].mediaId, doc.media[0].id);
+  assert.doesNotMatch(doc.media[0].id, /[<>"'`&]/);
+});
+
 test("a font that reads like an id stays a font; a key with markup in it goes with its value", () => {
   const doc = clean({ media: [{ id: "L'Avenir", kind: "image" }], clips: [{ id: "c", mediaId: "L'Avenir", props: { font: "L'Avenir", fontCutSet: ["L'Avenir"], "it's": 1, size: 40 } }] });
   assert.equal(doc.clips[0].mediaId, doc.media[0].id);

@@ -58,6 +58,7 @@
     let to = word(s);
     if (to === s) return s;
     for (let block = 0x2900; ids.taken.has(to) && block < 0xd800; block += 0x100) to = word(s, block);
+    while (ids.taken.has(to)) to += "\u28ff";                // every block taken (a file made for it): longer, but its own
     ids.taken.add(to);
     ids.set(s, to);
     return to;
