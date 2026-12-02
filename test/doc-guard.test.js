@@ -53,6 +53,38 @@ test("ids, kinds, colours and option names lose markup; references still match",
   assert.equal(c.props.text, "T" + BAD);
 });
 
+test("every reference follows its id: the open sequence, collections, templates, tables keyed by id", () => {
+  const doc = clean({
+    sequence: "cut&1", sequences: [{ id: "main", name: "Main", clips: [] }, { id: "cut&1", name: "R&B" }],
+    media: [{ id: "m&1", name: "m&1", kind: "video", src: "/media/a&b.mp4" }, { id: "m2", kind: "audio", derivedFrom: "m&1" }],
+    collections: [{ id: "c'1", name: "Best", media: ["m&1", "m2"] }],
+    clips: [{ id: "a", mediaId: "m&1", props: { matteTrack: "V\"2", anything: "m&1", text: "m&1" } }],
+    comps: [{ id: "lt", template: { fields: [{ key: "logo", type: "media", default: "m&1", targets: ["lo'go&:mediaId"] }, { key: "t", type: "text", default: "m&1" }] }, clips: [{ id: "lo'go&", kind: "svg" }] }],
+    tracks: [{ id: "V\"2", kind: "video" }], table: { "m&1": { gain: 1 } },
+  });
+  const m = doc.media[0].id, f = doc.comps[0].template.fields;
+  assert.doesNotMatch(m, /[&<>"'`\\]/);
+  assert.equal(doc.sequence, doc.sequences[1].id);
+  assert.deepEqual(doc.collections[0].media, [m, "m2"]);
+  assert.equal(doc.media[1].derivedFrom, m);
+  assert.equal(doc.clips[0].mediaId, m);
+  assert.equal(doc.clips[0].props.anything, m);
+  assert.equal(doc.clips[0].props.matteTrack, doc.tracks[0].id);
+  assert.equal(f[0].targets[0], doc.comps[0].clips[0].id + ":mediaId");
+  assert.equal(f[0].default, m);
+  assert.deepEqual(doc.table, { [m]: { gain: 1 } });
+  assert.deepEqual([doc.media[0].name, doc.media[0].src, doc.clips[0].props.text, f[1].default, doc.sequences[1].name], ["m&1", "/media/a&b.mp4", "m&1", "m&1", "R&B"]);
+});
+
+test("ids that differ still differ, keep their length, and a second cleaning changes nothing", () => {
+  const ids = ["cut1", "cut&1", "cut'1", "cut<1", "cut\\1", "cut\n1", "c&ut1"];
+  const doc = clean({ sequences: ids.map((id) => ({ id, name: id })) }), got = doc.sequences.map((s) => s.id);
+  assert.equal(new Set(got).size, ids.length);
+  assert.equal(got[0], "cut1");
+  got.forEach((id, i) => { assert.equal(id.length, ids[i].length); assert.doesNotMatch(id, /[&<>"'`\\\u0000-\u001f]/); });
+  assert.deepEqual(clean(JSON.parse(JSON.stringify(doc))), doc);
+});
+
 test("the editor cleans every project it applies, before anything else reads it", () => {
   const src = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
   const at = src.indexOf("function applyProject(data, opts = {}) {");
