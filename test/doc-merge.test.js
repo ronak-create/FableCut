@@ -76,8 +76,15 @@ test("both reordered differently: the person's order, counted", () => {
 test("each side removed a different sequence: one is left, never none", () => {
   const b = doc(); Seq.add(b, { id: "s2", name: "Two" });
   const r = run((m) => { Seq.remove(m, "s2"); }, (t) => { Seq.open(t, "s2"); Seq.remove(t, "main"); }, b);
-  assert.ok(r.doc.sequences ? r.doc.sequences.length >= 1 : Array.isArray(r.doc.clips));
-  assert.equal(Seq.normalize(copy(r.doc)) && true, true, "a valid document");
+  assert.deepEqual(Seq.list(Seq.normalize(copy(r.doc))).map((s) => s.id), ["main"], "the one the person kept");
+  assert.equal(r.clashes > 0, true);
+});
+
+test("both sides adding sequences never makes more than a project can hold", () => {
+  const b = doc(); for (let i = 1; i < Seq.MAX - 1; i++) Seq.add(b, { id: "s" + i, name: "S" + i });   // with Main: one short of the limit
+  const r = run((m) => { Seq.add(m, { id: "mine", name: "Mine" }); }, (t) => { Seq.add(t, { id: "agent", name: "Agent" }); }, b);
+  const ids = Seq.list(Seq.normalize(copy(r.doc))).map((s) => s.id);
+  assert.deepEqual([ids.length, ids.includes("mine"), ids.includes("agent"), r.clashes], [Seq.MAX, true, false, 1]);
 });
 
 test("a clip edited on one side keeps the file the other side removed", () => {

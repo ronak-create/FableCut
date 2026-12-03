@@ -105,7 +105,11 @@
     const ctx = { clashes: 0 }, b = spread(base), m = spread(mine), t = spread(theirs);
     const shared = value(b.shared, m.shared, t.shared, ctx);
     let seqs = value(b.seqs, m.seqs, t.seqs, ctx);
-    if (!seqs.length) { seqs = t.seqs; ctx.clashes++; }   // each side removed a different one: a project keeps at least one
+    if (!seqs.length) { seqs = m.seqs; ctx.clashes++; }   // each side removed a different one: the person's choice, and never none
+    if (seqs.length > Seq.MAX) {   // both added sequences: the outside ones that don't fit wait
+      const outsideOnly = (s) => !b.seqs.some((x) => x.id === s.id) && !m.seqs.some((x) => x.id === s.id);
+      for (let i = seqs.length - 1; i >= 0 && seqs.length > Seq.MAX; i--) if (outsideOnly(seqs[i])) { seqs = seqs.filter((_, j) => j !== i); ctx.clashes++; }
+    }
     // a clip that was kept keeps its file: media one side removed comes back when a clip still uses it
     const used = new Set(), find = (id) => [mine, base, theirs].map((d) => (d.media || []).find((x) => x.id === id)).find(Boolean);
     const scan = (clips) => { for (const c of Array.isArray(clips) ? clips : []) if (c && typeof c.mediaId === "string") used.add(c.mediaId); };

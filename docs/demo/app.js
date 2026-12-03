@@ -1638,11 +1638,13 @@ function unsavedEdit() {
 const SAVE_WAIT = 20000;
 /* One save at a time: a second one sent before the first is answered carries a higher revision, and would replace an
    outside change the first was about to be refused for. A save not answered in 20 s counts as not saved (saveOnce). */
-function saveNow() {
+function saveNow() { return inSaveLine(() => saveOnce()); }
+/** Run a write of project.json after the ones before it are answered (a job's save too). */
+function inSaveLine(fn) {
   const before = runtime.saveLine;
-  const p = before ? before.then(() => saveOnce()) : saveOnce();
+  const p = before ? before.then(fn, fn) : fn();
   runtime.saveLine = p;
-  p.then(() => {
+  p.catch(() => { }).then(() => {
     if (runtime.saveLine !== p) return;
     runtime.saveLine = null;
     if (runtime.pendingSync) syncFromServer();   // an outside change waited for the answer
@@ -1817,7 +1819,7 @@ for (const ev of ["pointerup", "pointercancel", "blur"]) window.addEventListener
 window.addEventListener("input", (e) => { if (isTypingTarget(e.target)) typedAt = performance.now(); }, true);
 function handsOn() {
   const now = performance.now();
-  return !!canvasDrag || (pressedAt > 0 && now - Math.max(pressedAt, lastActivity) < 4000) || now - typedAt < 700;
+  return !!canvasDrag || !!runtime.styleMenu || (pressedAt > 0 && now - Math.max(pressedAt, lastActivity) < 4000) || now - typedAt < 700;
 }
 function holdSync(force) {
   runtime.pendingSync = true;
@@ -1872,9 +1874,11 @@ async function syncFromServer(force, opts = {}) {
     const before = !state.compCtx && SeqLib.activeId(data) === SeqLib.activeId(project) ? undoSnapshot() : null;
     const mediaBefore = project.media;
     // an edit that isn't saved yet and the outside change: both are kept (doc-merge.js)
+    const field = fieldInUse();   // where the cursor is, before committing a field redraws the panel
+    commitField();
     const mine = unsavedEdit();
     if (runtime.saveTimer) { clearTimeout(runtime.saveTimer); runtime.saveTimer = null; }
-    const sel = [...state.selIds], primary = state.selId, field = fieldInUse();
+    const sel = [...state.selIds], primary = state.selId;
     applyProject(data);
     const base = mine && JSON.parse(runtime.savedDoc);
     noteSaved();
@@ -1901,6 +1905,13 @@ async function syncFromServer(force, opts = {}) {
     return true;
   } catch { }
   return false;
+}
+/** A field in the Inspector typed into but not committed (some take a value only on change): committed now, so a
+ *  merge counts it as the user's edit instead of redrawing it away. */
+function commitField() {
+  const el = document.activeElement;
+  if (el && isTypingTarget(el) && els.inspector.contains(el) && "defaultValue" in el && el.value !== el.defaultValue)
+    el.dispatchEvent(new Event("change", { bubbles: true }));
 }
 /** The Inspector's field with the cursor in it: what puts it back there after the panel was redrawn. Without it the
  *  next letter typed would be a shortcut. */
@@ -18858,14 +18869,16 @@ async function runTrackJob(ticket, fail) {
     state.dirtyTimeline = true;
     if (state.connected) {
       clearTimeout(runtime.saveTimer); runtime.saveTimer = null;
-      project.revision++;
-      // the project this job tracked in: a project opened elsewhere meanwhile refuses the save (409)
-      const headers = { "Content-Type": "application/json" };
-      if (runtime.projectId) headers["X-FableCut-Project"] = runtime.projectId;
-      const body = JSON.stringify(projectJSON(), null, 2), res = await fetch("/api/project", { method: "PUT", headers, body });
-      if (res.ok) noteSaved(body, project.revision);
-      else {
-        project.revision--;
+      // in line with the editor's own saves; the project this job tracked in: a project opened elsewhere meanwhile refuses it (409)
+      const res = await inSaveLine(async () => {
+        const rev = ++project.revision, headers = { "Content-Type": "application/json" };
+        if (runtime.projectId) headers["X-FableCut-Project"] = runtime.projectId;
+        const body = JSON.stringify(projectJSON(), null, 2), r = await fetch("/api/project", { method: "PUT", headers, body }).catch(() => ({ ok: false, status: 0 }));
+        if (r.ok) noteSaved(body, rev);
+        else if (project.revision === rev) project.revision--;
+        return r;
+      });
+      if (!res.ok) {
         // put back only the clips this job changed (edits elsewhere since stay), and drop its undo step
         const was = JSON.parse(beforeJob), wasClips = Array.isArray(was) ? was : was.clips;
         for (const id of [c.id, other && other.id].filter(Boolean)) {
