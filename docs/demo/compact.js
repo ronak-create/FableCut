@@ -763,7 +763,12 @@
       reword(els.binList);
       if (sheet && !(sheet in SHEETS)) closeSheet();
       if (L.mode === "tablet" && !sheet) openSheet("media");
-      if (sheet && SHEETS[sheet].list) openSheet(sheet, { title: titleEl.textContent });   // its rows depend on the layout
+      if (sheet && SHEETS[sheet].list) {   // its rows depend on the layout; the one with the focus keeps it
+        const on = list.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : "";
+        openSheet(sheet, { title: titleEl.textContent });
+        const row = on && [...list.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === on);
+        if (row) row.focus({ preventScroll: true });
+      }
       if (phone() && sheet && !L.landscape) app.style.setProperty("--m-sheet-h", Math.round(window.innerHeight * 0.5) + "px");
       shown = "";
       refresh();
