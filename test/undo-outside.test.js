@@ -102,7 +102,7 @@ function synced(clips) {
     clearTimeout() {}, handsOn: () => hands.on, holdSync: () => { runtime.pendingSync = true; return false; }, setSelection() {}, getClip: (id) => project.clips.find((c) => c.id === id),
     projectJSON: () => JSON.parse(JSON.stringify(project)),
     unsavedEdit: () => { const now = JSON.parse(JSON.stringify(project)), was = JSON.parse(runtime.savedDoc); was.revision = now.revision; return runtime.saveTimer || runtime.saveFailed || JSON.stringify(now) !== JSON.stringify(was) ? now : null; }, noteSaved: () => { runtime.savedDoc = JSON.stringify(project); },
-    FableCutMerge: require("../doc-merge.js"), document: { activeElement: null }, isTypingTarget: () => false, els: {},
+    FableCutMerge: require("../doc-merge.js"), document: { activeElement: null }, inTime: (p) => p, isTypingTarget: () => false, els: {},
   };
   state.selIds = new Set();
   env.noteSaved();
