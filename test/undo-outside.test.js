@@ -87,7 +87,7 @@ function synced(clips) {
   const project = { clips, markers: [], comps: [], media: [], revision: 1, sequence: undefined };
   const runtime = { undo: [], redo: [], projectId: "p1", saveTimer: null, syncSeq: 0, pendingSync: false, audioBufs: new Map() };
   const state = { gesture: false, exporting: false, binTab: "project", compCtx: null };
-  const toasts = [], hands = { on: false };
+  const toasts = [], hands = { on: false }, probe = { wait: Promise.resolve() };
   let disk = null;
   const env = {
     project, runtime, state, toast: (m) => toasts.push(m), pruneSelection() {}, scheduleSave() {}, renderInspector() {},
@@ -95,7 +95,7 @@ function synced(clips) {
     reloadMediaSource() {}, renderBin() {}, scheduleOfflineCheck() {},
     fetchSaved: () => Promise.resolve(), fetchLibrary: () => Promise.resolve(), renderLibrary() {}, renderTemplatesTab() {},
     loadLibraryFonts() {}, fetchEncodeProfiles() {}, onProjectSwitched() {}, setTime() {}, syncCompCrumb() {},
-    projectsOpen: () => false, pjLoad() {}, probeMissingMeta: async () => {}, renderProjectGrid() {},
+    projectsOpen: () => false, pjLoad() {}, probeMissingMeta: () => probe.wait, renderProjectGrid() {},
     pj: { verOf: null, verDiff: new Map() }, pjDropDiffs() {},
     applyProject: (d) => Object.assign(project, { clips: d.clips, markers: d.markers || [], comps: d.comps || [], media: d.media || [], revision: d.revision }),
     fetch: async () => ({ ok: true, headers: { get: () => "p1" }, json: async () => JSON.parse(JSON.stringify(disk)) }),
@@ -114,7 +114,7 @@ function synced(clips) {
     disk = JSON.parse(JSON.stringify({ ...project, revision: project.revision + 1 }));
     change(disk);
   };
-  return { ...fns, project, runtime, toasts, write, hands };
+  return { ...fns, project, runtime, toasts, write, hands, probe };
 }
 
 test("syncFromServer: an agent's edit becomes an undo step of its own; undo and redo walk through it in order", async () => {
@@ -163,4 +163,15 @@ test("syncFromServer: both changed the same thing: the user's is kept, and the t
   await w.syncFromServer(true);
   assert.deepEqual([text(w, "a"), text(w, "b")], ["mine", "agent"]);
   assert.match(w.toasts.at(-1), /Yours was kept; Ctrl\+Z takes back the rest/);
+});
+
+test("syncFromServer: the reload after a refused save doesn't wait for files that never finish loading", async () => {
+  const w = synced([clip("a", "x")]);
+  w.probe.wait = new Promise(() => {});                 // a file whose details never arrive
+  w.write((d) => { d.clips[0].name = "agent"; });
+  const done = await Promise.race([w.syncFromServer(true, { saving: true }), new Promise((r) => setTimeout(() => r("stuck"), 500))]);
+  assert.equal(done, true, "a save waiting on it goes on");
+  assert.equal(w.project.clips[0].name, "agent");
+  const plain = await Promise.race([w.syncFromServer(true), new Promise((r) => setTimeout(() => r("waits"), 300))]);
+  assert.equal(plain, "waits", "an ordinary reload still waits for them, as before");
 });
