@@ -163,7 +163,7 @@
     if (pts.size === 2) {
       clearTimeout(holdTimer);
       const p = two();
-      g = { kind: "pinch", d0: p.d, pps0: state.pps, x: p.x };
+      g = { kind: "pinch", d0: p.d, pps0: state.pps, x: p.x, ids: [...pts.keys()] };
       return;
     }
     if (pts.size > 2) return;
@@ -250,7 +250,11 @@
     e.stopPropagation();
     const was = g;
     if (!was) return;
-    if (was.kind === "pinch" || was.kind === "done") { if (!pts.size) g = null; return; }   // the second finger lifting is not a tap
+    if (was.kind === "pinch" || was.kind === "done") {   // the second finger lifting is not a tap
+      if (!pts.size) g = null;
+      else if (was.kind === "pinch" && was.ids.includes(e.pointerId)) g = { kind: "done" };   // a third one (a palm) lifting changes nothing
+      return;
+    }
     if (e.pointerId !== was.id0) return;
     clearTimeout(holdTimer);
     if (was.div) was.div.classList.remove("m-held");
@@ -328,12 +332,12 @@
     if (c && !monTool() && onItem(c, q.x, q.y, 24)) {
       if (isGroupLocked(c)) { toastLocked(); m = { kind: "none" }; return; }
       const pr = propsAtPlayhead(c);
-      m = { kind: "shape", c: c.id, q, undone: !!m && m.didMove, x: +pr.x || 0, y: +pr.y || 0, scale: +pr.scale || 1, rot: +pr.rotation || 0, box: hasTextBox(c.props) ? [+c.props.boxW, +c.props.boxH, +pr.fontSize || 0] : null, at: null };
+      m = { kind: "shape", ids: [...mp.keys()].slice(0, 2), c: c.id, q, undone: !!m && m.didMove, x: +pr.x || 0, y: +pr.y || 0, scale: +pr.scale || 1, rot: +pr.rotation || 0, box: hasTextBox(c.props) ? [+c.props.boxW, +c.props.boxH, +pr.fontSize || 0] : null, at: null };
       return;
     }
     const cv = els.preview.getBoundingClientRect();
     if (state.viewZoom <= 1.001) monitorFitCache = { w: els.preview.offsetWidth, h: els.preview.offsetHeight };
-    m = { kind: "view", q, z: state.viewZoom, rx: (q.x - cv.left) / cv.width, ry: (q.y - cv.top) / cv.height };
+    m = { kind: "view", ids: [...mp.keys()].slice(0, 2), q, z: state.viewZoom, rx: (q.x - cv.left) / cv.width, ry: (q.y - cv.top) / cv.height };
   }
   function moveTwo() {
     const q = pair();
@@ -430,7 +434,7 @@
     if (feeding || passing || !m || !mp.has(e.pointerId)) return;
     Object.assign(mp.get(e.pointerId), { x: e.clientX, y: e.clientY });
     if (m.kind === "tool" && m.keys && e.pointerId === m.id) { e.stopPropagation(); withKeys(e); return; }
-    if (m.kind === "shape" || m.kind === "view") { e.stopPropagation(); if (mp.size === 2) moveTwo(); return; }
+    if (m.kind === "shape" || m.kind === "view") { e.stopPropagation(); if (m.ids.includes(e.pointerId) && m.ids.every((id) => mp.has(id))) moveTwo(); return; }
     if (e.pointerId !== m.id) return;
     if (m.kind === "pick") { e.stopPropagation(); showLoupe(e.clientX, e.clientY); return; }
     if (m.kind === "wait" && Math.hypot(e.clientX - m.x0, e.clientY - m.y0) > SLOP) {
@@ -464,8 +468,9 @@
     }
     if (was.kind === "shape" || was.kind === "view" || was.kind === "none") {
       e.stopPropagation();
+      if (mp.size && was.ids && !was.ids.includes(e.pointerId)) return;   // a third finger (a palm) lifting changes nothing
       if (was.kind === "shape" && was.undone && mp.size) { scheduleSave(); renderInspector(); m = { kind: "none" }; }
-      else if (was.kind === "view" && mp.size) m = { kind: "none" };
+      else if (was.ids && mp.size) m = { kind: "none" };
       if (!mp.size) m = null;
       return;
     }
@@ -494,7 +499,10 @@
   const outside = (t) => t && t.closest && !sc.contains(t) && !stage.contains(t);
 
   document.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "touch" || dismiss === e.pointerId) { p = null; return; }
+    if (e.pointerType !== "touch" || dismiss === e.pointerId) {   // a mouse button on a touch laptop doesn't end a carry
+      if (p && !p.carry) { clearTimeout(p.timer); if (p.item) p.item.classList.remove("m-held"); p = null; }
+      return;
+    }
     if (p && e.pointerId !== p.id) { clearTimeout(p.timer); if (!p.carry) p = null; return; }
     if (!outside(e.target) || isText(e.target) || e.target.closest("input[type=range], canvas, a[href]")) { p = null; return; }
     p = { id: e.pointerId, target: e.target, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, item: e.target.closest("[draggable=true]") };
@@ -532,7 +540,7 @@
     clearTimeout(p.timer);
     const q = p; p = null;
     if (q.item) q.item.classList.remove("m-held");
-    if (q.carry) { endCarry(q, e.type === "pointerup"); swallow = performance.now(); return; }
+    if (q.carry) { if (e.type === "pointerup") { q.x = e.clientX; q.y = e.clientY; } endCarry(q, e.type === "pointerup"); swallow = performance.now(); return; }
     const fold = q.item && q.item.closest(".bin-folder");
     if (q.held && e.type === "pointerup" && fold && self.FableCutCompact) { FableCutCompact.folderMenu(q.x, q.y, fold.dataset.folderId); swallow = performance.now(); return; }
     if (q.held && e.type === "pointerup" && menuFor(q)) swallow = performance.now();
@@ -565,13 +573,17 @@
     if (open && !folders) FableCutCompact.closeSheet();
     runtime.showEmptyTracks = true; state.dirtyTimeline = true;
   }
+  /* what is under the finger, and whether it takes the thing carried */
+  function overCarry(q) {
+    const c = q.carry, el = document.elementFromPoint(q.x, q.y);
+    if (el !== c.over) { if (c.over && c.over.isConnected) drag("dragleave", c.over, c.dt, q.x, q.y); c.over = el; if (el) drag("dragenter", el, c.dt, q.x, q.y); }
+    c.ok = !!el && drag("dragover", el, c.dt, q.x, q.y);
+  }
   function moveCarry() {
     const c = p.carry;
     if (c.sheetTop != null && p.y < c.sheetTop + 10) { FableCutCompact.closeSheet(); c.sheetTop = null; }
     c.ghost.style.transform = `translate(${p.x - 30}px, ${p.y - 76}px)`;
-    const el = document.elementFromPoint(p.x, p.y);
-    if (el !== c.over) { if (c.over && c.over.isConnected) drag("dragleave", c.over, c.dt, p.x, p.y); c.over = el; if (el) drag("dragenter", el, c.dt, p.x, p.y); }
-    c.ok = !!el && drag("dragover", el, c.dt, p.x, p.y);
+    overCarry(p);
     c.ghost.classList.toggle("ok", c.ok);
     const r = sc.getBoundingClientRect();
     if (p.y > r.top && p.y < r.bottom) { if (p.x < r.left + 26) scrollBy(-8, 0); else if (p.x > r.right - 26) scrollBy(8, 0); }
@@ -580,8 +592,8 @@
     const c = q.carry;
     c.ghost.remove();
     runtime.showEmptyTracks = false; state.dirtyTimeline = true;
-    const el = document.elementFromPoint(q.x, q.y);
-    if (drop && c.ok && el) drag("drop", el, c.dt, q.x, q.y);
+    if (drop) overCarry(q);   // asked again where the finger lifted: the last move may have been elsewhere
+    if (drop && c.ok) drag("drop", c.over, c.dt, q.x, q.y);
     else if (c.over && c.over.isConnected) drag("dragleave", c.over, c.dt, q.x, q.y);
     if (q.item.isConnected) drag("dragend", q.item, c.dt, q.x, q.y);
   }
@@ -615,11 +627,13 @@
     if (sl && sl.ended) sl = null;
     if (!el || el.tagName !== "INPUT" || el.type !== "range" || el.disabled || e.touches.length !== 1) return;
     const r = el.getBoundingClientRect(), up = el.classList.contains("mix-fader");
-    sl = { el, up, x: q.clientX, y: q.clientY, v: +el.value, cur: el.value, w: Math.max(40, (up ? r.height : r.width) - 16) };
+    sl = { el, id: q.identifier, up, x: q.clientX, y: q.clientY, v: +el.value, cur: el.value, w: Math.max(40, (up ? r.height : r.width) - 16) };
   }, { capture: true, passive: true });
   document.addEventListener("touchmove", (e) => {
     if (!sl || sl.ended || sl.dead) return;
-    const q = e.touches[0], dx = q.clientX - sl.x, dy = q.clientY - sl.y;
+    const q = [...e.touches].find((t) => t.identifier === sl.id);
+    if (!q) return;
+    const dx = q.clientX - sl.x, dy = q.clientY - sl.y;
     if (!sl.go) {
       if (Math.hypot(dx, dy) < 7) return;
       if (sl.up ? Math.abs(dx) > Math.abs(dy) : Math.abs(dy) > Math.abs(dx)) { sl.dead = true; return; }
@@ -636,7 +650,7 @@
   }, { capture: true, passive: false });
   let slTap = { t: 0, el: null };
   const slEnd = (e) => {
-    if (!sl || sl.ended) return;
+    if (!sl || sl.ended || ![...e.changedTouches].some((t) => t.identifier === sl.id)) return;   // another finger lifting doesn't end it
     const s = sl;
     s.ended = true;
     // a tapped slider gets no click from the browser, so its double-click (reset) is counted here

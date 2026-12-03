@@ -255,7 +255,7 @@
       item("prevKey", "Previous cut", () => goToEditPoint(-1), { stay: true }), item("nextKey", "Next cut", () => goToEditPoint(1), { stay: true }),
       item("back", "Back 1 second", () => setTime(state.time - 1), { stay: true }), item("clip", "Forward 1 second", () => setTime(state.time + 1), { stay: true }),
       item("speed", "Preview speed", () => cyclePreviewRate(1), { stay: true, hint: state.previewRate + "×" }),
-      item("undo", "Play backwards", () => shuttle(-1)), item("speed", "Slow play, ¼ speed", () => { setPreviewRate(INCH_RATE); transportStart(); }), item("mixer", "Sound meter beside the picture", () => showMeter(!app.classList.contains("m-meter")), { stay: true, on: app.classList.contains("m-meter") }),
+      item("undo", "Play backwards", () => shuttle(-1)), item("speed", "Slow play, ¼ speed", () => { setPreviewRate(INCH_RATE); transportStart(); }), ...(phone() ? [item("mixer", "Sound meter beside the picture", () => showMeter(!app.classList.contains("m-meter")), { stay: true, on: app.classList.contains("m-meter") })] : []),   // (a tablet has the Mixer's)
       item("audio", "Audio hold", () => $("btnAudioHold").click(), { stay: true, on: state.audioHold }),
     ];
   }
@@ -345,8 +345,9 @@
       const c = getClip(state.selId);
       if (!c) return;
       if (isGroupLocked(c)) { toastLocked(); return; }
-      pushUndo();
-      if (!toggleKfAtPlayhead(c, "volume")) { runtime.undo.pop(); toast("Move the playhead over the clip to add or remove a point"); return; }
+      const snap = undoSnapshot();
+      if (!toggleKfAtPlayhead(c, "volume")) { toast("Move the playhead over the clip to add or remove a point"); return; }
+      pushUndo(snap);
       mirrorVolume(c);
       state.dirtyTimeline = true; scheduleSave(); renderInspector();
     } },
@@ -540,7 +541,7 @@
   /* ── The shortcuts dialog begins with what fingers do ── */
   const GESTURES = () => [
     ["Timeline", [
-      [phone() ? "Drag" : "Drag the ruler", "Move through time; it plays on from there"], ["Pinch", "Zoom the timeline around your fingers"], ["Tap a clip", "Select it: the tools below follow"],
+      [phone() ? "Drag" : "Drag the ruler", "Move through time; it plays on from there"], ["Pinch", phone() ? "Zoom the timeline around the playhead" : "Zoom the timeline around your fingers"], ["Tap a clip", "Select it: the tools below follow"],
       ["Hold a clip, then move", "Pick it up: another place, another track"], ["Hold a clip, let go", "Its menu"], ["White grips", "Trim the selected clip (Trim mode has ripple, roll, slip and slide)"],
       ["Small squares, yellow line", "Fades and volume of the selected sound"], ["Two taps on a clip", "Open it in Source; a composition opens"], ["Select", "Tap several clips, or drag a box over them"],
       ["Hold a marker", "Move it; let go for its name and colour"], ...(phone() ? [["Tap a track's letter", "Sound or picture on and off, lock, solo, new tracks"]] : []),
@@ -597,7 +598,7 @@
       l.addEventListener("release", () => { if (lock === l) lock = null; });   // the system takes it back when the page is hidden
     } catch { }
   }
-  if (typeof MutationObserver !== "undefined") new MutationObserver(() => { if (compact()) keepAwake(); }).observe(els.exportOverlay, { attributes: true, attributeFilter: ["class"] });
+  if (typeof MutationObserver !== "undefined") new MutationObserver(() => { if (compact() || lock) keepAwake(); }).observe(els.exportOverlay, { attributes: true, attributeFilter: ["class"] });
   let leftAt = 0;
   document.addEventListener("visibilitychange", () => {
     if (!compact()) return;
@@ -629,14 +630,14 @@
       return true;
     }
     if (toolInUse()) { esc(); if (toolInUse() === "path") pathUi.key = -1; precSig = ""; refresh(); return true; }
-    if (sheet && phone()) { closeSheet(); return true; }   // a tablet's side panel is part of the layout
+    if (sheet && (phone() || !RAIL.some(([n]) => n === sheet))) { closeSheet(); return true; }   // a tablet's side panel is part of the layout; its lists are not
     if (isSourceMode()) { setMonitorMode("program"); return true; }
     if (runtime.selectMode) { selectMode(false); return true; }
     if (state.compCtx) { exitComp(1); refresh(); return true; }
     if (state.selId) { selectClip(null); return true; }
     return false;
   }
-  let askedAt = 0;
+  let askedAt = -Infinity;
   window.addEventListener("popstate", () => {
     if (!spare) return;
     spare = false;
@@ -695,7 +696,7 @@
     if (!addToTimeline) return;
     addToTimeline = false;
     // what is inside each file (sound or none) is read just after the import: a moment for it
-    const gen = runtime.projectGen;
+    const gen = e.detail.gen;   // the project they were imported into
     for (let i = 0; i < 40 && state.connected && e.detail.media.some((m) => !m.transient && m.size == null); i++) await new Promise((r) => setTimeout(r, 100));
     if (gen !== runtime.projectGen) return;
     // an empty project takes the first picture's shape (a phone clip is upright), at most 1080 on its short side
@@ -704,13 +705,14 @@
       const k = Math.min(1, 1080 / Math.min(pic.width, pic.height)), even = (v) => Math.max(2, Math.round(v * k / 2) * 2);
       setCanvasSize(even(pic.width), even(pic.height));
     }
-    let at = 0;
-    const steps = runtime.undo.length;
+    let at = 0, placed = 0;
+    const snap = undoSnapshot(), steps = runtime.undo.slice();
     for (const m of e.detail.media) {
       const c = m.kind === "audio" ? addClipFromMedia(m, null, 0) : addClipFromMedia(m, "V1", at);
+      if (c) placed++;
       if (c && m.kind !== "audio") at = c.start + c.duration;
     }
-    runtime.undo.length = Math.min(runtime.undo.length, steps + 1);   // one import, one undo
+    if (placed) { runtime.undo.splice(0, runtime.undo.length, ...steps); pushUndo(snap); }   // one import, one undo
     selectClip(null); setTime(0);
     closeSheet();
   });

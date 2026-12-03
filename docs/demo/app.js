@@ -2045,7 +2045,7 @@ async function importFiles(fileList) {
   else if (skipped)
     toast(`Imported ${added}, skipped ${skipped}`);
   tell(files.length, "");
-  if (added) window.dispatchEvent(new CustomEvent("fablecut:imported", { detail: { media: addedMedia } }));
+  if (added) window.dispatchEvent(new CustomEvent("fablecut:imported", { detail: { media: addedMedia, gen } }));
   return addedMedia;
 }
 
@@ -6849,13 +6849,14 @@ function setZoom(pps, anchorClientX) {
   state.dirtyTimeline = true;
   rebuildClips();
   if (tlCentred()) { followCentre(); return; }   // zooms around the playhead
-  scroller.scrollLeft = Math.max(0, tAtAnchor * state.pps - ax);
+  scroller.scrollLeft = Math.max(0, tAtAnchor * state.pps - ax + tlPad());
 }
 /* Fit clip content into 95% of the viewport, then scroll to the start.
    TIMELINE_PAD_SEC is scroll room added by contentWidth(), not part of the fit. */
 function zoomToFit() {
   const w = (els.timelineScroll.clientWidth || 800) - tlPad();
   const span = Math.max(projDur(), 1);
+  if (tlCentred()) setTime(0);   // the view follows the playhead: all of it shows from the start
   setZoom((TIMELINE_FIT_FILL * w) / span);
   els.timelineScroll.scrollLeft = 0;
 }
@@ -6886,8 +6887,8 @@ function zoomToRange(t0, t1) {
   rebuildClips();
   const center = (t0 + t1) / 2;
   if (tlCentred()) { setTime(center); followCentre(); return; }
-  const maxScroll = Math.max(0, contentWidth() - w);
-  els.timelineScroll.scrollLeft = clamp(center * pps - w / 2, 0, maxScroll);
+  const maxScroll = Math.max(0, contentWidth() + tlPad() - w);
+  els.timelineScroll.scrollLeft = clamp(center * pps + tlPad() - w / 2, 0, maxScroll);
 }
 els.zoomSlider.addEventListener("input", () => setZoom(+els.zoomSlider.value));
 $("btnZoomFit").addEventListener("click", zoomToFit);
@@ -13070,7 +13071,7 @@ els.preview.addEventListener("pointerdown", (e) => {
     } else if (hd.corners.some((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab)) {
       if (cur.kind === "text" && !cur.props.textPath) {   // a title on a path scales; its box is the path's
         canvasDrag = {
-          ...beginTextBoxDrag(cur, pt, W, H),
+          ...beginTextBoxDrag(cur, pt, W, H, hd.corners.findIndex((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab)),
           seedBox: !hasTextBox(cur.props),
           startClient: { x: e.clientX, y: e.clientY },
         };
@@ -13146,7 +13147,7 @@ els.preview.addEventListener("pointermove", (e) => {
     canvasDidMove = true;
     if (canvasDrag.seedBox) {
       ensureTextBox(c);
-      Object.assign(canvasDrag, beginTextBoxDrag(c, pt, W, H), { seedBox: false });
+      Object.assign(canvasDrag, beginTextBoxDrag(c, pt, W, H, canvasDrag.corner), { seedBox: false });
     }
   }
   if (canvasDrag.mode === "move") {
@@ -15993,17 +15994,17 @@ function ensureTextBox(c) {
   c.props.boxH = Math.max(24, +(half.hh * 2).toFixed(1));
 }
 /* Pin the opposite corner for a boxed-text resize (call after any seed). */
-function beginTextBoxDrag(c, pt, W, H) {
+function beginTextBoxDrag(c, pt, W, H, corner = -1) {   // corner: the one already taken, if any
   const b2 = clipBounds(c, evalProps(c, state.time), W, H);
   const hd2 = overlayHandles(b2, W, H);
   const grab = hd2.hs * 1.8;
-  const ci = hd2.corners.findIndex((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab);
+  const ci = corner >= 0 ? corner : hd2.corners.findIndex((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab);
   const signs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const [dsx, dsy] = signs[ci >= 0 ? ci : 0];
   const cs = Math.cos(b2.rot), sn = Math.sin(b2.rot);
   const ox = -dsx * b2.hw, oy = -dsy * b2.hh;
   return {
-    mode: "box", id: c.id, rot: b2.rot, dragSX: dsx, dragSY: dsy,
+    mode: "box", id: c.id, corner: ci, rot: b2.rot, dragSX: dsx, dragSY: dsy,
     fix: { x: b2.cx + ox * cs - oy * sn, y: b2.cy + ox * sn + oy * cs },
     aspect: Math.max(0.05, (b2.hw * 2) / Math.max(1e-6, b2.hh * 2)),
   };

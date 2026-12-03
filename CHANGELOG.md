@@ -26,8 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clip the browser can't play, no room to store it.
 
 ### Changed
-- The screen stays on while a phone or tablet exports, and an export in a tab
-  the system paused goes on when the tab is back instead of counting as stalled.
+- The screen stays on while a phone or tablet exports (not on a plain http address
+  in your network, where browsers don't offer that), and an export in a tab the
+  system paused goes on when the tab is back instead of counting as stalled.
 
 ### Fixed
 - **A video without sound gets no sound tracks.** Adding, inserting or overwriting

@@ -627,7 +627,7 @@ button:is([data-mact="del"], [data-sact="del"], [data-lact="del"]) { --gx: url("
 [data-layout~="phone"] .scope-head { padding: 0; }
 [data-layout~="phone"] .scope-head select { font-size: 12px !important; min-height: 30px; }
 [data-layout~="phone"][data-layout~="landscape"] .app[data-sheet="color"].m-scopes .panel.scopes { top: var(--m-head-h); height: 110px; }
-[data-layout~="phone"][data-layout~="landscape"] .app[data-sheet="color"].m-scopes .panel.inspector { top: calc(var(--m-head-h) + 110px); }
+[data-layout~="phone"][data-layout~="landscape"] .app[data-sheet="color"].m-scopes .panel.inspector { top: calc(var(--m-head-h) + 110px); height: auto; }
 [data-layout~="tablet"] .app.ws-color .upper { grid-template-columns: minmax(0, 1fr) var(--m-side-w, clamp(300px, 34vw, 360px)) 64px; }
 [data-layout~="tablet"] .app.ws-color .panel.bin { display: flex; }
 [data-layout~="tablet"] .app.ws-color .panel.scopes { display: none; }
