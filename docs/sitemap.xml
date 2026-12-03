@@ -31,6 +31,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://fablecut.space/docs/phone/</loc>
+    <lastmod>2026-10-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://fablecut.space/docs/mcp/</loc>
     <lastmod>2026-10-10</lastmod>
     <changefreq>monthly</changefreq>

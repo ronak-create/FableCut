@@ -10,6 +10,7 @@
     "*.js",
     "index.html",
     "style.css",
+    "compact.css",
     "favicon.svg",
     "icons/",
     "encoding-profiles.json",

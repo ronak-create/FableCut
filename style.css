@@ -4877,3 +4877,10 @@ input[type=number]:hover::-webkit-inner-spin-button { opacity: .8; }
 .export-credits-head .btn { margin-left: auto; }
 .export-credit { color: var(--dim); overflow-wrap: anywhere; }
 .export-credit.warn { color: #f0c14a; }
+
+/* Settings → Screen: a choice instead of a switch */
+.settings-row.settings-pick { justify-content: space-between; align-items: center; gap: 14px; }
+.settings-pick select {
+  flex: none; background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 28px 6px 10px; font: inherit;
+}

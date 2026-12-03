@@ -22,6 +22,16 @@ Firefox and Safari can't open folders on your disk, so there Studio keeps projec
 
 The files are still never uploaded, and agents connect the same way. Browser storage holds a copy of each clip, and the browser may clear it when the disk runs low, so download projects you want to keep. Chrome, Edge, Brave and Arc open real folders and need none of this.
 
+### On a phone or tablet
+
+Studio opens in a phone or tablet browser too, with the editor arranged for it and worked by touch (see [On a phone or tablet](../phone/)). There it keeps projects in the browser's own storage:
+
+- **New project** opens an empty one straight away. **Add clips** takes several videos, photos or songs from the device and lays them on the timeline one after the other.
+- A clip that can't be used is named with the reason, such as a HEIC photo, a video format the browser can't play, or no room left.
+- When an export is done, **Share or save** hands the video to the device's share sheet, where it has one, and **Download** saves it. Keep the page open while it exports.
+- If the system closes the tab while you are in another app, the project opens again where you were.
+- In a browser with a folder picker, **Use folders instead** works with folders on the device.
+
 ### The project folder
 
 A Studio project is a plain folder with the same layout as a local FableCut data folder:
