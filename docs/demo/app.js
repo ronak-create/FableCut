@@ -1695,6 +1695,8 @@ async function saveOnce(tries = 0) {
  *  False when that save did not land. */
 async function flushSave() {
   try { await runtime.saving; } catch { }
+  // and any write still in line (a job's save): each ends within SAVE_WAIT
+  for (let i = 0; i < 5 && runtime.saveLine; i++) { try { await runtime.saveLine; } catch { } }
   // a pending edit, or one whose last save did not land: send it (again) now
   if (runtime.saveTimer || runtime.saveFailed) { clearTimeout(runtime.saveTimer); runtime.saveTimer = null; runtime.saving = saveNow(); }
   try { return (await runtime.saving) !== false; } catch { return false; }
@@ -18899,8 +18901,11 @@ async function runTrackJob(ticket, fail) {
         else if (project.revision === rev) project.revision--;
         return r;
       });
-      if (!res.ok && !res.status) { runtime.saveFailed = true; scheduleSave(); }   // no answer: the result stays and goes with the next save (one the server took after all is merged then)
-      else if (!res.ok) {
+      if (!res.ok && !res.status) {
+        // no answer: the result stays and is saved again now (one the server took after all is merged then); the job is done only when it is
+        runtime.saveFailed = true;
+        if (!(await flushSave())) return fail("the editor server didn't answer the save — the result may not be in project.json; check it, and run tracking again if it isn't there");
+      } else if (!res.ok) {
         // put back only the clips this job changed and nobody has changed since (edits elsewhere stay), and drop its undo step
         const was = JSON.parse(beforeJob), wasClips = Array.isArray(was) ? was : was.clips;
         for (const id of jobClips) {
