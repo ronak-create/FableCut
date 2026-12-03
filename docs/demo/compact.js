@@ -763,6 +763,7 @@
       reword(els.binList);
       if (sheet && !(sheet in SHEETS)) closeSheet();
       if (L.mode === "tablet" && !sheet) openSheet("media");
+      if (sheet && SHEETS[sheet].list) openSheet(sheet, { title: titleEl.textContent });   // its rows depend on the layout
       if (phone() && sheet && !L.landscape) app.style.setProperty("--m-sheet-h", Math.round(window.innerHeight * 0.5) + "px");
       shown = "";
       refresh();
