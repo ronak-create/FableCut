@@ -33,6 +33,13 @@ const TRACK_SIZE_PRESETS = {
   m: { thumbs: true, hVideo: 44, hAudio: 32 },
   l: { thumbs: true, hVideo: 58, hAudio: 42 },
 };
+/* a finger needs taller lanes; empty ones shrink to a line (fitTrackHeights) */
+const TRACK_SIZE_PHONE = {
+  s: { hVideo: 36, hAudio: 32 },
+  m: { hVideo: 46, hAudio: 40 },
+  l: { hVideo: 58, hAudio: 50 },
+};
+const TRACK_H_EMPTY = 12;
 const TRACK_SIZE_KEY = "fablecut-track-size";
 const LAST_TRANS_KEY = { in: "fablecut-last-trans-in", out: "fablecut-last-trans-out" };
 const DEFAULT_LAST_TRANS = { type: "fade", duration: 1 };
@@ -1200,9 +1207,15 @@ function localTimeForMedia(c, mediaTarget) {
   return (i - 1 + frac) * step;
 }
 let toastTimer = null;
+/* A symbol that phones draw as a colour emoji. Desktop shows the character; the
+   compact layouts show the icon compact.css has under the same name. */
+const GLYPHS = { play: "▶", pause: "⏸", folder: "📁", browse: "📂", audio: "🎵", svg: "✨", image: "🖼", video: "🎞", sfx: "🔊", piece: "🧩", warn: "⚠", get: "⬇" };
+const glyph = (name) => `<span class="gx gx-${name}">${GLYPHS[name]}</span>`;
+/** On a phone or tablet the same hint in touch words ("tap" for "click"; compact.js has the list). */
+const touchWords = (s) => (self.FableCutCompact && monCompact() ? FableCutCompact.words(s) : s);
 function toast(msg) {
   if (!els.toast) return;
-  els.toast.textContent = msg;
+  els.toast.textContent = touchWords(msg);
   els.toast.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => els.toast.classList.remove("show"), 3200);
@@ -1978,6 +1991,14 @@ function mediaKindFromFile(file) {
   if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif"].includes(ext)) return "image";
   return null;
 }
+/** Why a file can't be used here, in words a person can act on. */
+function importWhy(file, kind) {
+  const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [])[1] || "";
+  if (/^hei[cf]$/i.test(ext) || /hei[cf]/i.test(file.type || "")) return "a HEIC photo, which this browser can't read. Save or share it as JPEG, or set the camera to JPEG";
+  if (!kind) return `the editor doesn't know this type${ext ? ` (.${ext.toLowerCase()})` : ""}`;
+  if (kind === "video") return "this browser can't play it. Camera clips are often HEVC (H.265): set the camera to H.264 (“Most compatible”), or convert this one";
+  return "the file can't be read";
+}
 async function importFiles(fileList) {
   const files = [...fileList];
   if (!files.length) return [];
@@ -1985,14 +2006,20 @@ async function importFiles(fileList) {
     ? runtime.importFolderId : null;
   runtime.importFolderId = null;
   let added = 0, skipped = 0;
-  const addedMedia = [], gen = runtime.projectGen;
+  const addedMedia = [], gen = runtime.projectGen, notes = [];   // notes: what to know about a file (left out, or no picture)
+  const tell = (i, name) => window.dispatchEvent(new CustomEvent("fablecut:importing", { detail: { i, n: files.length, name, notes: i < files.length ? [] : notes } }));
   for (const file of files) {
+    tell(files.indexOf(file), file.name);
     const kind = mediaKindFromFile(file);
-    if (!kind) { skipped++; continue; }
+    if (!kind) { skipped++; notes.push({ name: file.name, why: importWhy(file, null) }); continue; }
     let src, transient = false;
     if (state.connected) {
       try {
         const res = await fetch("/api/upload?name=" + encodeURIComponent(file.name), { method: "POST", body: file });
+        if (res.status === 507) {   // no room for it: a clip that lives only in this tab would be lost with it
+          notes.push({ name: file.name, why: (await res.json().catch(() => ({}))).error || "there is no room left to store it" });
+          skipped++; continue;
+        }
         if (!res.ok) throw new Error("upload " + res.status);
         src = (await res.json()).src;
       } catch { src = URL.createObjectURL(file); transient = true; }
@@ -2004,7 +2031,8 @@ async function importFiles(fileList) {
       await loadMediaMetadata(m);
       if (kind === "video") grabThumb(m).catch(() => { });
       ensureWave(m);
-    } catch { skipped++; continue; }
+    } catch { skipped++; notes.push({ name: file.name, why: importWhy(file, kind) }); continue; }
+    if (kind === "video" && !m.width && m.duration > 0) notes.push({ name: file.name, why: "only its sound can be used: " + importWhy(file, kind) });
     if (gen !== runtime.projectGen) { toast("Import stopped: another project was opened. The uploaded files are in media/"); break; }
     project.media.push(m);
     addedMedia.push(m);
@@ -2016,6 +2044,8 @@ async function importFiles(fileList) {
     toast("Couldn't import — unsupported or unreadable file type");
   else if (skipped)
     toast(`Imported ${added}, skipped ${skipped}`);
+  tell(files.length, "");
+  if (added) window.dispatchEvent(new CustomEvent("fablecut:imported", { detail: { media: addedMedia, gen } }));
   return addedMedia;
 }
 
@@ -2104,7 +2134,7 @@ function renderBin() {
   if (mediaOffline.size && binView.filter !== "offline") {
     const warn = document.createElement("div");
     warn.className = "bin-filterbar bin-offline-bar";
-    warn.innerHTML = `<span>⚠ ${mediaOffline.size} file${mediaOffline.size === 1 ? " is" : "s are"} offline</span>
+    warn.innerHTML = `<span>${glyph("warn")} ${mediaOffline.size} file${mediaOffline.size === 1 ? " is" : "s are"} offline</span>
       <button type="button" class="btn tiny" data-show>Show</button><button type="button" class="btn tiny accent" data-relink>Relink…</button>`;
     warn.querySelector("[data-show]").addEventListener("click", () => setBinFilter("offline"));
     warn.querySelector("[data-relink]").addEventListener("click", () => openRelinkDialog());
@@ -2172,7 +2202,7 @@ function renderBin() {
     item.dataset.mediaId = m.id;
     item.style.setProperty("--bin-depth", flat ? 0 : depth);
     const aux = runtime.mediaAux.get(m.id) || {};
-    const icon = mediaKindIcon(m.kind, "🎞");
+    const icon = mediaKindIcon(m.kind, "video");
     const thumbSrc = aux.thumb || (m.kind === "image" || m.kind === "svg" ? m.src : null);
     const uses = ctx.usage.get(m.id) || 0;
     const folder = flat && m.folderId ? getFolder(m.folderId) : null;
@@ -2197,12 +2227,13 @@ function renderBin() {
           <div class="bin-sub">${offline ? `<span class="bin-offline" title="The file is missing — right-click → Relink…">OFFLINE</span> ` : ""}${escapeHtml(sub)}</div>
           ${m.tags && m.tags.length ? `<div class="bin-tags">${m.tags.map((t) => `<span class="bin-tag">#${escapeHtml(t)}</span>`).join("")}</div>` : ""}
         </div>
+        <button type="button" class="btn tiny bin-add" title="Add at the playhead" aria-label="Add at the playhead">＋</button>
         <div class="bin-side">${favHtml}${usesHtml}${proxyBadgeHtml(m)}</div>
         <span class="bin-del" title="Remove (and its clips)">✕</span>`;
     }
     const thumbEl = item.querySelector(".bin-thumb");
     if (thumbSrc) thumbEl.style.backgroundImage = `url(${JSON.stringify(thumbSrc)})`;
-    else thumbEl.textContent = icon;
+    else thumbEl.innerHTML = icon;
     const nameEl = item.querySelector(".bin-name");
     nameEl.textContent = m.name;
     item.title = [m.name, offline ? "⚠ Offline: " + decodeURIComponent(String(m.src).split("?")[0]) + " is missing — right-click → Relink…" : "", MediaLib.describe(m), m.tags && m.tags.length ? m.tags.map((t) => "#" + t).join(" ") : ""].filter(Boolean).join("\n");
@@ -2237,6 +2268,7 @@ function renderBin() {
       if (getSetting("linkSelect")) flashMonitorAttention();
     });
     item.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); showMediaMenu(e.clientX, e.clientY, m); });
+    item.querySelector(".bin-add")?.addEventListener("click", (e) => { e.stopPropagation(); addClipFromMedia(m); });
     item.querySelector(".bin-fav").addEventListener("click", (e) => { e.stopPropagation(); setMediaFavorite([m.id], !m.favorite); });
     item.querySelector(".bin-uses").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2260,7 +2292,7 @@ function renderBin() {
       const count = mediaInFolder(f.id).length + folderChildren(f.id).length;
       row.innerHTML = `
         <button type="button" class="bin-folder-twist" title="${f.open ? "Collapse" : "Expand"}" aria-expanded="${f.open}">${f.open ? "▼" : "▶"}</button>
-        <span class="bin-folder-icon">📁</span>
+        <span class="bin-folder-icon">${glyph("folder")}</span>
         <span class="bin-folder-name"></span>
         <span class="bin-folder-count">${count}</span>
         <button type="button" class="bin-folder-add" title="New subfolder">+</button>
@@ -2597,6 +2629,7 @@ function showMediaMenu(x, y, m) {
     toast(`Added ${m.name} to the collection “${col.name}”`);
   }, { placeholder: "Selects, Interviews…", ok: "Create" }));
   sep();
+  if (monCompact() && project.folders.length) item("Move to folder…", () => FableCutCompact.moveToFolder(x, y, m.folderId || null, (id) => moveMediaToFolder(m.id, id)));
   item("Remove from project", () => removeMediaFromBin(m));
   document.body.appendChild(menu);
   menu.id = "trackCtxMenu";
@@ -2681,6 +2714,7 @@ function goToPlacement(p) {
 /* Reveal in project: show a clip's media (or comp) in the Project bin. */
 function revealInProject(c) {
   const id = c.kind === "comp" ? null : c.mediaId;
+  if (self.FableCutCompact && monCompact()) FableCutCompact.openSheet("media");
   if (state.binTab !== "project") setBinTab("project");
   let sel;
   if (id) {
@@ -3153,12 +3187,12 @@ function libKind(name) {
   if (IMAGE_EXT.test(name)) return "image";
   return null;
 }
-/** Emoji shown for a bin/library item without a thumbnail preview. `other` is
+/** Symbol (markup) shown for a bin/library item without a thumbnail preview. `other` is
  * the fallback for kinds not explicitly mapped here (image/svg items always
  * render a real thumbnail in both callers, so their icon is never actually
  * shown). Shared by renderBin and renderLibrary. */
 function mediaKindIcon(kind, other) {
-  return kind === "audio" ? "🎵" : kind === "svg" ? "✨" : kind === "image" ? "🖼" : kind === "video" ? "🎞" : other;
+  return glyph(["audio", "svg", "image", "video"].includes(kind) ? kind : other);
 }
 /* Find-or-create the project media entry for a library file (dedup by src). */
 function mediaForLibraryItem(f) {
@@ -3192,18 +3226,18 @@ function toggleSfxPreview(f, btn) {
   const cur = runtime.sfxPreview;
   if (cur && cur.dataset.src === f.src && !cur.paused) {
     cur.pause();
-    btn.textContent = "▶";
+    btn.innerHTML = glyph("play");
     return;
   }
   if (cur) { cur.pause(); }
   musicPreviewStop();
-  els.libList.querySelectorAll(".music-play").forEach((b) => (b.textContent = "▶"));
-  els.libList.querySelectorAll(".lib-play").forEach((b) => (b.textContent = "▶"));
+  els.libList.querySelectorAll(".music-play").forEach((b) => (b.innerHTML = glyph("play")));
+  els.libList.querySelectorAll(".lib-play").forEach((b) => (b.innerHTML = glyph("play")));
   const a = new Audio(f.src);
   a.dataset.src = f.src;
-  a.onended = () => { btn.textContent = "▶"; };
+  a.onended = () => { btn.innerHTML = glyph("play"); };
   a.play().catch(() => toast("Couldn't play " + f.name));
-  btn.textContent = "⏸";
+  btn.innerHTML = glyph("pause");
   runtime.sfxPreview = a;
 }
 function renderLibrary() {
@@ -3222,7 +3256,7 @@ function renderLibrary() {
     els.libList.appendChild(head);
   } else if (!files.length) {
     els.libList.innerHTML = `<div class="bin-empty">
-      <div class="bin-empty-icon">${dir === "sfx" ? "🔊" : dir === "svg" ? "✨" : "🧩"}</div>
+      <div class="bin-empty-icon">${glyph(dir === "sfx" ? "sfx" : dir === "svg" ? "svg" : "piece")}</div>
       <p>No assets yet.</p>
       <p class="hint">Drop files into<br><b>library/${dir}/</b><br>— this list live-updates.</p></div>`;
     return;
@@ -3233,18 +3267,18 @@ function renderLibrary() {
     item.className = "bin-item lib-item";
     item.draggable = true;
     const visual = kind === "image" || kind === "svg";
-    const icon = mediaKindIcon(kind, "🧩");
+    const icon = mediaKindIcon(kind, "piece");
     item.innerHTML = `
       <div class="bin-thumb${kind === "svg" ? " svg" : ""}"></div>
       <div class="bin-meta">
         <div class="bin-name"></div>
         <div class="bin-sub">${(f.size / 1024).toFixed(0)} KB</div>
       </div>
-      ${dir === "sfx" ? `<button class="btn tiny lib-play" title="Preview">▶</button>` : ""}
+      ${dir === "sfx" ? `<button class="btn tiny lib-play" title="Preview">${glyph("play")}</button>` : ""}
       <button class="btn tiny accent lib-add" title="Add at playhead">＋</button>`;
     const thumbEl = item.querySelector(".bin-thumb");
     if (visual) thumbEl.style.backgroundImage = `url(${JSON.stringify(f.src)})`;
-    else thumbEl.textContent = icon;
+    else thumbEl.innerHTML = icon;
     const nameEl = item.querySelector(".bin-name");
     nameEl.textContent = f.name;
     nameEl.title = f.rel || f.name;
@@ -3337,17 +3371,17 @@ async function musicSearch(kind, more) {
 }
 function musicTogglePreview(t, btn) {
   if (musicPreview && musicPreview.id === t.id) {
-    musicPreviewStop(); btn.textContent = "▶"; return;
+    musicPreviewStop(); btn.innerHTML = glyph("play"); return;
   }
   musicPreviewStop();
   if (runtime.sfxPreview) runtime.sfxPreview.pause();
-  els.libList.querySelectorAll(".music-play, .lib-play").forEach((b) => (b.textContent = "▶"));
+  els.libList.querySelectorAll(".music-play, .lib-play").forEach((b) => (b.innerHTML = glyph("play")));
   const a = new Audio(t.url);
   // the list may have been redrawn since: reset whichever ▶ buttons are on screen now
   const done = () => {
     if (!musicPreview || musicPreview.audio !== a) return;   // stopped or replaced meanwhile
     musicPreview = null;
-    els.libList.querySelectorAll(".music-play").forEach((b) => (b.textContent = "▶"));
+    els.libList.querySelectorAll(".music-play").forEach((b) => (b.innerHTML = glyph("play")));
   };
   a.onended = done;
   a.play().catch((e) => {
@@ -3355,7 +3389,7 @@ function musicTogglePreview(t, btn) {
     done();
     toast("Couldn't play " + t.title);
   });
-  btn.textContent = "⏸";
+  btn.innerHTML = glyph("pause");
   musicPreview = { id: t.id, audio: a };
 }
 /** Download a track into media/ and register it with its licence; place = add at the playhead too. */
@@ -3506,13 +3540,13 @@ function appendOnlineSearch(kind, focus) {
     item.className = "bin-item lib-item music-item";
     const busy = musicImporting.has(t.id);
     item.innerHTML = `
-      <button type="button" class="btn tiny music-play" title="Preview">${musicPreview && musicPreview.id === t.id ? "⏸" : "▶"}</button>
+      <button type="button" class="btn tiny music-play" title="Preview">${glyph(musicPreview && musicPreview.id === t.id ? "pause" : "play")}</button>
       <div class="bin-meta">
         <div class="bin-name"></div>
         <div class="bin-sub"></div>
         <div class="music-lic"></div>
       </div>
-      <button type="button" class="btn tiny music-get" title="Import into the Project bin"${busy ? " disabled" : ""}>${busy ? "…" : "⬇"}</button>
+      <button type="button" class="btn tiny music-get" title="Import into the Project bin"${busy ? " disabled" : ""}>${busy ? "…" : glyph("get")}</button>
       <button type="button" class="btn tiny accent lib-add" title="Import and add at the playhead"${busy ? " disabled" : ""}>＋</button>`;
     item.querySelector(".bin-name").textContent = t.title;
     item.querySelector(".bin-name").title = t.title + (t.tags.length ? "\n#" + t.tags.join(" #") : "");
@@ -4402,7 +4436,8 @@ function addClipFromMedia(m, trackId, at) {
   // plant a stereo placeholder now (so the drop isn't picture-only, and so the
   // next pushUndo snapshot includes the AV link); reconcileAudioChannels upgrades
   // or trims once decodeAudioData reports the real count.
-  if (kind === "video") {
+  // A file known to have no audio stream (a screen recording, a time-lapse) gets none.
+  if (kind === "video" && m.audioChannels !== 0) {
     c.props.volume = 0;
     c.linkGroup = "lg_" + uid();
     const nCh = m.channels > 0 ? m.channels : 2;
@@ -4458,7 +4493,7 @@ function insertSourceAtPlayhead() {
   if (state.playing) pause();
   if (state.source.playing) pauseSource();
   pushUndo();
-  const { clip: c, at } = EDIT.insertAt(m, inn, duration, state.time);
+  const { clip: c, at } = EDIT.insertAt(m, inn, duration, state.time, m.audioChannels === 0 ? 0 : undefined);
   if (c) selectClip(c.id);
   state.time = +(at + duration).toFixed(4);
   state.dirtyTimeline = true;
@@ -4485,7 +4520,7 @@ function replaceSourceAtPlayhead() {
   if (state.playing) pause();
   if (state.source.playing) pauseSource();
   pushUndo();
-  const { clip: c, at } = EDIT.overwriteAt(m, inn, duration, state.time);
+  const { clip: c, at } = EDIT.overwriteAt(m, inn, duration, state.time, m.audioChannels === 0 ? 0 : undefined);
   pruneSelection();
   if (c) selectClip(c.id);
   state.time = +(at + duration).toFixed(4);
@@ -4760,7 +4795,7 @@ function openMediaPicker(anchor, c) {
   menu.className = "style-menu";
   const browse = document.createElement("div");
   browse.className = "style-opt media-opt";
-  browse.textContent = "📂 Browse file…";
+  browse.innerHTML = glyph("browse") + " Browse file…";
   browse.addEventListener("click", () => {
     close();
     pickReplacementFile(c);
@@ -4916,6 +4951,7 @@ function gapSearchRange() {
   return { t0: 0, t1: Math.max(projDur(), 0) };
 }
 function ensurePlayheadVisible() {
+  if (tlCentred()) return;   // it always is
   const px = state.time * state.pps, sc = els.timelineScroll;
   if (!sc) return;
   if (px < sc.scrollLeft || px > sc.scrollLeft + sc.clientWidth - 40) {
@@ -5218,7 +5254,28 @@ els.timelineScroll.addEventListener("scroll", () => {
   const inner = $("trackHeadInner");
   if (inner) inner.style.transform = `translateY(${-els.timelineScroll.scrollTop}px)`;
 });
+/* On a phone scrolling the timeline is scrubbing it: a finger hides what it
+   points at, so the playhead never has to be grabbed. 0:00 sits at the left edge
+   (TL_LEFT clears the track letters); as time goes on the playhead drifts to the
+   middle (tlHeadX) and stays there, so there is no empty half screen before the
+   first clip and the clips always follow the finger. Every conversion between
+   clientX and a time goes through tlX(); elsewhere that is plain scrollLeft. */
+const TL_LEFT = 46, TL_DRIFT = 1 / 3;   // px on screen per px of timeline until the middle is reached
+const TL_LEFT_TABLET = 24;              // room for the left trim grip of a clip at 0:00
+const tlCentred = () => typeof FableCutLayout !== "undefined" && FableCutLayout.mode === "phone";
+const tlPad = () => (tlCentred() ? TL_LEFT : typeof FableCutLayout !== "undefined" && FableCutLayout.mode === "tablet" ? TL_LEFT_TABLET : 0);
+const tlX = () => els.timelineScroll.scrollLeft - tlPad();
+const tlHeadX = (u) => Math.min(els.timelineScroll.clientWidth / 2, TL_LEFT + u * TL_DRIFT);   // u = time × pps
+/** A finger moved the clips dx px to the left: the time that puts the playhead at. */
+function scrubTimeline(dx) {
+  const u = state.time * state.pps, mid = els.timelineScroll.clientWidth / 2, left = u - tlHeadX(u) + dx;
+  let next = (left + TL_LEFT) / (1 - TL_DRIFT);
+  if (TL_LEFT + next * TL_DRIFT > mid) next = left + mid;
+  setTime(next / state.pps);
+  followCentre();
+}
 function contentWidth() {
+  if (tlCentred()) return projDur() * state.pps + els.timelineScroll.clientWidth / 2;   // the last frame can reach the middle
   const minSec = (els.timelineScroll.clientWidth || 800) / state.pps;
   return Math.max(projDur() + TIMELINE_PAD_SEC, minSec) * state.pps;
 }
@@ -5306,8 +5363,10 @@ function clipKeyframesHtml(c) {
   return html + `</div>`;
 }
 function rebuildClips() {
-  const w = contentWidth();
+  fitTrackHeights();
+  const w = contentWidth(), pad = tlPad();
   els.tracksContent.style.width = w + "px";
+  els.tracksContent.style.marginLeft = pad ? pad + "px" : "";
   els.ruler.style.width = els.timelineScroll.clientWidth + "px";
   for (const row of els.tracks.children) row.innerHTML = "";
   const matted = project.clips.map((x) => [x, clipMatte(x)]).filter(([, m]) => m);
@@ -5756,7 +5815,7 @@ function drawRuler() {
   if (rulerWorker) {
     rulerWorker.postMessage({
       type: "draw", w, h, dpr,
-      sl: els.timelineScroll.scrollLeft, pps: state.pps,
+      sl: tlX(), pps: state.pps,
       markers: project.markers, markerColors: MARKER_COLORS,
       inPoint: project.inPoint, outPoint: project.outPoint,
       time: state.time, fps: projectFps(),
@@ -5773,7 +5832,7 @@ function drawRulerMainThread(w, h, dpr) {
   const g = cv.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  const sl = els.timelineScroll.scrollLeft, pps = state.pps;
+  const sl = tlX(), pps = state.pps;
   const steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
   const step = steps.find((s) => s * pps >= 70) || 600;
   const minor = step / 5;
@@ -5941,7 +6000,7 @@ function openSnapMenu(anchor) {
 /* ── Pointer interactions on timeline ── */
 function timeAtEvent(e) {
   const rect = els.timelineScroll.getBoundingClientRect();
-  return clamp((e.clientX - rect.left + els.timelineScroll.scrollLeft) / state.pps, 0, 1e6);
+  return clamp((e.clientX - rect.left + tlX()) / state.pps, 0, 1e6);
 }
 function trackAtEvent(e) {
   for (const row of els.tracks.children) {
@@ -5982,8 +6041,9 @@ function showTrimReadout(ev, text) {
     document.body.appendChild(el);
   }
   el.textContent = text;
-  el.style.left = ev.clientX + 14 + "px";
-  el.style.top = ev.clientY + 18 + "px";
+  const finger = ev.pointerType === "touch";
+  el.style.left = ev.clientX + (finger ? -40 : 14) + "px";
+  el.style.top = ev.clientY + (finger ? -74 : 18) + "px";
   el.hidden = false;
 }
 function hideTrimReadout() { if (runtime.trimReadout) runtime.trimReadout.hidden = true; }
@@ -6078,7 +6138,8 @@ els.tracksContent.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   showClipCtxMenu(e.clientX, e.clientY, c);
 });
-els.tracksContent.addEventListener("pointerdown", (e) => {
+/* (named: touch.js calls it once a finger's gesture is known to be an edit) */
+function timelinePointerDown(e) {
   if (e.button !== 0) return;
   // Clicking the timeline should release inspector text fields so shortcuts (z, s, …) work
   if (isTypingTarget(document.activeElement) && els.inspector.contains(document.activeElement))
@@ -6138,7 +6199,8 @@ els.tracksContent.addEventListener("pointerdown", (e) => {
   const mode = onHandle ? (edge === "l" ? "trim-l" : "trim-r") : "move";
   // a plain click (no drag) on a multi-selection collapses it to that clip on release
   startClipGesture(e, c, mode, !additive && state.selIds.size > 1);
-});
+}
+els.tracksContent.addEventListener("pointerdown", timelinePointerDown);
 
 els.tracksContent.addEventListener("dblclick", (e) => {
   const clipDiv = e.target.closest(".clip");
@@ -6377,9 +6439,10 @@ function startScrub(e) {
 /* Marker under a ruler pointer event: the diamond row at the bottom, ±6 px. */
 function markerAtRulerEvent(e) {
   const r = els.ruler.getBoundingClientRect();
-  if (e.clientY - r.top < RULER_H - 13) return null;
-  const x = e.clientX - els.timelineScroll.getBoundingClientRect().left + els.timelineScroll.scrollLeft;
-  let best = null, bd = 6;
+  const finger = e.pointerType === "touch";
+  if (!finger && e.clientY - r.top < RULER_H - 13) return null;
+  const x = e.clientX - els.timelineScroll.getBoundingClientRect().left + tlX();
+  let best = null, bd = finger ? 16 : 6;
   for (const m of project.markers || []) {
     const d = Math.abs(m.t * state.pps - x);
     if (d <= bd) { bd = d; best = m; }
@@ -6567,6 +6630,7 @@ function seekToMarker(m) {
 }
 /* Scroll the timeline so time t is on screen (no-op when it already is). */
 function revealTime(t) {
+  if (tlCentred()) return;   // the view follows the playhead
   const sc = els.timelineScroll, px = t * state.pps;
   if (px < sc.scrollLeft || px > sc.scrollLeft + sc.clientWidth - 40)
     sc.scrollLeft = Math.max(0, px - sc.clientWidth / 3);
@@ -6779,18 +6843,20 @@ function setZoom(pps, anchorClientX) {
   const scroller = els.timelineScroll;
   const rect = scroller.getBoundingClientRect();
   const ax = anchorClientX != null ? anchorClientX - rect.left : rect.width / 2;
-  const tAtAnchor = (scroller.scrollLeft + ax) / state.pps;
+  const tAtAnchor = (tlX() + ax) / state.pps;
   state.pps = clamp(pps, ZOOM_MIN, ZOOM_MAX);
   els.zoomSlider.value = state.pps;
   state.dirtyTimeline = true;
   rebuildClips();
-  scroller.scrollLeft = Math.max(0, tAtAnchor * state.pps - ax);
+  if (tlCentred()) { followCentre(); return; }   // zooms around the playhead
+  scroller.scrollLeft = Math.max(0, tAtAnchor * state.pps - ax + tlPad());
 }
 /* Fit clip content into 95% of the viewport, then scroll to the start.
    TIMELINE_PAD_SEC is scroll room added by contentWidth(), not part of the fit. */
 function zoomToFit() {
-  const w = els.timelineScroll.clientWidth || 800;
+  const w = (els.timelineScroll.clientWidth || 800) - tlPad();
   const span = Math.max(projDur(), 1);
+  if (tlCentred()) setTime(0);   // the view follows the playhead: all of it shows from the start
   setZoom((TIMELINE_FIT_FILL * w) / span);
   els.timelineScroll.scrollLeft = 0;
 }
@@ -6820,8 +6886,9 @@ function zoomToRange(t0, t1) {
   els.zoomSlider.value = pps;
   rebuildClips();
   const center = (t0 + t1) / 2;
-  const maxScroll = Math.max(0, contentWidth() - w);
-  els.timelineScroll.scrollLeft = clamp(center * pps - w / 2, 0, maxScroll);
+  if (tlCentred()) { setTime(center); followCentre(); return; }
+  const maxScroll = Math.max(0, contentWidth() + tlPad() - w);
+  els.timelineScroll.scrollLeft = clamp(center * pps + tlPad() - w / 2, 0, maxScroll);
 }
 els.zoomSlider.addEventListener("input", () => setZoom(+els.zoomSlider.value));
 $("btnZoomFit").addEventListener("click", zoomToFit);
@@ -6917,6 +6984,7 @@ function clipStatusBar(c) {
     `</div>`;
 }
 function renderInspector(lite) {
+  if (!lite) window.dispatchEvent(new Event("fablecut:selection"));   // the compact tool bar follows it
   if (colorState.open && !lite) renderColorPage();
   const c = getClip(state.selId);
   if (!c) {
@@ -7940,7 +8008,7 @@ function updateSourceScrub() {
 }
 function syncPlayButton() {
   const on = isSourceMode() ? state.source.playing : state.playing;
-  els.btnPlay.textContent = on ? "⏸" : "▶";
+  els.btnPlay.innerHTML = glyph(on ? "pause" : "play");
   els.btnPlay.classList.toggle("on", on);
 }
 /** Brief white border flash over the canvas (Project → Source feedback). */
@@ -8225,6 +8293,7 @@ function beginTcEntry(el, kind, initial) {
   input.spellcheck = false;
   input.autocomplete = "off";
   input.title = "Enter to go · Esc to cancel (see ? for formats)";
+  if (window.matchMedia?.("(pointer: coarse)").matches) input.inputMode = "decimal";
   input.value = initial ?? fmt(base);
   // Sit exactly over the readout it replaces: same font, a hair of padding
   // for relative "+30" entries, no taller than the line (IN/OUT rows stack).
@@ -12449,7 +12518,7 @@ function showSequenceMenu(x, y) {
   item(`<span>Duplicate “${escapeHtml(open.name)}”</span>`, () => newSequence({ from: "open" }));
   item(`<span>Rename “${escapeHtml(open.name)}”…</span>`, () => promptBinText(x, y, "Sequence name", open.name, (v) => renameSequence(openId, v), { max: 120, ok: "Rename" }));
   item(`<span>Delete “${escapeHtml(open.name)}”…</span>`, (b) => {
-    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.querySelector("span").textContent = "Click again to delete it"; return; }
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.querySelector("span").textContent = touchWords("Click again to delete it"); return; }
     hideTrackCtxMenu();
     deleteSequence(openId);
   }, rows.length < 2 ? "A project keeps at least one sequence" : null, true);
@@ -12882,10 +12951,18 @@ function isVisualClip(c) { return c && c.kind !== "adjust" && c.kind !== "audio"
    clamped into the visible canvas (inset by its own size) so it stays visible
    and grabbable when the clip's box extends past the frame. Drawing and
    hit-testing both use these, so they can never disagree. */
+/* Sizes of the editing handles, in canvas px. A finger needs a fixed size on the
+   screen however small the preview is shown. Only the editing overlay and its hit
+   tests use these: nothing that is exported does. */
+const monScale = () => els.preview.width / Math.max(1, els.preview.getBoundingClientRect().width);
+const monCompact = () => typeof FableCutLayout !== "undefined" && FableCutLayout.mode !== "desktop";
+const monMark = (base) => (monCompact() ? Math.max(base, 5.5 * monScale()) : base);
+const monGap = (base) => (monCompact() ? Math.max(base, 38 * monScale()) : base);   // knob to edge: two fingertips apart
+const monGrab = (base, e) => (monCompact() || (e && e.pointerType === "touch") ? Math.max(base, 20 * monScale()) : base);
 function overlayHandles(b, W, H) {
   const cs = Math.cos(b.rot), sn = Math.sin(b.rot);
   const toScreen = (lx, ly) => ({ x: b.cx + lx * cs - ly * sn, y: b.cy + lx * sn + ly * cs });
-  const hs = Math.max(6, W / 150), gap = Math.max(24, W / 34), m = hs * 1.4;
+  const hs = monMark(Math.max(6, W / 150)), gap = monGap(Math.max(24, W / 34)), m = hs * 1.4;
   const cl = (p) => ({ x: clamp(p.x, m, W - m), y: clamp(p.y, m, H - m) });
   return {
     hs,
@@ -12984,7 +13061,7 @@ els.preview.addEventListener("pointerdown", (e) => {
   canvasDrag = null;
   if (isVisualClip(cur) && activeAt(cur, state.time)) {
     const b = clipBounds(cur, evalProps(cur, state.time), W, H), lp = toLocal(pt, b);
-    const hd = overlayHandles(b, W, H), grab = hd.hs * 1.8;
+    const hd = overlayHandles(b, W, H), grab = monGrab(hd.hs * 1.8, e);
     if (runtime.anchorTool) {   // Anchor tool: the anchor point follows the pointer, the picture stays put
       const p0 = propsAtPlayhead(cur);
       canvasDrag = { mode: "anchor", id: cur.id, p0, m: layerScreenMatrix(cur, p0, W, H, state.time).scale(Motion.contentScale(cur, p0)).inverse() };
@@ -12994,7 +13071,7 @@ els.preview.addEventListener("pointerdown", (e) => {
     } else if (hd.corners.some((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab)) {
       if (cur.kind === "text" && !cur.props.textPath) {   // a title on a path scales; its box is the path's
         canvasDrag = {
-          ...beginTextBoxDrag(cur, pt, W, H),
+          ...beginTextBoxDrag(cur, pt, W, H, hd.corners.findIndex((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab)),
           seedBox: !hasTextBox(cur.props),
           startClient: { x: e.clientX, y: e.clientY },
         };
@@ -13045,7 +13122,7 @@ function updateCanvasCursor(e) {
   if (runtime.anchorTool && isVisualClip(cur) && activeAt(cur, state.time) && !state.playing && !state.exporting) cursor = "crosshair";
   else if (isVisualClip(cur) && activeAt(cur, state.time) && !state.playing && !state.exporting) {
     const b = clipBounds(cur, evalProps(cur, state.time), W, H);
-    const hd = overlayHandles(b, W, H), grab = hd.hs * 1.8;
+    const hd = overlayHandles(b, W, H), grab = monGrab(hd.hs * 1.8, e);
     const corner = hd.corners.find((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab);
     const lp = toLocal(pt, b);
     if (Math.hypot(pt.x - hd.rotate.x, pt.y - hd.rotate.y) <= grab) cursor = ROTATE_CURSOR;
@@ -13070,7 +13147,7 @@ els.preview.addEventListener("pointermove", (e) => {
     canvasDidMove = true;
     if (canvasDrag.seedBox) {
       ensureTextBox(c);
-      Object.assign(canvasDrag, beginTextBoxDrag(c, pt, W, H), { seedBox: false });
+      Object.assign(canvasDrag, beginTextBoxDrag(c, pt, W, H, canvasDrag.corner), { seedBox: false });
     }
   }
   if (canvasDrag.mode === "move") {
@@ -14043,7 +14120,7 @@ async function trackWithUi(c, label, job, after) {
   try {
     const r = await runTrack(c, { ...job, run, onProgress: (f) => {
       run.pct = f;
-      for (const el of els.inspector.querySelectorAll("[data-track-progress]")) el.textContent = `${label}: ${Math.round(f * 100)}% — Esc stops`;
+      for (const el of els.inspector.querySelectorAll("[data-track-progress]")) el.textContent = touchWords(`${label}: ${Math.round(f * 100)}% — Esc stops`);
     } });
     if (r.samples.length < 2) { toast(r.lostAt != null ? "Lost the region on the next frame — try a spot with more detail, or a bigger region" : "Nothing to track there"); return r; }
     if (getClip(c.id) !== c || trackStamp(c) !== stamp || (maskStamp != null && JSON.stringify(maskList(c)[job.mask] ?? null) !== maskStamp)) {
@@ -14368,7 +14445,7 @@ function clipMaskHandles(c) {
   const A = Mask.anchors(m, B.bw, B.bh).map((a) => ({ a: B.toCanvas(a.x, a.y), i: B.toCanvas(a.ix, a.iy), o: B.toCanvas(a.ox, a.oy) }));
   const top = m.shape === "bezier" ? Math.min(...m.points.map((p) => p[1])) : -m.h / 2;
   const base = at(0, top), up = at(0, top - 0.01), d = Math.hypot(up.x - base.x, up.y - base.y) || 1;
-  const W = els.preview.width, H = els.preview.height, gap = Math.max(24, W / 34), inset = Math.max(8, W / 110);
+  const W = els.preview.width, H = els.preview.height, gap = monGap(Math.max(24, W / 34)), inset = Math.max(8, W / 110);
   const knob = { x: clamp(base.x + (up.x - base.x) / d * gap, inset, W - inset), y: clamp(base.y + (up.y - base.y) / d * gap, inset, H - inset) };
   const edges = m.shape === "bezier" ? [] : [["w", m.w / 2, 0], ["w", -m.w / 2, 0], ["h", 0, m.h / 2], ["h", 0, -m.h / 2]].map(([k, x, y]) => ({ k, ...at(x, y) }));
   return { m, B, A, centre: at(0, 0), knob, knobBase: base, edges };
@@ -14383,7 +14460,7 @@ function strokeOutline(ctx, pts, closed) {
 function drawClipMaskOverlay(c, W) {
   const B = maskBox(c);
   if (!B) return false;
-  const lw = Math.max(1.5, W / 800), hs = Math.max(5, W / 170);
+  const lw = Math.max(1.5, W / 800), hs = monMark(Math.max(5, W / 170));
   ctx2d.save();
   ctx2d.setTransform(1, 0, 0, 1, 0, 0);
   ctx2d.lineJoin = "round";
@@ -14480,7 +14557,7 @@ els.preview.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || isSourceMode()) return;
   const c = getClip(state.selId);
   if (!maskEditActive(c)) return;
-  const B = maskBox(c), pt = canvasPt(e), bp = B.toBox(pt), W = els.preview.width, grab = Math.max(8, W / 110);
+  const B = maskBox(c), pt = canvasPt(e), bp = B.toBox(pt), W = els.preview.width, grab = monGrab(Math.max(8, W / 110), e);
   const near = (p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= grab;
   if (maskUi.tool) {
     e.preventDefault(); e.stopImmediatePropagation();
@@ -14597,7 +14674,7 @@ els.preview.addEventListener("pointercancel", endClipMaskDrag, true);
 els.preview.addEventListener("dblclick", (e) => {
   const c = getClip(state.selId);
   if (!maskEditActive(c) || maskUi.tool) return;
-  const h = clipMaskHandles(c), pt = canvasPt(e), grab = Math.max(8, els.preview.width / 110);
+  const h = clipMaskHandles(c), pt = canvasPt(e), grab = monGrab(Math.max(8, els.preview.width / 110), e);
   if (!h || h.m.shape !== "bezier") return;
   const i = h.A.findIndex((p) => Math.hypot(p.a.x - pt.x, p.a.y - pt.y) <= grab);
   if (i < 0) return;
@@ -15073,14 +15150,14 @@ function shapeHandles(c, W, H) {
   const at = (x, y) => { const q = I.transformPoint(new DOMPoint(x, y)); return { x: q.x, y: q.y }; };
   const corners = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].map(([x, y]) => ({ ...at(x, y), lx: x, ly: y }));
   const topMid = at((b.x0 + b.x1) / 2, b.y0), up = at((b.x0 + b.x1) / 2, b.y0 - 1), d = Math.hypot(up.x - topMid.x, up.y - topMid.y) || 1;
-  const gap = Math.max(24, W / 34), inset = Math.max(8, W / 110);
+  const gap = monGap(Math.max(24, W / 34)), inset = Math.max(8, W / 110);
   const knob = { x: clamp(topMid.x + (up.x - topMid.x) / d * gap, inset, W - inset), y: clamp(topMid.y + (up.y - topMid.y) / d * gap, inset, H - inset) };
   const ol = it.type === "group" ? null : Motion.outline(it);
   const A = ol ? ol.A.map((a) => ({ a: at(a.x, a.y), i: at(a.ix, a.iy), o: at(a.ox, a.oy) })) : [];
   return { it, F, I, corners, topMid, knob, centre: at(0, 0), outline: ol, A, editable: it.type === "line" || it.type === "path" };
 }
 function drawShapeOverlay(c, W, H) {
-  const lw = Math.max(1.5, W / 800), hs = Math.max(5, W / 170);
+  const lw = Math.max(1.5, W / 800), hs = monMark(Math.max(5, W / 170));
   const L = shapeLayerMatrix(c, W, H);
   ctx2d.save();
   ctx2d.setTransform(1, 0, 0, 1, 0, 0);
@@ -15164,7 +15241,7 @@ els.preview.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || isSourceMode()) return;
   const c = getClip(state.selId);
   if (!shapeEditActive(c)) return;
-  const W = els.preview.width, H = els.preview.height, pt = canvasPt(e), grab = Math.max(8, W / 110);
+  const W = els.preview.width, H = els.preview.height, pt = canvasPt(e), grab = monGrab(Math.max(8, W / 110), e);
   const near = (p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= grab;
   if (shapeUi.tool === "pen") {
     e.preventDefault(); e.stopImmediatePropagation();
@@ -15277,7 +15354,7 @@ els.preview.addEventListener("pointercancel", endShapeDrag, true);
 els.preview.addEventListener("dblclick", (e) => {
   const c = getClip(state.selId);
   if (!shapeEditActive(c) || shapeUi.tool) return;
-  const h = shapeHandles(c, els.preview.width, els.preview.height), pt = canvasPt(e), grab = Math.max(8, els.preview.width / 110);
+  const h = shapeHandles(c, els.preview.width, els.preview.height), pt = canvasPt(e), grab = monGrab(Math.max(8, els.preview.width / 110), e);
   if (!h || h.it.type !== "path") return;
   const i = h.A.findIndex((p) => Math.hypot(p.a.x - pt.x, p.a.y - pt.y) <= grab);
   if (i < 0) return;
@@ -15561,7 +15638,7 @@ function motionPathGeom(c, W, H, t) {
 function drawMotionPathOverlay(c, W, H, t) {
   if (!motionPathActive(c)) return;
   if (pathUi.clip !== c.id) Object.assign(pathUi, { clip: c.id, key: -1, drag: null });
-  const g = motionPathGeom(c, W, H, t), lw = Math.max(1.5, W / 800), hs = Math.max(5, W / 170);
+  const g = motionPathGeom(c, W, H, t), lw = Math.max(1.5, W / 800), hs = monMark(Math.max(5, W / 170));
   ctx2d.save();
   ctx2d.setTransform(1, 0, 0, 1, 0, 0);
   ctx2d.globalAlpha = 1; ctx2d.globalCompositeOperation = "source-over"; ctx2d.filter = "none";
@@ -15603,7 +15680,7 @@ els.preview.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || isSourceMode()) return;
   const c = getClip(state.selId);
   if (!motionPathActive(c) || maskEditActive(c) || shapeEditActive(c)) return;
-  const W = els.preview.width, H = els.preview.height, pt = canvasPt(e), grab = Math.max(8, W / 110);
+  const W = els.preview.width, H = els.preview.height, pt = canvasPt(e), grab = monGrab(Math.max(8, W / 110), e);
   const g = motionPathGeom(c, W, H, state.time);
   const near = (q) => Math.hypot(q.x - pt.x, q.y - pt.y) <= grab;
   let drag = null;
@@ -15669,7 +15746,7 @@ els.preview.addEventListener("pointercancel", endPathDrag, true);
 els.preview.addEventListener("dblclick", (e) => {
   const c = getClip(state.selId);
   if (!motionPathActive(c) || maskEditActive(c) || shapeEditActive(c)) return;
-  const W = els.preview.width, H = els.preview.height, pt = canvasPt(e), grab = Math.max(8, W / 110);
+  const W = els.preview.width, H = els.preview.height, pt = canvasPt(e), grab = monGrab(Math.max(8, W / 110), e);
   const g = motionPathGeom(c, W, H, state.time), j = g.keys.findIndex((k) => Math.hypot(k.a.x - pt.x, k.a.y - pt.y) <= grab);
   if (j < 0) return;
   e.preventDefault(); e.stopImmediatePropagation();
@@ -15917,17 +15994,17 @@ function ensureTextBox(c) {
   c.props.boxH = Math.max(24, +(half.hh * 2).toFixed(1));
 }
 /* Pin the opposite corner for a boxed-text resize (call after any seed). */
-function beginTextBoxDrag(c, pt, W, H) {
+function beginTextBoxDrag(c, pt, W, H, corner = -1) {   // corner: the one already taken, if any
   const b2 = clipBounds(c, evalProps(c, state.time), W, H);
   const hd2 = overlayHandles(b2, W, H);
   const grab = hd2.hs * 1.8;
-  const ci = hd2.corners.findIndex((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab);
+  const ci = corner >= 0 ? corner : hd2.corners.findIndex((h) => Math.abs(pt.x - h.x) <= grab && Math.abs(pt.y - h.y) <= grab);
   const signs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const [dsx, dsy] = signs[ci >= 0 ? ci : 0];
   const cs = Math.cos(b2.rot), sn = Math.sin(b2.rot);
   const ox = -dsx * b2.hw, oy = -dsy * b2.hh;
   return {
-    mode: "box", id: c.id, rot: b2.rot, dragSX: dsx, dragSY: dsy,
+    mode: "box", id: c.id, corner: ci, rot: b2.rot, dragSX: dsx, dragSY: dsy,
     fix: { x: b2.cx + ox * cs - oy * sn, y: b2.cy + ox * sn + oy * cs },
     aspect: Math.max(0.05, (b2.hw * 2) / Math.max(1e-6, b2.hh * 2)),
   };
@@ -16358,6 +16435,11 @@ async function loadProjectFonts() {
   try { await document.fonts.ready; } catch { }
 }
 
+/* Phone: the scroll position follows from the playhead's time. */
+function followCentre() {
+  const sc = els.timelineScroll, u = state.time * state.pps, x = Math.max(0, u + TL_LEFT - tlHeadX(u));
+  if (Math.abs(sc.scrollLeft - x) > 0.6) sc.scrollLeft = x;
+}
 /* ── Main loop ── */
 let lastTs = null;
 let exportWindow = null;
@@ -16457,7 +16539,7 @@ function loop(ts) {
     }
     // keep playhead visible
     const px = state.time * state.pps, sc = els.timelineScroll;
-    if (px < sc.scrollLeft || px > sc.scrollLeft + sc.clientWidth - 40)
+    if (!tlCentred() && (px < sc.scrollLeft || px > sc.scrollLeft + sc.clientWidth - 40))
       sc.scrollLeft = Math.max(0, px - 60);
   }
   const draw = frameDue(ts);
@@ -16473,6 +16555,7 @@ function loop(ts) {
   if (state.dirtyTimeline) rebuildClips();
   if (trState.open) transcriptTick();
   watchCaptions(ts);
+  if (tlCentred()) followCentre();
   const phX = Math.round(state.time * state.pps);
   if (phX !== playheadPx) {
     playheadPx = phX;
@@ -17429,10 +17512,14 @@ function exportWatchdog(seconds, onStall, { minMs = 60000, msPerSecond = 100, hi
     fail(err);
   }, Math.min(1000, limit / 4));
   const moved = () => { movedAt = performance.now(); };
+  // a phone stops a tab in the background, timers and all: coming back, the export gets its whole limit again
+  const back = () => { if (!document.hidden) moved(); };
+  const page = typeof document !== "undefined" && document.addEventListener ? document : null;
+  if (page) for (const ev of ["visibilitychange", "resume"]) page.addEventListener(ev, back);
   return {
     moved,
     guard(p) { return Promise.race([Promise.resolve(p).then((v) => { moved(); return v; }), stalled]); },
-    stop() { if (timer) clearInterval(timer); timer = 0; },
+    stop() { if (timer) clearInterval(timer); timer = 0; if (page) for (const ev of ["visibilitychange", "resume"]) page.removeEventListener(ev, back); },
   };
 }
 /* Sequential /frame POSTs, batched. Concurrent bodies can still race on ffmpeg
@@ -18157,7 +18244,7 @@ async function fastExport(opts = {}) {
   const signal = exportAbort.signal;
   if (!opts.silent) showExportOverlay();
   els.exportProgress.style.width = "0%";
-  els.exportNote.textContent = "Rendering frames → ffmpeg. You can switch tabs; export continues.";
+  els.exportNote.textContent = touchWords("Rendering frames → ffmpeg. You can switch tabs; export continues.");
   restoreExportVideoState();
   const deliveries = opts.deliveries || (opts.delivery ? [{ delivery: opts.delivery, name: opts.name || undefined }] : null);
   const delivery = deliveries ? deliveries[0].delivery : null;
@@ -18899,7 +18986,7 @@ async function webCodecsExport(name) {
   const signal = exportAbort.signal;
   showExportOverlay();
   els.exportProgress.style.width = "0%";
-  els.exportNote.textContent = "Encoding with WebCodecs → ffmpeg mux. You can switch tabs; export continues.";
+  els.exportNote.textContent = touchWords("Encoding with WebCodecs → ffmpeg mux. You can switch tabs; export continues.");
   restoreExportVideoState();
   const { start: t0, end: t1, frames } = beginExportWindow();
   const fps = projectFps();
@@ -19387,6 +19474,7 @@ function cmdkCollect() {
   for (const h of document.querySelectorAll("#inspector .insp-section > h3")) {
     const name = h.textContent.replace(/\s+/g, " ").trim();
     add({ label: name, group: "Inspector", keywords: ["inspector", "section", "clip"], run: () => {
+      if (self.FableCutCompact && monCompact()) { FableCutCompact.openSheet("inspector", { section: name }); return; }
       setSideTab("inspector");
       // the tab rebuilds the Inspector: find the section in the new one
       const live = [...document.querySelectorAll("#inspector .insp-section > h3")].find((x) => x.textContent.replace(/\s+/g, " ").trim() === name);
@@ -19569,6 +19657,7 @@ function onSettingsTabTrap(e) {
   }
 }
 function openSettings() {
+  if ($("setLayout") && typeof FableCutLayout !== "undefined") $("setLayout").value = FableCutLayout.override || "";
   const cb = $("setLinkSelect");
   if (cb) cb.checked = !!getSetting("linkSelect");
   const ask = $("setExportAsk");
@@ -19590,6 +19679,7 @@ $("btnCloseSettings").addEventListener("click", closeSettings);
 $("settingsOverlay").addEventListener("click", (e) => {
   if (e.target === $("settingsOverlay")) closeSettings();
 });
+$("setLayout")?.addEventListener("change", (e) => FableCutLayout.set(e.target.value || null));
 $("setExportAsk")?.addEventListener("change", (e) => setSetting("exportAsk", !!e.target.checked));
 $("setLinkSelect").addEventListener("change", (e) => {
   setSetting("linkSelect", !!e.target.checked);
@@ -20276,6 +20366,8 @@ const TL_H_KEY = "fablecut-timeline-h";
 const TL_H_MIN = 180;
 const UPPER_MIN = 140;
 function availableTimelineMax() {
+  // a tablet always keeps more than half for the preview and its panel
+  if (typeof FableCutLayout !== "undefined" && FableCutLayout.mode === "tablet") return Math.floor(window.innerHeight * 0.46);
   const app = $("app").getBoundingClientRect();
   const topbar = document.querySelector(".topbar")?.getBoundingClientRect();
   const topbarH = topbar ? topbar.height : 46;
@@ -20295,6 +20387,7 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("blur", () => { runtime.kHeld = false; });
 function setTimelineHeight(px) {
+  if (tlCentred()) return px;
   const h = clamp(Math.round(px), TL_H_MIN, Math.max(TL_H_MIN, availableTimelineMax()));
   $("app").style.setProperty("--timeline-h", h + "px");
   state.dirtyTimeline = true;
@@ -20326,9 +20419,24 @@ function syncTrackSizeButtons() {
   document.body.classList.toggle("track-size-l", state.trackSize === "l");
 }
 function applyTrackHeights() {
-  const preset = TRACK_SIZE_PRESETS[state.trackSize] || TRACK_SIZE_PRESETS.l;
+  const phone = tlCentred(), low = phone && FableCutLayout.landscape;   // a phone on its side has room for small rows only
+  const preset = (phone ? TRACK_SIZE_PHONE : TRACK_SIZE_PRESETS)[low ? "s" : state.trackSize] || TRACK_SIZE_PRESETS.l;
+  const used = phone ? new Set(project.clips.map((c) => c.track)) : null;
   for (const t of TRACKS) {
     t.h = t.kind === "audio" ? preset.hAudio : preset.hVideo;
+    if (phone && !used.has(t.id) && !runtime.showEmptyTracks && !runtime.keepEmptyTracks) t.h = TRACK_H_EMPTY;
+  }
+}
+/* Phones show an empty track as a thin line; it opens up when a clip lands on
+   it or while one is being carried. Sizes the rows in place. */
+function fitTrackHeights() {
+  if (!tlCentred()) return;
+  applyTrackHeights();
+  for (const t of TRACKS) {
+    const row = els.tracks.querySelector(`[data-track="${t.id}"]`), head = els.trackHeaders.querySelector(`.track-head[data-track="${t.id}"]`);
+    if (!row) continue;
+    if (head) { head.style.height = t.h + "px"; head.classList.toggle("thin", t.h === TRACK_H_EMPTY); }
+    row.style.height = t.h + "px";
   }
 }
 /* Switch S/M/L track density, rebuild the timeline, and grow/shrink the pane
@@ -20609,7 +20717,7 @@ function bindColorPage(c) {
     cv.addEventListener("pointermove", (e) => {
       const d = colorState.drag;
       if (!d || d.w !== w) return;
-      const k = WHEEL_RIM[w] / Math.max(20, d.R) * (e.shiftKey ? 0.2 : 1);
+      const k = WHEEL_RIM[w] / Math.max(20, d.R) * (e.shiftKey || runtime.fineWheels ? 0.2 : 1);
       let cb = d.cb + (e.clientX - d.x) * k, cr = d.cr - (e.clientY - d.y) * k;
       const r = Math.hypot(cb, cr) / WHEEL_RIM[w];
       if (r > 1) { cb /= r; cr /= r; }
@@ -20835,7 +20943,8 @@ function bindCurveEditor(c, guard) {
     drawCurveEditor(c); // fresh hit map: the panel may have resized, or no frame has drawn it yet
     const r = cv.getBoundingClientRect(), m = cv._map, px = e.clientX - r.left, py = e.clientY - r.top;
     const pts = curvePoints(c, colorState.curveTab, colorState.curveCh);
-    const i = pts.findIndex(([x, v]) => Math.hypot(m.X(x) / m.dpr - px, m.Y(v) / m.dpr - py) < 8);
+    const off = pts.map(([x, v]) => Math.hypot(m.X(x) / m.dpr - px, m.Y(v) / m.dpr - py)), near = Math.min(...off);
+    const i = near < (monCompact() ? 22 : 8) ? off.indexOf(near) : -1;
     return { pts, i, data: m.toData(px, py), px };
   };
   cv.addEventListener("pointerdown", (e) => {
@@ -21255,7 +21364,7 @@ function maskEditing(c) {
 function drawMaskOverlay(c, W) {
   const h = maskHandles(c);
   if (!h) return false;
-  const lw = Math.max(1.5, W / 800), hs = Math.max(5, W / 170);
+  const lw = Math.max(1.5, W / 800), hs = monMark(Math.max(5, W / 170));
   ctx2d.save();
   ctx2d.setTransform(1, 0, 0, 1, 0, 0);
   const pts = maskOutline(c, h);
@@ -21303,7 +21412,7 @@ els.preview.addEventListener("pointerdown", (e) => {
   if (!maskEditing(c)) return;
   const h = maskHandles(c);
   if (!h) return;
-  const pt = canvasPt(e), W = els.preview.width, grab = Math.max(8, W / 110);
+  const pt = canvasPt(e), W = els.preview.width, grab = monGrab(Math.max(8, W / 110), e);
   const near = (p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= grab;
   const { m, sp } = h, a = sp.aspect, uv = sp.toUv(pt);
   let drag = null;
@@ -21387,7 +21496,7 @@ els.preview.addEventListener("pointercancel", endMaskDrag, true);
 els.preview.addEventListener("dblclick", (e) => {
   const c = getClip(state.selId);
   if (!maskEditing(c)) return;
-  const h = maskHandles(c), pt = canvasPt(e), grab = Math.max(8, els.preview.width / 110);
+  const h = maskHandles(c), pt = canvasPt(e), grab = monGrab(Math.max(8, els.preview.width / 110), e);
   const i = h ? h.points.findIndex((p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= grab) : -1;
   if (i < 0) return;
   e.preventDefault(); e.stopImmediatePropagation();
@@ -21552,6 +21661,17 @@ for (const b of document.querySelectorAll("#wsSwitch [data-ws]"))
   b.addEventListener("click", () => setWorkspace(b.dataset.ws));
 
 initPanelSplit();
+/* Another layout (a rotation, a resized window, the setting): rows and the
+   split get that layout's sizes; selection, playhead, undo and whatever is
+   open are untouched. */
+window.addEventListener("fablecut:layout", () => {
+  applyTrackHeights();
+  buildTrackDOM();
+  if (!tlCentred()) setTimelineHeight(parseFloat(localStorage.getItem(TL_H_KEY)) || defaultTimelineHeight());
+  rebuildClips();
+  if (tlCentred()) followCentre(); else ensurePlayheadVisible();
+  noteActivity();
+});
 buildTrackDOM();
 rebuildClips();
 renderBin();

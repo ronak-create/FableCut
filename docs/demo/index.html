@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>FableCut playground</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <meta name="theme-color" content="#0e0e10">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="compact.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -39,7 +40,7 @@
         </svg>
       </button>
       <button class="btn ghost" id="btnHelp" title="Keyboard shortcuts">?</button>
-      <button class="btn primary" id="btnExport">⬇ Export</button>
+      <button class="btn primary" id="btnExport"><span class="gx gx-get">⬇</span> Export</button>
     </div>
   </header>
 
@@ -83,7 +84,7 @@
       <input type="file" id="fileInput" class="sr-only" multiple accept="video/*,audio/*,image/*,.mp4,.mov,.webm,.mkv,.mp3,.wav,.m4a,.png,.jpg,.jpeg,.gif,.webp,.svg">
       <div class="bin-list" id="binList">
         <div class="bin-empty" id="binEmpty">
-          <div class="bin-empty-icon">🎬</div>
+          <div class="bin-empty-icon"><span class="gx gx-video">🎬</span></div>
           <p>Drop video, audio or images here<br>or click <b>+ Import</b> / <b>+ URL</b></p>
           <p class="hint">Double-click to open in Source, or drag onto the timeline.</p>
         </div>
@@ -159,11 +160,11 @@
         </span>
         <div class="transport-btns">
           <button class="btn icon" id="btnMarkIn" title="Mark In (I) — Source marks when Source is active; timeline work area in Program">I</button>
-          <button class="btn icon" id="btnHome" title="Go to start (Home)">⏮</button>
-          <button class="btn icon" id="btnBack" title="Back 1 frame (←)">◀︎</button>
-          <button class="btn icon big" id="btnPlay" title="Play / Pause (Space)">▶</button>
-          <button class="btn icon" id="btnFwd" title="Forward 1 frame (→)">▶︎</button>
-          <button class="btn icon" id="btnEnd" title="Go to end (End)">⏭</button>
+          <button class="btn icon" id="btnHome" title="Go to start (Home)"><span class="gx gx-start">⏮</span></button>
+          <button class="btn icon" id="btnBack" title="Back 1 frame (←)"><span class="gx gx-prev">◀︎</span></button>
+          <button class="btn icon big" id="btnPlay" title="Play / Pause (Space)"><span class="gx gx-play">▶</span></button>
+          <button class="btn icon" id="btnFwd" title="Forward 1 frame (→)"><span class="gx gx-next">▶︎</span></button>
+          <button class="btn icon" id="btnEnd" title="Go to end (End)"><span class="gx gx-end">⏭</span></button>
           <button class="btn icon" id="btnMarkOut" title="Mark Out (O) — Source marks when Source is active; timeline work area in Program">O</button>
           <button class="btn icon toggle" id="btnSpeed" title="Preview speed — click to cycle 1×/1.5×/2×/4×. L forward · J reverse (tap again = faster) · K stop. Preview only, not export.">1×</button>
         </div>
@@ -225,7 +226,7 @@
       <button class="btn tiny hidden" id="btnTrimIO" title="Trim clips to IN/OUT (⇧T)"><svg class="ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="square" d="M1.25 4.5H12M4.5 1.25V12M4.5 12H14.75M12 4.5V14.75"/></svg> Trim</button>
       <button class="btn tiny toggle hidden" id="btnWorkAreaPlay" title="Limit playback to IN/OUT (Home/End jump to markers; playhead outside = override)"><svg class="ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="square" stroke-linejoin="miter" d="M1.5 2.5V13.5M14.5 2.5V13.5M4.25 8H11.75M9.35 5.6L12 8L9.35 10.4"/></svg> Limit</button>
       <span class="tool-seg" role="group" aria-label="Edit tool"><button type="button" class="btn tiny on" data-edit-tool="select" aria-pressed="true" title="Selection tool (V) — move and trim clips"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 1.5v11.2l3-2.9 1.9 4.6 1.8-.8-1.9-4.4h4.2z"/></svg></button><button type="button" class="btn tiny" data-edit-tool="ripple" aria-pressed="false" title="Ripple edit (B) — drag a clip edge; everything after it moves with it"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 2.5v11M5 8h8.5M11 5.5 13.5 8 11 10.5"/></svg></button><button type="button" class="btn tiny" data-edit-tool="roll" aria-pressed="false" title="Rolling edit (R) — drag a cut; the clips on both sides trim, nothing else moves"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 2v12M1.5 8h4M10.5 8h4M3.5 6 1.5 8l2 2M12.5 6l2 2-2 2"/></svg></button><button type="button" class="btn tiny" data-edit-tool="slip" aria-pressed="false" title="Slip (Y) — drag a clip to change which part of the source it shows"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2.5 3v10M13.5 3v10M5 8h6M6.8 6.2 5 8l1.8 1.8M9.2 6.2 11 8l-1.8 1.8"/></svg></button><button type="button" class="btn tiny" data-edit-tool="slide" aria-pressed="false" title="Slide (U) — drag a clip along the track; its neighbours trim to make room"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" x="5" y="4" width="6" height="8" rx="1"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M1 8h2.5M12.5 8H15M2.3 6.7 1 8l1.3 1.3M13.7 6.7 15 8l-1.3 1.3"/></svg></button></span>
-      <button class="btn tiny" id="btnSplit" title="Split at playhead on targeted tracks (S)">✂ Split</button>
+      <button class="btn tiny" id="btnSplit" title="Split at playhead on targeted tracks (S)"><span class="gx gx-split">✂</span> Split</button>
       <button class="btn tiny" id="btnCloseGap" title="Close gap at playhead (⇧G)"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" style="vertical-align:-3px" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" d="M0.75 4.5H3.5V11.5H0.75M15.25 4.5H12.5V11.5H15.25"/><path fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" d="M6.35 5.85L9.65 10.15M9.65 5.85L6.35 10.15"/></svg> Close gap</button>
       <button class="btn tiny" id="btnNextGap" title="Find gap (G)"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" style="vertical-align:-3px" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" d="M0.75 4.5H3.5V11.5H0.75M15.25 4.5H12.5V11.5H15.25"/><text x="8" y="11.1" text-anchor="middle" fill="currentColor" font-size="9.5" font-family="Segoe UI, system-ui, sans-serif" font-weight="700">?</text></svg> Find gap</button>
       <button class="btn tiny" id="btnDelete" title="Delete selected (Del)"><svg class="ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M5.5 1.5h5v1.25H14v1.5H2v-1.5h3.5V1.5zM3.75 5.5h8.5v8.25a1.5 1.5 0 0 1-1.5 1.5h-5.5a1.5 1.5 0 0 1-1.5-1.5V5.5zm2 2v5h1.25v-5H5.75zm3.25 0v5H10.25v-5H9z"/></svg> Delete</button>
@@ -237,7 +238,7 @@
       <button class="btn tiny toggle" id="btnAudioHold" title="Audio Hold — while paused, loop one frame of audio at the playhead. Play/Stop turns it off."><svg class="ico" viewBox="0 0 16 16" width="13" height="13" style="vertical-align:-3px" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" d="M1.75 2.75V13.25M14.25 2.75V13.25"/><path fill="currentColor" d="M5.2 5.85h1.15v4.3H5.2V5.85zM7.05 5.85h0.55l2.85-2.2v8.7l-2.85-2.2H7.05V5.85z"/></svg> Audio hold</button>
       <span class="flex-spacer"></span>
       <span class="dim tiny-label">Zoom</span>
-      <input type="range" id="zoomSlider" min="1" max="300" value="60">
+      <input type="range" id="zoomSlider" aria-label="Timeline zoom" min="1" max="300" value="60">
       <button class="btn tiny" id="btnZoomFit" title="Zoom timeline to fit (⇧Z)"><span class="fit-icon">│<span class="fit-arrow">↔</span>│</span> Fit</button>
     </div>
     <div class="timeline">
@@ -507,6 +508,19 @@
       </label>
     </div>
     <div class="settings-section">
+      <h3>Screen</h3>
+      <label class="settings-row settings-pick">
+        <span>
+          <span class="settings-label">Layout</span>
+          <span class="settings-hint">Automatic picks by window size and whether you use a finger or a mouse. Remembered in this browser.</span>
+        </span>
+        <select id="setLayout" aria-label="Layout">
+          <option value="">Automatic</option><option value="phone">Phone</option>
+          <option value="tablet">Tablet</option><option value="desktop">Desktop</option>
+        </select>
+      </label>
+    </div>
+    <div class="settings-section">
       <h3>Export</h3>
       <label class="settings-row">
         <input type="checkbox" id="setExportAsk">
@@ -709,6 +723,7 @@
 
 <div id="toast"></div>
 
+<script src="layout.js"></script>
 <script src="doc-guard.js"></script>
 <script src="loudness.js"></script>
 <script src="ducking.js"></script>
@@ -737,5 +752,7 @@
 <script src="select-menu.js"></script>
 <script src="static-shim.js"></script>
 <script src="app.js"></script>
+<script src="compact.js"></script>
+<script src="touch.js"></script>
 </body>
 </html>

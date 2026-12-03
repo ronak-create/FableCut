@@ -121,6 +121,16 @@ test("placed Source clips never land on a lane that doesn't exist", () => {
   for (const c of w.project.clips) assert.deepEqual([c.start, c.in, c.duration], [5, 1, 2]);
 });
 
+test("a video without sound brings its picture and no sound tracks, and the editor says so for every way to add one", () => {
+  const w = world({ trackIds: ["V1", "A1", "A2"] });
+  assert.deepEqual(w.sourceEditTracks({ kind: "video" }, 0), ["V1"]);
+  w.placeSourceWindowClips({ id: "m1", kind: "video", name: "screen.mp4", audioChannels: 0 }, 0, 2, 5, 0);
+  assert.deepEqual(w.project.clips.map((c) => c.track), ["V1"]);
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "app.js"), "utf8");
+  for (const s of ['if (kind === "video" && m.audioChannels !== 0) {', "EDIT.insertAt(m, inn, duration, state.time, m.audioChannels === 0 ? 0 : undefined)",
+    "EDIT.overwriteAt(m, inn, duration, state.time, m.audioChannels === 0 ? 0 : undefined)"]) assert.ok(src.includes(s), s);
+});
+
 /* ── Ripple delete ───────────────────────────────────────────────────────── */
 
 test("ripple delete shifts a linked A/V group once, partners on an untargeted track included", () => {

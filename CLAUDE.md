@@ -193,6 +193,25 @@ Files: `index.html` + `style.css` + `app.js` (editor UI), `server.js` (API + hos
 `project.json` (the timeline — THE file to edit), `media/` (project footage),
 `library/` (default asset library, see below).
 
+### On a phone or tablet
+
+The same editor runs on a phone or tablet browser and arranges itself: `layout.js`
+picks **phone**, **tablet** or **desktop** from the window size and the pointer,
+and Settings → Screen → Layout overrides it for that browser. Nothing about the
+project depends on it: `project.json`, the preview's pixels and every export are
+the same on each, so an edit works whatever the user is holding.
+
+- What differs is where things are. On a phone the panels are sheets opened from
+  the tool bar at the bottom: **Media**, **Edit** (the Inspector, with a chip per
+  section), **Color**, **Mixer**, **Captions** (the Transcript). The ⋯ at the top
+  holds what the desktop top bar holds.
+- Say "tap" and "hold" instead of click and right-click when you guide someone
+  there. **⋯ → Gestures and shortcuts** lists every gesture.
+- The server answers only its own computer. To open it from a phone on the same
+  Wi-Fi, start it with `HOST=0.0.0.0 FABLECUT_ALLOWED_HOSTS=<the computer's IP> node server.js`
+  and open `http://<that IP>:7777` on the phone. Anyone on that network can then open
+  and change the project, so do it only on a network you trust.
+
 ## How Claude Code edits a video
 
 1. Ensure the server is running (background: `node server.js`, or `fablecut_status`).

@@ -34,6 +34,11 @@ const PAGES = [
     file: "docs/docs/studio.md",
   },
   {
+    slug: "phone", nav: "Phone and tablet", title: "On a phone or tablet", group: "Start",
+    lede: "The editor arranges itself for a phone or tablet and works by touch. The project, the picture and the export are the same everywhere.",
+    parts: [["Run", "On a phone or tablet"]],
+  },
+  {
     slug: "mcp", nav: "MCP tools", title: "MCP tools", group: "Start",
     lede: "Connect an agent, and the calls it uses to read and change your timeline without burning tokens.",
     parts: [["MCP connection", "*"]],
