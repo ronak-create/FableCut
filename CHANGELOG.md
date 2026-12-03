@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.23.1] - 2026-12-04
+
 ### Fixed
 - **An edit made while an agent or another tab changes the project is kept.** The
   outside version used to replace an edit that wasn't saved yet: a drag in progress,
@@ -1182,7 +1184,8 @@ the report in [#1](https://github.com/ronak-create/FableCut/issues/1) — thanks
 - Three control surfaces for AI agents: **MCP server**, direct `project.json`
   editing, and a **REST API** with live-reload over server-sent events.
 
-[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.0...HEAD
+[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.1...HEAD
+[1.23.1]: https://github.com/ronak-create/FableCut/compare/v1.23.0...v1.23.1
 [1.23.0]: https://github.com/ronak-create/FableCut/compare/v1.22.1...v1.23.0
 [1.22.1]: https://github.com/ronak-create/FableCut/compare/v1.22.0...v1.22.1
 [1.22.0]: https://github.com/ronak-create/FableCut/compare/v1.21.0...v1.22.0
