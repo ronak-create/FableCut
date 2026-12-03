@@ -82,7 +82,9 @@
     }
     // theirs' order, unless only mine reordered; what the other side lacks goes after its neighbour there
     const order = (x) => [...x.keys()].filter((id) => B.has(id) && M.has(id) && T.has(id));
-    const [lead, rest] = same(order(T), order(B)) && !same(order(M), order(B)) ? [M, T] : [T, M];
+    const onlyMine = same(order(T), order(B)) && !same(order(M), order(B)), both = !same(order(T), order(B)) && !same(order(M), order(B)) && !same(order(M), order(T));
+    if (both) ctx.clashes++;
+    const [lead, rest] = onlyMine || both ? [M, T] : [T, M];
     const ids = [...lead.keys()];
     let at = -1;
     for (const id of rest.keys()) {
@@ -101,7 +103,17 @@
   }
   function merge(base, mine, theirs) {
     const ctx = { clashes: 0 }, b = spread(base), m = spread(mine), t = spread(theirs);
-    const shared = value(b.shared, m.shared, t.shared, ctx), seqs = value(b.seqs, m.seqs, t.seqs, ctx);
+    const shared = value(b.shared, m.shared, t.shared, ctx);
+    let seqs = value(b.seqs, m.seqs, t.seqs, ctx);
+    if (!seqs.length) { seqs = t.seqs; ctx.clashes++; }   // each side removed a different one: a project keeps at least one
+    // a clip that was kept keeps its file: media one side removed comes back when a clip still uses it
+    const used = new Set(), find = (id) => [mine, base, theirs].map((d) => (d.media || []).find((x) => x.id === id)).find(Boolean);
+    const scan = (clips) => { for (const c of Array.isArray(clips) ? clips : []) if (c && typeof c.mediaId === "string") used.add(c.mediaId); };
+    for (const s of seqs) scan(s.timeline.clips);
+    for (const cp of Array.isArray(shared.comps) ? shared.comps : []) scan(cp && cp.clips);
+    const media = Array.isArray(shared.media) ? shared.media.slice() : [];
+    for (const id of used) if (!media.some((x) => x.id === id) && find(id)) media.push(find(id));
+    if (media.length) shared.media = media;
     const want = m.act !== b.act ? m.act : t.act, act = (seqs.find((s) => s.id === want) || seqs.find((s) => s.id === t.act) || seqs[0]).id;
     const out = { ...shared, ...seqs.find((s) => s.id === act).timeline, revision: theirs.revision };
     if (seqs.length > 1 || mine.sequences || theirs.sequences) {

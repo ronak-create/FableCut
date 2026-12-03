@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An edit made while an agent or another tab changes the project is kept.** The
   outside version used to replace an edit that wasn't saved yet: a drag in progress,
   a title being typed, anything from the last 400 ms. Now both changes are kept,
-  property by property; where both changed the same thing yours stays, and Ctrl+Z
-  takes back only the outside one. A change from outside waits while you drag or
-  type, and the cursor stays in the field you were typing in.
+  property by property (a clip's place in time, its track, start, length and In,
+  counts as one); where both changed the same thing yours stays. Ctrl+Z takes back
+  only the outside change, except while a composition is open or when it opened
+  another sequence. A change from outside waits while you drag or type, and the
+  cursor stays in the field you were typing in.
 - **An edit could replace an agent's change** when two saves overlapped or one was
   refused while something was being dragged.
 

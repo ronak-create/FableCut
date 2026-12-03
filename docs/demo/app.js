@@ -1625,12 +1625,22 @@ function scheduleSave() {
   runtime.saveTimer = setTimeout(() => { runtime.saveTimer = null; runtime.saving = saveNow(); }, 400);
 }
 /** What the disk holds, as this tab would write it: what differs from it later is the user's own unsaved edit. */
-function noteSaved(json = JSON.stringify(projectJSON())) { runtime.savedDoc = json; }
+function noteSaved(json = JSON.stringify(projectJSON()), rev = project.revision) { runtime.savedDoc = json; runtime.savedRev = rev; }
+/** The document as it is now when it holds an edit the disk doesn't have, else null. */
+function unsavedEdit() {
+  if (!runtime.savedDoc) return null;
+  const now = projectJSON();
+  if (runtime.saveTimer || runtime.saveFailed) return now;
+  const was = JSON.parse(runtime.savedDoc);
+  was.revision = now.revision;
+  return FableCutMerge.same(JSON.parse(JSON.stringify(now)), was) ? null : now;
+}
+const SAVE_WAIT = 20000;
 /* One save at a time: a second one sent before the first is answered carries a higher revision, and would replace an
-   outside change the first was about to be refused for. One that is never answered holds the next up for 15 s. */
+   outside change the first was about to be refused for. A save not answered in 20 s counts as not saved (saveOnce). */
 function saveNow() {
-  const before = runtime.saveLine, ready = before ? Promise.race([before, new Promise((r) => setTimeout(r, 15000))]) : null;
-  const p = ready ? ready.then(() => saveOnce()) : saveOnce();
+  const before = runtime.saveLine;
+  const p = before ? before.then(() => saveOnce()) : saveOnce();
   runtime.saveLine = p;
   p.then(() => {
     if (runtime.saveLine !== p) return;
@@ -1646,19 +1656,25 @@ async function saveOnce(tries = 0) {
   try {
     const headers = { "Content-Type": "application/json" };
     if (runtime.projectId) headers["X-FableCut-Project"] = runtime.projectId;   // the project this edit belongs to
-    const res = await fetch("/api/project", { method: "PUT", headers, body });
+    let wait;
+    const res = await Promise.race([fetch("/api/project", { method: "PUT", headers, body }),
+      new Promise((_, no) => { wait = setTimeout(() => no(new Error("no answer")), SAVE_WAIT); })]).finally(() => clearTimeout(wait));
     if (res.status === 409) {
       // an external tool saved a newer revision while this change was pending: both are kept, and saved together
       runtime.saveFailed = true;
       const loaded = await syncFromServer(true, { saving: true });
-      if (loaded === true && runtime.saveTimer && tries < 4) { clearTimeout(runtime.saveTimer); runtime.saveTimer = null; return await saveOnce(tries + 1); }
+      if (loaded === true && runtime.saveTimer) {
+        if (tries < 4) { clearTimeout(runtime.saveTimer); runtime.saveTimer = null; return await saveOnce(tries + 1); }
+        runtime.saveFailed = true;   // still refused: what was merged isn't on disk yet
+        return false;
+      }
       if (loaded !== true) behind();   // still behind the disk: a higher number would let the next save replace what is there
       runtime.saveFailed = loaded !== true;
       return loaded === true;   // the newer document on disk is now what this tab shows
     }
     runtime.saveFailed = !res.ok;
     if (!res.ok) behind();
-    else if (pid === runtime.projectId) noteSaved(body);
+    else if (pid === runtime.projectId) noteSaved(body, rev);
     return res.ok;
   } catch { behind(); runtime.saveFailed = true; return false; }
 }
@@ -1856,9 +1872,9 @@ async function syncFromServer(force, opts = {}) {
     const before = !state.compCtx && SeqLib.activeId(data) === SeqLib.activeId(project) ? undoSnapshot() : null;
     const mediaBefore = project.media;
     // an edit that isn't saved yet and the outside change: both are kept (doc-merge.js)
-    const mine = (runtime.saveTimer || runtime.saveFailed) && runtime.savedDoc ? projectJSON() : null;
+    const mine = unsavedEdit();
     if (runtime.saveTimer) { clearTimeout(runtime.saveTimer); runtime.saveTimer = null; }
-    const sel = [...state.selIds], field = fieldInUse();
+    const sel = [...state.selIds], primary = state.selId, field = fieldInUse();
     applyProject(data);
     const base = mine && JSON.parse(runtime.savedDoc);
     noteSaved();
@@ -1868,7 +1884,7 @@ async function syncFromServer(force, opts = {}) {
       clashes = both.clashes;
       if (!FableCutMerge.same(both.doc, theirs)) {
         applyProject(both.doc);
-        setSelection(sel.filter((id) => getClip(id)));
+        setSelection(sel.filter((id) => getClip(id)), getClip(primary) ? primary : undefined);
         scheduleSave();
       }
     }
@@ -18700,10 +18716,11 @@ async function runExportJob(ticket) {
     .then((r) => r.ok).catch(() => false);
   if (!claimed) return;
   const fail = (error) => reportExportJob(ticket.id, { status: "failed", error }, true);
-  // The agent's last edit may still be on its way here over SSE.
-  for (let i = 0; i < 150 && ticket.revision != null && (project.revision || 0) < ticket.revision; i++)
-    await new Promise((r) => setTimeout(r, 100));
-  if (ticket.revision != null && (project.revision || 0) < ticket.revision) await syncFromServer(false, { now: true });
+  // The agent's last edit may still be on its way here over SSE (what this tab has seen on disk, not a save of its own still out)
+  const behind = () => ticket.revision != null && (state.connected ? runtime.savedRev || 0 : project.revision || 0) < ticket.revision;
+  for (let i = 0; i < 150 && behind(); i++) await new Promise((r) => setTimeout(r, 100));
+  for (let i = 0; i < 50 && behind(); i++) { await syncFromServer(false, { now: true }); if (behind()) await new Promise((r) => setTimeout(r, 200)); }
+  if (behind()) return fail("the project's last change hadn't reached the editor yet (a drag or a save was in the way) — nothing was rendered; run it again");
   // a ticket that waited here while the tab switched projects must not render the other one
   if (ticket.project && runtime.projectId && ticket.project !== runtime.projectId && ticket.kind !== "transcribe")
     return fail("another project was opened before this job could start — open the project again and retry");
@@ -18846,7 +18863,7 @@ async function runTrackJob(ticket, fail) {
       const headers = { "Content-Type": "application/json" };
       if (runtime.projectId) headers["X-FableCut-Project"] = runtime.projectId;
       const body = JSON.stringify(projectJSON(), null, 2), res = await fetch("/api/project", { method: "PUT", headers, body });
-      if (res.ok) noteSaved(body);
+      if (res.ok) noteSaved(body, project.revision);
       else {
         project.revision--;
         // put back only the clips this job changed (edits elsewhere since stay), and drop its undo step

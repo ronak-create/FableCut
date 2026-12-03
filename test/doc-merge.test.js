@@ -68,6 +68,26 @@ test("markers, which have no id, and plain lists of names merge entry by entry",
   assert.deepEqual([r.doc.lockedTracks, r.doc.media[0].tags, r.clashes], [["A1"], ["y", "z"], 0]);
 });
 
+test("both reordered differently: the person's order, counted", () => {
+  const r = run((m) => { m.clips = [m.clips[1], m.clips[0], m.clips[2]]; }, (t) => { t.clips = [t.clips[0], t.clips[2], t.clips[1]]; });
+  assert.deepEqual([r.ids, r.clashes], ["b,a,c", 1]);
+});
+
+test("each side removed a different sequence: one is left, never none", () => {
+  const b = doc(); Seq.add(b, { id: "s2", name: "Two" });
+  const r = run((m) => { Seq.remove(m, "s2"); }, (t) => { Seq.open(t, "s2"); Seq.remove(t, "main"); }, b);
+  assert.ok(r.doc.sequences ? r.doc.sequences.length >= 1 : Array.isArray(r.doc.clips));
+  assert.equal(Seq.normalize(copy(r.doc)) && true, true, "a valid document");
+});
+
+test("a clip edited on one side keeps the file the other side removed", () => {
+  const b = doc(); b.clips[0] = { ...b.clips[0], kind: "video", mediaId: "m1" };
+  b.comps = [{ id: "cp", name: "C", clips: [{ ...clip("k", 0), kind: "video", mediaId: "m2" }] }]; b.media.push({ id: "m2", name: "b.mp4" });
+  const r = run((m) => { m.clips[0].props.x = 9; m.comps[0].clips[0].props.x = 3; }, (t) => { t.media = []; t.clips.splice(0, 1); t.comps[0].clips = []; }, b);
+  assert.deepEqual([r.get("a").mediaId, r.doc.media.map((x) => x.id).sort(), r.doc.comps[0].clips.length], ["m1", ["m1", "m2"], 1]);
+  assert.deepEqual(run(() => { }, (t) => { t.media = []; }).doc.media, [], "a removal nobody contests stays a removal");
+});
+
 test("another sequence added and opened outside: the edit in the first one is kept there", () => {
   const r = run((m) => { m.clips[0].start = 1; }, (t) => { const id = "seq_v"; Seq.add(t, { id, name: "Vertical", width: 1080, height: 1920 }); Seq.open(t, id); t.clips.push(clip("v", 0)); });
   assert.deepEqual([r.doc.sequence, r.doc.width, r.ids], ["seq_v", 1080, "v"]);

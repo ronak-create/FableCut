@@ -100,7 +100,8 @@ function synced(clips) {
     applyProject: (d) => Object.assign(project, { clips: d.clips, markers: d.markers || [], comps: d.comps || [], media: d.media || [], revision: d.revision }),
     fetch: async () => ({ ok: true, headers: { get: () => "p1" }, json: async () => JSON.parse(JSON.stringify(disk)) }),
     clearTimeout() {}, handsOn: () => hands.on, holdSync: () => { runtime.pendingSync = true; return false; }, setSelection() {}, getClip: (id) => project.clips.find((c) => c.id === id),
-    projectJSON: () => JSON.parse(JSON.stringify(project)), noteSaved: () => { runtime.savedDoc = JSON.stringify(project); },
+    projectJSON: () => JSON.parse(JSON.stringify(project)),
+    unsavedEdit: () => { const now = JSON.parse(JSON.stringify(project)), was = JSON.parse(runtime.savedDoc); was.revision = now.revision; return runtime.saveTimer || runtime.saveFailed || JSON.stringify(now) !== JSON.stringify(was) ? now : null; }, noteSaved: () => { runtime.savedDoc = JSON.stringify(project); },
     FableCutMerge: require("../doc-merge.js"), document: { activeElement: null }, isTypingTarget: () => false, els: {},
   };
   state.selIds = new Set();
