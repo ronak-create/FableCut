@@ -1240,6 +1240,7 @@ async function connectServer() {
     if (!res.ok) throw 0;
     const data = await res.json();
     applyProject(data);
+    noteSaved();
     state.connected = true;
     els.projectName.textContent = project.name + "  ·  🟢 connected";
     runtime.projectId = res.headers.get("X-FableCut-Project");
@@ -1623,23 +1624,43 @@ function scheduleSave() {
   clearTimeout(runtime.saveTimer);
   runtime.saveTimer = setTimeout(() => { runtime.saveTimer = null; runtime.saving = saveNow(); }, 400);
 }
-async function saveNow() {
-  project.revision++;
-  const body = JSON.stringify(projectJSON(), null, 2);
+/** What the disk holds, as this tab would write it: what differs from it later is the user's own unsaved edit. */
+function noteSaved(json = JSON.stringify(projectJSON())) { runtime.savedDoc = json; }
+/* One save at a time: a second one sent before the first is answered carries a higher revision, and would replace an
+   outside change the first was about to be refused for. One that is never answered holds the next up for 15 s. */
+function saveNow() {
+  const before = runtime.saveLine, ready = before ? Promise.race([before, new Promise((r) => setTimeout(r, 15000))]) : null;
+  const p = ready ? ready.then(() => saveOnce()) : saveOnce();
+  runtime.saveLine = p;
+  p.then(() => {
+    if (runtime.saveLine !== p) return;
+    runtime.saveLine = null;
+    if (runtime.pendingSync) syncFromServer();   // an outside change waited for the answer
+  });
+  return p;
+}
+async function saveOnce(tries = 0) {
+  runtime.saves = (runtime.saves || 0) + 1;
+  const rev = ++project.revision, behind = () => { if (project.revision === rev) project.revision--; };
+  const body = JSON.stringify(projectJSON(), null, 2), pid = runtime.projectId;
   try {
     const headers = { "Content-Type": "application/json" };
     if (runtime.projectId) headers["X-FableCut-Project"] = runtime.projectId;   // the project this edit belongs to
     const res = await fetch("/api/project", { method: "PUT", headers, body });
     if (res.status === 409) {
-      // an external tool saved a newer revision while this change was pending
-      const loaded = await syncFromServer(true);
-      toast("Project was updated externally — your last change may need redoing.");
+      // an external tool saved a newer revision while this change was pending: both are kept, and saved together
+      runtime.saveFailed = true;
+      const loaded = await syncFromServer(true, { saving: true });
+      if (loaded === true && runtime.saveTimer && tries < 4) { clearTimeout(runtime.saveTimer); runtime.saveTimer = null; return await saveOnce(tries + 1); }
+      if (loaded !== true) behind();   // still behind the disk: a higher number would let the next save replace what is there
       runtime.saveFailed = loaded !== true;
       return loaded === true;   // the newer document on disk is now what this tab shows
     }
     runtime.saveFailed = !res.ok;
+    if (!res.ok) behind();
+    else if (pid === runtime.projectId) noteSaved(body);
     return res.ok;
-  } catch { runtime.saveFailed = true; return false; }
+  } catch { behind(); runtime.saveFailed = true; return false; }
 }
 /** Write a pending edit now (and wait for one in flight), e.g. before switching projects.
  *  False when that save did not land. */
@@ -1772,30 +1793,52 @@ function listenSSE() {
    they compare equal and are skipped without any timing heuristics. Deferred
    during gestures/exports and re-run when they end (runtime.pendingSync). */
 /** True when the server's document was loaded (a later caller may rely on it). */
-async function syncFromServer(force) {
-  if (state.gesture || state.exporting) { runtime.pendingSync = true; return false; }
+/* An outside change also waits while a finger or mouse button is down and for a moment after a key in a text field:
+   it rebuilds what the user is holding. One that is held down without moving holds nothing up for long. */
+let pressedAt = 0, typedAt = -1e9, syncRetry = 0;
+window.addEventListener("pointerdown", () => { pressedAt = performance.now(); }, true);
+for (const ev of ["pointerup", "pointercancel", "blur"]) window.addEventListener(ev, () => { pressedAt = 0; }, true);
+window.addEventListener("input", (e) => { if (isTypingTarget(e.target)) typedAt = performance.now(); }, true);
+function handsOn() {
+  const now = performance.now();
+  return !!canvasDrag || (pressedAt > 0 && now - Math.max(pressedAt, lastActivity) < 4000) || now - typedAt < 700;
+}
+function holdSync(force) {
+  runtime.pendingSync = true;
+  if (force) runtime.pendingForce = true;
+  clearTimeout(syncRetry);
+  syncRetry = setTimeout(() => { if (runtime.pendingSync) syncFromServer(); }, 200);
+  return false;
+}
+async function syncFromServer(force, opts = {}) {
+  if (state.gesture || state.exporting) { runtime.pendingSync = true; if (force) runtime.pendingForce = true; return false; }
+  if (runtime.saveLine && !opts.saving) return holdSync(force);   // the answer to that save says what the disk holds
+  if (runtime.pendingForce) { force = true; runtime.pendingForce = false; }
   runtime.pendingSync = false;
   if (state.binTab === "templates") fetchSaved("templates").then(() => { if (state.binTab === "templates") renderTemplatesTab(); });
   else if (state.binTab !== "project" && state.binTab !== "shapes" && state.binTab !== "music") fetchLibrary(state.binTab).then(renderLibrary);
   fetchSaved("presets");
   loadLibraryFonts();
   fetchEncodeProfiles();
-  const seq = runtime.syncSeq = (runtime.syncSeq || 0) + 1;
+  const seq = runtime.syncSeq = (runtime.syncSeq || 0) + 1, saves = runtime.saves;
   try {
     const res = await fetch("/api/project", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
+    if (!opts.saving && saves !== runtime.saves) return holdSync(force);   // a save went out meanwhile: this answer may be from before it
     if (seq !== runtime.syncSeq) return;   // a newer reload is on its way: this answer may be older than it
     if (!data || !Array.isArray(data.clips)) return;
     // another project was opened (the dashboard, another tab, an agent)
     const pid = res.headers.get("X-FableCut-Project");
     const switched = !!(pid && runtime.projectId && pid !== runtime.projectId);
+    if (!switched && (state.gesture || (!opts.now && handsOn()))) return holdSync(force);   // started while the answer was on its way, too
     if (switched && runtime.jobHold) { runtime.pendingSync = true; return false; }   // an agent's job is rendering this project
     if (pid && pid !== runtime.projectId && cmdk.pid && cmdkOpen()) closeCmdk(false);   // its results were for the other project
     if (pid) runtime.projectId = pid;
     if (switched) {
       onProjectSwitched();
       applyProject(data);
+      noteSaved();
       { // decoded audio is by file: keep what this project uses, free the rest
         const srcs = new Set(project.media.map((m) => m.src));
         for (const src of [...runtime.audioBufs.keys()]) if (!srcs.has(src)) runtime.audioBufs.delete(src);
@@ -1812,18 +1855,28 @@ async function syncFromServer(force) {
     // so Ctrl+Z takes it back first instead of replaying an older step over it.
     const before = !state.compCtx && SeqLib.activeId(data) === SeqLib.activeId(project) ? undoSnapshot() : null;
     const mediaBefore = project.media;
-    let clash = false;
-    if (runtime.saveTimer) { // unsaved local edit vs. external write: external wins, tell the user
-      clearTimeout(runtime.saveTimer); runtime.saveTimer = null;
-      // the undo steps describe the discarded edit; replaying one would re-save over the external write
-      runtime.undo.length = 0; runtime.redo.length = 0;
-      clash = true;
-    }
+    // an edit that isn't saved yet and the outside change: both are kept (doc-merge.js)
+    const mine = (runtime.saveTimer || runtime.saveFailed) && runtime.savedDoc ? projectJSON() : null;
+    if (runtime.saveTimer) { clearTimeout(runtime.saveTimer); runtime.saveTimer = null; }
+    const sel = [...state.selIds], field = fieldInUse();
     applyProject(data);
+    const base = mine && JSON.parse(runtime.savedDoc);
+    noteSaved();
+    let clashes = 0;
+    if (mine) {
+      const theirs = JSON.parse(runtime.savedDoc), both = FableCutMerge.merge(base, JSON.parse(JSON.stringify(mine)), theirs);
+      clashes = both.clashes;
+      if (!FableCutMerge.same(both.doc, theirs)) {
+        applyProject(both.doc);
+        setSelection(sel.filter((id) => getClip(id)));
+        scheduleSave();
+      }
+    }
+    if (field) field();
+    runtime.saveFailed = false;
     const step = before && outsideEditStep(before, undoSnapshot(), mediaBefore, project.media);
     if (step) pushUndo(step);
-    if (clash) toast(step ? "The project was changed from outside while you were editing. Ctrl+Z puts your version back."
-      : "Project was updated externally — your last change may need redoing.");
+    if (clashes) toast("You and someone outside this tab changed the same thing. Yours was kept" + (step ? "; Ctrl+Z takes back the rest of their change." : "."));
     syncCompCrumb();   // the top bar shows the project's name
     // "Compare with now" was against the document before this change
     // (always: a comparison still on its way was made against the old document too)
@@ -1832,6 +1885,21 @@ async function syncFromServer(force) {
     return true;
   } catch { }
   return false;
+}
+/** The Inspector's field with the cursor in it: what puts it back there after the panel was redrawn. Without it the
+ *  next letter typed would be a shortcut. */
+function fieldInUse() {
+  const el = document.activeElement, id = state.selId, all = () => [...els.inspector.querySelectorAll("input, textarea, select")];
+  const at = el && isTypingTarget(el) ? all().indexOf(el) : -1;
+  if (at < 0) return null;
+  let from = null, to = null;
+  try { from = el.selectionStart; to = el.selectionEnd; } catch { }
+  return () => {
+    const next = all()[at];
+    if (state.selId !== id || !next || next.tagName !== el.tagName || next.dataset.k !== el.dataset.k || next.id !== el.id) return;
+    next.focus({ preventScroll: true });
+    try { if (from != null) next.setSelectionRange(from, to); } catch { }
+  };
 }
 /** Populate a media entry's duration/dimensions (and cache preview assets) by
  * dispatching on kind: svg loads its markup, image loads for width/height,
@@ -18635,7 +18703,7 @@ async function runExportJob(ticket) {
   // The agent's last edit may still be on its way here over SSE.
   for (let i = 0; i < 150 && ticket.revision != null && (project.revision || 0) < ticket.revision; i++)
     await new Promise((r) => setTimeout(r, 100));
-  if (ticket.revision != null && (project.revision || 0) < ticket.revision) await syncFromServer();
+  if (ticket.revision != null && (project.revision || 0) < ticket.revision) await syncFromServer(false, { now: true });
   // a ticket that waited here while the tab switched projects must not render the other one
   if (ticket.project && runtime.projectId && ticket.project !== runtime.projectId && ticket.kind !== "transcribe")
     return fail("another project was opened before this job could start — open the project again and retry");
@@ -18777,8 +18845,9 @@ async function runTrackJob(ticket, fail) {
       // the project this job tracked in: a project opened elsewhere meanwhile refuses the save (409)
       const headers = { "Content-Type": "application/json" };
       if (runtime.projectId) headers["X-FableCut-Project"] = runtime.projectId;
-      const res = await fetch("/api/project", { method: "PUT", headers, body: JSON.stringify(projectJSON(), null, 2) });
-      if (!res.ok) {
+      const body = JSON.stringify(projectJSON(), null, 2), res = await fetch("/api/project", { method: "PUT", headers, body });
+      if (res.ok) noteSaved(body);
+      else {
         project.revision--;
         // put back only the clips this job changed (edits elsewhere since stay), and drop its undo step
         const was = JSON.parse(beforeJob), wasClips = Array.isArray(was) ? was : was.clips;

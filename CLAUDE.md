@@ -232,8 +232,9 @@ Rules:
 - New media entries may omit `duration` — the browser probes it and writes it back.
   If you need the duration yourself, re-read `project.json` after a second or two,
   or probe with ffprobe.
-- Don't edit `project.json` while the UI may be mid-drag — the UI defers external
-  reloads during gestures, then picks up the next change.
+- The user may be editing while you write. An edit that isn't saved yet is merged with
+  your change, property by property; where both changed the same thing, the user's is
+  kept. While they drag or type, your change waits until their hands are free.
 
 ## The asset library (`./library/`) — default media
 

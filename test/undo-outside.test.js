@@ -87,7 +87,7 @@ function synced(clips) {
   const project = { clips, markers: [], comps: [], media: [], revision: 1, sequence: undefined };
   const runtime = { undo: [], redo: [], projectId: "p1", saveTimer: null, syncSeq: 0, pendingSync: false, audioBufs: new Map() };
   const state = { gesture: false, exporting: false, binTab: "project", compCtx: null };
-  const toasts = [];
+  const toasts = [], hands = { on: false };
   let disk = null;
   const env = {
     project, runtime, state, toast: (m) => toasts.push(m), pruneSelection() {}, scheduleSave() {}, renderInspector() {},
@@ -99,8 +99,12 @@ function synced(clips) {
     pj: { verOf: null, verDiff: new Map() }, pjDropDiffs() {},
     applyProject: (d) => Object.assign(project, { clips: d.clips, markers: d.markers || [], comps: d.comps || [], media: d.media || [], revision: d.revision }),
     fetch: async () => ({ ok: true, headers: { get: () => "p1" }, json: async () => JSON.parse(JSON.stringify(disk)) }),
-    clearTimeout() {},
+    clearTimeout() {}, handsOn: () => hands.on, holdSync: () => { runtime.pendingSync = true; return false; }, setSelection() {}, getClip: (id) => project.clips.find((c) => c.id === id),
+    projectJSON: () => JSON.parse(JSON.stringify(project)), noteSaved: () => { runtime.savedDoc = JSON.stringify(project); },
+    FableCutMerge: require("../doc-merge.js"), document: { activeElement: null }, isTypingTarget: () => false, els: {},
   };
+  state.selIds = new Set();
+  env.noteSaved();
   const names = Object.keys(env);
   const fns = new Function(...names, `${slice("function undoSnapshot()", "function defaultTrackFor(")}
     ${slice("async function syncFromServer(", "/** Populate a media entry")}
@@ -109,7 +113,7 @@ function synced(clips) {
     disk = JSON.parse(JSON.stringify({ ...project, revision: project.revision + 1 }));
     change(disk);
   };
-  return { ...fns, project, runtime, toasts, write };
+  return { ...fns, project, runtime, toasts, write, hands };
 }
 
 test("syncFromServer: an agent's edit becomes an undo step of its own; undo and redo walk through it in order", async () => {
@@ -128,18 +132,34 @@ test("syncFromServer: an agent's edit becomes an undo step of its own; undo and 
   assert.deepEqual([text(w, "a"), text(w, "b")], ["user edit", "agent"], "redo puts both back");
 });
 
-test("syncFromServer: a write that leaves the timeline alone adds no step; a collision lets Ctrl+Z put the user's version back", async () => {
+test("syncFromServer: a write that leaves the timeline alone adds no step; an edit that isn't saved yet is kept beside the outside one", async () => {
   const w = synced([clip("a", "x")]);
   w.write((d) => { d.name = "renamed"; });
   await w.syncFromServer();
   assert.equal(w.runtime.undo.length, 0, "no step for a change outside the timeline");
 
-  w.project.clips = [{ ...w.project.clips[0], props: { text: "unsaved" } }];   // the user's edit, not saved yet
+  const saved = JSON.parse(JSON.stringify(w.project.clips));
+  w.write((d) => { d.clips[0].name = "agent"; });                               // the agent's, on the saved document
+  w.pushUndo(); w.project.clips = [{ ...saved[0], props: { text: "unsaved" } }];   // the user's edit, not saved yet
   w.runtime.saveTimer = 1;
-  w.write((d) => { d.clips[0].props = { text: "agent" }; });
-  await w.syncFromServer();
-  assert.equal(text(w, "a"), "agent", "the outside write wins");
-  assert.match(w.toasts.at(-1), /Ctrl\+Z puts your version back/);
+  w.hands.on = true;
+  assert.equal(await w.syncFromServer(), false, "nothing is replaced under the user's hands");
+  assert.equal(w.runtime.pendingSync, true, "it comes when they are free");
+  w.hands.on = false;
+  assert.equal(await w.syncFromServer(), true);
+  assert.deepEqual([text(w, "a"), w.project.clips[0].name, w.toasts.length], ["unsaved", "agent", 0], "both are there, and nothing needs saying");
   w.undo();
-  assert.equal(text(w, "a"), "unsaved", "Ctrl+Z puts the user's version back");
+  assert.deepEqual([text(w, "a"), w.project.clips[0].name], ["unsaved", undefined], "Ctrl+Z takes back the agent's part only");
+  w.undo();
+  assert.equal(text(w, "a"), "x", "then the user's");
+});
+
+test("syncFromServer: both changed the same thing: the user's is kept, and the toast says so", async () => {
+  const w = synced([clip("a", "x"), clip("b", "y")]);
+  w.write((d) => { d.clips[0].props = { text: "agent" }; d.clips[1].props = { text: "agent" }; });
+  w.pushUndo(); w.project.clips = [{ ...w.project.clips[0], props: { text: "mine" } }, w.project.clips[1]];
+  w.runtime.saveFailed = true;   // a save that was refused counts as not saved, too
+  await w.syncFromServer(true);
+  assert.deepEqual([text(w, "a"), text(w, "b")], ["mine", "agent"]);
+  assert.match(w.toasts.at(-1), /Yours was kept; Ctrl\+Z takes back the rest/);
 });
