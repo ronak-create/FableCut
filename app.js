@@ -1878,7 +1878,7 @@ async function syncFromServer(force, opts = {}) {
       syncCompCrumb();
       if (!pj.selfSwitch) toast(`Switched to “${project.name}”`);
       if (projectsOpen()) pjLoad();
-      await probeMissingMeta();
+      if (opts.saving) probeMissingMeta(); else await probeMissingMeta();   // a save waiting on this reload doesn't wait for files to load
       return true;
     }
     if (!force && (data.revision || 0) === (project.revision || 0)) return; // our own save
@@ -1915,7 +1915,7 @@ async function syncFromServer(force, opts = {}) {
     // "Compare with now" was against the document before this change
     // (always: a comparison still on its way was made against the old document too)
     if (pj.verOf === runtime.projectId) { const had = pj.verDiff.size; pjDropDiffs(); if (had && projectsOpen()) renderProjectGrid(); }
-    await probeMissingMeta();
+    if (opts.saving) probeMissingMeta(); else await probeMissingMeta();   // a save waiting on this reload doesn't wait for files to load
     return true;
   } catch { }
   return false;
