@@ -232,8 +232,9 @@ Rules:
 - New media entries may omit `duration` — the browser probes it and writes it back.
   If you need the duration yourself, re-read `project.json` after a second or two,
   or probe with ffprobe.
-- Don't edit `project.json` while the UI may be mid-drag — the UI defers external
-  reloads during gestures, then picks up the next change.
+- The user may be editing while you write. An edit that isn't saved yet is merged with
+  your change, property by property (a clip's track, start, duration and in count as
+  one); where both changed the same thing, the user's is kept. While they drag or type, your change waits until their hands are free.
 
 ## The asset library (`./library/`) — default media
 
@@ -1952,7 +1953,8 @@ list short without deleting anything.
 
 Every edit is saved as it happens, and undo covers the session. An edit that
 reaches the open editor from outside (an agent, another tab) is one undo step of
-its own there: Ctrl+Z takes it back first, then the user's own edits. **Versions** are
+its own there: Ctrl+Z takes it back first, then the user's own edits (not while a
+composition is open, or when the edit opened another sequence). **Versions** are
 what you come back to later: full copies of a project, kept beside it, that are
 never overwritten. Restoring one is not destructive either — what is there is
 saved as a version first, so a restore can be undone by restoring that.
