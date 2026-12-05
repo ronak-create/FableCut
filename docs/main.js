@@ -10,20 +10,30 @@
   };
 
   /* ── The phone section's screen recording: plays while at least a quarter of it is on screen, never with
-     reduced motion (also when that is turned on later). Without JS or IntersectionObserver the poster stays. ── */
+     reduced motion (also when that is turned on later), unless the visitor presses play. Its button pauses
+     it for good. Without JS or IntersectionObserver the poster stays and the button is hidden. ── */
   (function () {
-    var v = document.querySelector(".phone-dev video");
-    if (!v || !("IntersectionObserver" in window)) return;
+    var v = document.querySelector(".phone-dev video"), btn = document.querySelector("[data-phone-pp]");
+    if (!v || !btn || !("IntersectionObserver" in window)) return;
     var mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-    var seen = false;
+    var seen = false, chose = null;   // chose: "pause" or "play" once the visitor pressed the button
     function update() {
-      if (seen && !(mq && mq.matches)) { var p = v.play(); if (p && p.catch) p.catch(function () { }); }
-      else v.pause();
+      var go = seen && (chose === "play" || (chose === null && !(mq && mq.matches)));
+      if (go) { var p = v.play(); if (p && p.catch) p.catch(function () { }); } else v.pause();
     }
+    function paint() {
+      var playing = !v.paused;
+      btn.classList.toggle("is-paused", !playing);
+      btn.setAttribute("aria-label", playing ? "Pause the recording" : "Play the recording");
+    }
+    v.addEventListener("play", paint); v.addEventListener("pause", paint);
+    btn.hidden = false;
+    btn.addEventListener("click", function () { chose = v.paused ? "play" : "pause"; update(); paint(); });
     new IntersectionObserver(function (es) {
       es.forEach(function (e) { seen = e.isIntersecting && e.intersectionRatio >= 0.25; update(); });
     }, { threshold: [0, 0.25] }).observe(v);
     if (mq && mq.addEventListener) mq.addEventListener("change", update);
+    paint();
   })();
 
   /* ── Theme: follows the system until the visitor picks one ── */
