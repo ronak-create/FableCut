@@ -32,7 +32,8 @@
     new IntersectionObserver(function (es) {
       es.forEach(function (e) { seen = e.isIntersecting && e.intersectionRatio >= 0.25; update(); });
     }, { threshold: [0, 0.25] }).observe(v);
-    if (mq && mq.addEventListener) mq.addEventListener("change", update);
+    // reduced motion turned on: it stops, whatever was pressed before; pressing play starts it again
+    if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (mq.matches) chose = null; update(); });
     paint();
   })();
 
