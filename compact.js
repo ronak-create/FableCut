@@ -165,10 +165,12 @@
   // list and can't be scrolled to the top (the chip would otherwise light the section above it), until the
   // finger or wheel moves the list itself. Kept by name: the Inspector redraws its sections on every edit.
   let picked = null;
+  let handAt = -1e9;   // when a finger or the wheel last moved on the list (see the scroll listener below)
   function showSection(want) {
     const s = sections().find((x) => (want instanceof RegExp ? want.test(secName(x)) : secName(x) === want));
     if (!s) return;
     picked = secName(s);
+    handAt = -1e9;   // the scroll this makes is the chip's, not the hand's
     els.inspector.scrollTop += s.getBoundingClientRect().top - els.inspector.getBoundingClientRect().top - 8;
     markChip();
   }
@@ -189,7 +191,6 @@
   }
   // the tapped chip lets go only when the list itself moves under a finger or the wheel: a slider dragged
   // sideways or a wheel turned at the end of the list moves nothing, so it stays
-  let handAt = -1e9;
   for (const t of ["touchmove", "wheel"]) els.inspector.addEventListener(t, () => { handAt = performance.now(); }, { passive: true });
   els.inspector.addEventListener("scroll", () => {
     if (performance.now() - handAt < 250) picked = null;
