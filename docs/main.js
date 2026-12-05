@@ -9,6 +9,17 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   };
 
+  /* ── The phone section's screen recording: plays only while on screen, never with reduced motion ── */
+  (function () {
+    var v = document.querySelector(".phone-dev video");
+    if (!v) return;
+    if (reduced || !("IntersectionObserver" in window)) { v.removeAttribute("autoplay"); v.pause(); if (reduced) return; }
+    if (!("IntersectionObserver" in window)) return;
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () { }); } else v.pause(); });
+    }, { threshold: 0.25 }).observe(v);
+  })();
+
   /* ── Theme: follows the system until the visitor picks one ── */
   document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function () {

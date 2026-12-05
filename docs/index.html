@@ -111,7 +111,7 @@
 </script>
 <script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("fc-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <link rel="preload" href="./fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./styles.css?v=50">
+<link rel="stylesheet" href="./styles.css?v=51">
 </head>
 <body>
 
@@ -167,9 +167,9 @@
 <section class="hero">
   <div class="beam" aria-hidden="true"></div>
   <div class="wrap">
-    <a class="pill" href="https://studio.fablecut.space">
+    <a class="pill" href="#phone">
       <span class="pill-tag">New</span>
-      <span class="pill-txt">FableCut Studio: the whole editor in your browser</span>
+      <span class="pill-txt">FableCut Studio now works on phones and tablets</span>
       <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>
     </a>
     <h1 class="hero-title"><span class="wipe">The browser video editor <span class="br-lg"></span>agents can drive.</span><span class="ph" aria-hidden="true"></span></h1>
@@ -322,6 +322,29 @@
         <li><b>Connect your agent</b><span>Paste the link into Claude Code, claude.ai or ChatGPT.</span></li>
         <li><b>Export</b><span>An <code class="ic">.mp4</code> lands in <code class="ic">exports/</code>.</span></li>
       </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section lit" id="phone" aria-labelledby="phoneTitle">
+  <div class="wrap split">
+    <div class="head reveal">
+      <h2 id="phoneTitle">On your phone, too.</h2>
+      <p>Studio picks a layout for the screen you're on: phone, tablet or desktop, with the same tools on each. Add clips, cut them by touch and export, all in the browser.</p>
+      <ul class="phone-pts">
+        <li><b>Made for touch</b><span>Drag to scrub, pinch to zoom the timeline, hold a clip to move it.</span></li>
+        <li><b>Every panel as a sheet</b><span>Edit, Color with scopes, Mixer and Captions, one tap away.</span></li>
+        <li><b>Your project stays on the phone</b><span>In the browser's own storage. Download it as a <code class="ic">.zip</code> to finish it on a computer.</span></li>
+      </ul>
+      <div class="studio-acts">
+        <a class="btn btn-primary" href="https://studio.fablecut.space">Open Studio on your phone</a>
+        <a class="more" href="https://youtube.com/shorts/LharamKw1Lw" target="_blank" rel="noopener">Watch it (38 s) <svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+    </div>
+    <div class="phone-shot reveal">
+      <div class="phone-dev">
+        <video muted loop playsinline autoplay preload="metadata" poster="./showcase/phone-poster.jpg" src="./showcase/phone-loop.mp4" aria-label="FableCut Studio on a phone: pinching and scrubbing the timeline, splitting a clip, typing a title, warming the picture on the color wheels, and the finished export."></video>
+      </div>
     </div>
   </div>
 </section>
@@ -659,6 +682,6 @@
   </div>
 </dialog>
 
-<script src="./main.js?v=31"></script>
+<script src="./main.js?v=32"></script>
 </body>
 </html>
