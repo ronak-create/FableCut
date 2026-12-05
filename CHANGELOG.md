@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
+  the end of the list (Title & caption on a title) scrolled there but lit the chip of the
+  section above it. The tapped chip now stays lit while its section is on screen.
+
 ## [1.23.1] - 2026-12-04
 
 ### Fixed
