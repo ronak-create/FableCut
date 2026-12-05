@@ -9,15 +9,21 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   };
 
-  /* ── The phone section's screen recording: plays only while on screen, never with reduced motion ── */
+  /* ── The phone section's screen recording: plays while at least a quarter of it is on screen, never with
+     reduced motion (also when that is turned on later). Without JS or IntersectionObserver the poster stays. ── */
   (function () {
     var v = document.querySelector(".phone-dev video");
-    if (!v) return;
-    if (reduced || !("IntersectionObserver" in window)) { v.removeAttribute("autoplay"); v.pause(); if (reduced) return; }
-    if (!("IntersectionObserver" in window)) return;
+    if (!v || !("IntersectionObserver" in window)) return;
+    var mq = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+    var seen = false;
+    function update() {
+      if (seen && !(mq && mq.matches)) { var p = v.play(); if (p && p.catch) p.catch(function () { }); }
+      else v.pause();
+    }
     new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () { }); } else v.pause(); });
-    }, { threshold: 0.25 }).observe(v);
+      es.forEach(function (e) { seen = e.isIntersecting && e.intersectionRatio >= 0.25; update(); });
+    }, { threshold: [0, 0.25] }).observe(v);
+    if (mq && mq.addEventListener) mq.addEventListener("change", update);
   })();
 
   /* ── Theme: follows the system until the visitor picks one ── */
