@@ -187,8 +187,14 @@
       c.classList.toggle("on", on);
     });
   }
-  els.inspector.addEventListener("scroll", () => { if (sheet === "inspector") markChip(); }, { passive: true });
-  for (const t of ["touchmove", "wheel"]) els.inspector.addEventListener(t, () => { picked = null; }, { passive: true });
+  // the tapped chip lets go only when the list itself moves under a finger or the wheel: a slider dragged
+  // sideways or a wheel turned at the end of the list moves nothing, so it stays
+  let handAt = -1e9;
+  for (const t of ["touchmove", "wheel"]) els.inspector.addEventListener(t, () => { handAt = performance.now(); }, { passive: true });
+  els.inspector.addEventListener("scroll", () => {
+    if (performance.now() - handAt < 250) picked = null;
+    if (sheet === "inspector") markChip();
+  }, { passive: true });
 
   /* Drag the grip: taller, shorter, or away */
   head.addEventListener("pointerdown", (e) => {
