@@ -161,15 +161,26 @@
     }
     markChip();
   }
+  // the section whose chip was tapped: it stays lit while it is on screen, also when it is near the end of the
+  // list and can't be scrolled to the top (the chip would otherwise light the section above it), until the
+  // finger or wheel moves the list itself. Kept by name: the Inspector redraws its sections on every edit.
+  let picked = null;
   function showSection(want) {
     const s = sections().find((x) => (want instanceof RegExp ? want.test(secName(x)) : secName(x) === want));
     if (!s) return;
+    picked = secName(s);
     els.inspector.scrollTop += s.getBoundingClientRect().top - els.inspector.getBoundingClientRect().top - 8;
     markChip();
   }
   function markChip() {
-    const top = els.inspector.getBoundingClientRect().top + 24;
-    const all = sections(), cur = all.filter((s) => s.getBoundingClientRect().top <= top).pop() || all[0];
+    const box = els.inspector.getBoundingClientRect(), top = box.top + 24;
+    const all = sections();
+    let cur = all.filter((s) => s.getBoundingClientRect().top <= top).pop() || all[0];
+    const p = picked && all.find((s) => secName(s) === picked);
+    if (p) {
+      const r = p.getBoundingClientRect();
+      if (r.top < box.bottom - 24 && r.bottom > box.top + 24) cur = p; else picked = null;
+    } else picked = null;
     [...chips.children].forEach((c, i) => {
       const on = all[i] === cur;
       if (on && !c.classList.contains("on")) chips.scrollTo({ left: c.offsetLeft - 60, behavior: "smooth" });
@@ -177,6 +188,7 @@
     });
   }
   els.inspector.addEventListener("scroll", () => { if (sheet === "inspector") markChip(); }, { passive: true });
+  for (const t of ["touchmove", "wheel"]) els.inspector.addEventListener(t, () => { picked = null; }, { passive: true });
 
   /* Drag the grip: taller, shorter, or away */
   head.addEventListener("pointerdown", (e) => {
