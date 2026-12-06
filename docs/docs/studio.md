@@ -38,7 +38,7 @@ Studio opens in a phone or tablet browser too, with the editor arranged for it a
 
 - In Chrome, Edge, Brave and Arc, Studio first says what is in the zip, then **Choose where to save…** unpacks it into a new folder there. Elsewhere, and on a phone or tablet, it goes into the browser's own storage.
 - From a folder, the zip holds the project: `project.json`, the clips it uses, versions, transcripts and saved presets and templates, not the folder's other files. Opening a zip leaves exports out.
-- On a phone or tablet, the zip comes up in a sheet: **Share** hands it to the share sheet where the browser allows it, and **Download** saves it.
+- On a phone or tablet, the zip comes up in a sheet: **Download** saves it, and **Share** hands it to the share sheet where the browser takes a `.zip`. Android's browsers don't, so there you download it and attach it as a document (in WhatsApp, attach → Document).
 - Each copy is a project of its own, and edits don't sync. To send it back, download it again.
 - A zip of clips with no `project.json` opens as a new project with the clips in the bin. Zips made by other tools work too.
 
