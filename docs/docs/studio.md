@@ -17,7 +17,7 @@ Firefox and Safari can't open folders on your disk, so there Studio keeps projec
 - **New project** starts an empty one; add clips with the editor's Import button or drop them onto the bin. They are copied into the browser's storage.
 - **Import a folder** copies a folder of clips, or a FableCut project folder with its `project.json`, into a new project.
 - Exports download to your computer instead of landing in `exports/`.
-- **Download** on a project's card saves the whole project as a `.zip`: clips, `project.json` and versions. Unzip it and the folder opens in Studio on a Chromium browser, or locally with `FABLECUT_DATA_DIR=<folder> npx -y fablecut`.
+- **Download** on a project's card saves the whole project as a `.zip`: clips, `project.json`, versions and exports. **Open a .zip** opens it in Studio on another device (see [Send a project to another device](#send-a-project-to-another-device)). Unzipped, it also opens locally with `FABLECUT_DATA_DIR=<folder> npx -y fablecut`.
 - **Delete** (click twice) removes a project and its clips from the browser. The home page shows how much of the browser's storage the projects use.
 
 The files are still never uploaded, and agents connect the same way. Browser storage holds a copy of each clip, and the browser may clear it when the disk runs low, so download projects you want to keep. Chrome, Edge, Brave and Arc open real folders and need none of this.
@@ -31,6 +31,16 @@ Studio opens in a phone or tablet browser too, with the editor arranged for it a
 - When an export is done, **Share or save** hands the video to the device's share sheet, where it has one, and **Download** saves it. Keep the page open while it exports.
 - If the system closes the tab while you are in another app, the project opens again where you were.
 - In a browser with a folder picker, **Use folders instead** works with folders on the device.
+
+### Send a project to another device
+
+**Download** on a project's card saves it as a `.zip`. **Open a .zip** on the Projects page opens one, on another computer, a phone or a friend's device, and Studio unpacks it for you.
+
+- In Chrome, Edge, Brave and Arc, Studio first says what is in the zip, then **Choose where to save…** unpacks it into a new folder there. Elsewhere, and on a phone or tablet, it goes into the browser's own storage.
+- From a folder, the zip holds the project: `project.json`, the clips it uses, versions, transcripts and saved presets and templates, not the folder's other files. Opening a zip leaves exports out.
+- On a phone or tablet, the zip comes up in a sheet: **Download** saves it, and **Share** hands it to the share sheet where the browser takes a `.zip`. Android's browsers don't, so there you download it and attach it as a document (in WhatsApp, attach → Document).
+- Each copy is a project of its own, and edits don't sync. To send it back, download it again.
+- A zip of clips with no `project.json` opens as a new project with the clips in the bin. Zips made by other tools work too.
 
 ### The project folder
 
