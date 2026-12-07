@@ -368,7 +368,7 @@ const TOOLS = [
           name: { type: "string", description: "The clip's sequence (and file) name, e.g. \"Tip 1 - comfort zone\"" },
           title: { type: "string", description: "The hook title shown for its first 3 s, a few punchy words (left out: no title)" } } } },
         aspect: { type: "string", enum: ["9:16", "1:1", "4:5", "16:9"], description: "The clips' shape (default 9:16)" },
-        captions: { anyOf: [{ type: "string", enum: ["pop", "highlight", "karaoke", "subtitle"] }, { type: "boolean", enum: [false] }], description: "Caption style (default pop), or false for none" },
+        captions: { anyOf: [{ type: "string", enum: Object.keys(require("./captions.js").STYLES) }, { type: "boolean", enum: [false] }], description: "Caption style (default pop), or false for none" },
         reframe: { type: "boolean", description: "Follow the subject on the new canvas (default true)" },
         title: { type: "boolean", description: "false leaves the hook titles out even where clips give one" },
         export: { type: "string", description: "Render each clip with this delivery preset (tiktok, youtube-shorts, instagram-reels, …; see fablecut_encode_profiles). Left out: no export" },
@@ -403,7 +403,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        style: { type: "string", enum: ["subtitle", "karaoke", "highlight", "pop"], description: "The look (default subtitle)" },
+        style: { type: "string", enum: Object.keys(require("./captions.js").STYLES), description: "The look (default subtitle): subtitle, karaoke, highlight, pop (word pop), boxed, neon, minimal, comic, typed, yellow (bold yellow)" },
         clipIds: { type: "array", items: { type: "string" }, description: "Caption only these clips' speech (default: every clip with sound)" },
         from: { type: "number", description: "Only speech from this time on (timeline seconds)" },
         to: { type: "number", description: "Only speech before this time" },

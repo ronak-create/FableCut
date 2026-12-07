@@ -10,7 +10,7 @@ const W = (list) => list.map(([w, s, e]) => ({ w, s, e }));
 
 test("styles are checked; sizes and line length follow the canvas", () => {
   assert.equal(C.style(), "subtitle");
-  assert.throws(() => C.style("comic"), /style must be subtitle, karaoke, highlight, pop/);
+  assert.throws(() => C.style("fancy"), /style must be subtitle, karaoke, highlight, pop/);
   const wide = C.metrics("subtitle", 1920, 1080), tall = C.metrics("subtitle", 1080, 1920);
   assert.equal(wide.fontSize, tall.fontSize, "the same size on the shorter side");
   assert.ok(wide.chars > tall.chars * 1.5, "a vertical canvas fits fewer characters a line");
