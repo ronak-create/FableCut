@@ -9713,7 +9713,7 @@ function buildTranscriptPage() {
       </div>
       <div class="tr-row">
         <span class="tr-lbl">Captions</span>
-        <select data-tr-cap-style title="The look: subtitle on a dark bar, karaoke (words light up as said), highlight (the word being said in colour), word pop (a few big words at a time)">${Object.entries(FableCutCaptions.STYLES).map(([k, st]) =>
+        <select data-tr-cap-style title="The captions' look: subtitle, karaoke (words light up as said), highlight (the word being said in colour), word pop, boxed, neon, minimal, comic, typed or bold yellow">${Object.entries(FableCutCaptions.STYLES).map(([k, st]) =>
           `<option value="${k}" ${k === (set.captionStyle || FableCutCaptions.DEFAULT_STYLE) ? "selected" : ""}>${st.label}</option>`).join("")}</select>
         <button type="button" class="btn tiny" data-tr-cap-add title="Make captions from these words, timed word by word, on a video lane above the edit (replaces the captions there; one undo step)">Add captions</button>
         <button type="button" class="btn tiny" data-tr-cap-file="srt" title="Download the timeline's captions as a SubRip file">SRT</button>
@@ -20695,7 +20695,7 @@ const WHEEL_RIM = { lift: 0.25, gamma: 0.5, gain: 0.5, offset: 0.25 };    // Cb/
 const WHEEL_MASTER = { lift: 0.5, gamma: 1, gain: 1, offset: 0.5 };       // master slider range ±
 const colorState = { open: false, ws: "edit", pick: false, sig: "", drag: null, clipboard: null, disc: null,
   curveTab: "curves", curveCh: "y", curvePick: false, curveMark: null, cdrag: null,
-  layer: -1, layerClip: null, qualPick: false, mdrag: false };
+  layer: -1, layerClip: null, qualPick: false, mdrag: false, look: null, lookStrength: 100 };
 const scopes = { slots: ["waveform", "vectorscope"], last: 0, built: false, els: [], vecColor: null,
   src: document.createElement("canvas"), tmp: document.createElement("canvas") };
 scopes.srcCtx = scopes.src.getContext("2d", { willReadFrequently: true });
@@ -20771,6 +20771,14 @@ function renderColorPage(force = false) {
       <button type="button" class="btn tiny" data-gact="copy" title="Copy this clip's grade">Copy</button>
       <button type="button" class="btn tiny" data-gact="paste" ${colorState.clipboard ? "" : "disabled"} title="Paste the copied grade onto the selected clips">Paste${nSel > 1 ? ` → ${nSel}` : ""}</button>
       <button type="button" class="btn tiny" data-gact="reset" title="Reset the whole grade, layers included">Reset all</button>
+    </div>
+    <div class="cp-head cp-tools cp-looks">
+      <select data-look title="A look: a ready-made primary grade (your layers stay). Fine-tune it afterwards like any grade.">
+        <option value="">Look…</option>${Object.entries(Color.LOOKS).map(([k, L]) =>
+          `<option value="${k}" ${k === colorState.look ? "selected" : ""}>${escapeHtml(L.label)}</option>`).join("")}
+      </select>
+      <input type="range" data-look-strength min="0" max="100" step="1" value="${colorState.lookStrength}" ${colorState.look ? "" : "disabled"} title="How strong the look is">
+      <span class="cp-look-pct" data-look-pct>${colorState.lookStrength}%</span>
     </div>
     ${layersStripHtml(c)}
     ${layerSectionsHtml(c)}
@@ -20910,6 +20918,33 @@ function bindColorPage(c) {
       const vals = [0, 0, 0, cur[3]];
       pushUndo(); writeGrade(c, { [w]: vals }); drawWheel(w, vals);
     });
+  }
+  /* Looks: the chosen look at the strength set replaces the primary grade; layers stay */
+  const applyLook = () => {
+    if (!colorState.look) return;
+    const g = Color.lookGrade(colorState.look, colorState.lookStrength / 100), layers = c.props.grade && c.props.grade.layers;
+    const next = Color.normalizeGrade({ ...(g || {}), ...(layers ? { layers } : {}) });
+    if (next) c.props.grade = next; else delete c.props.grade;
+    colorState.layer = -1;
+    colorState.sig = colorPageSig(c);
+    scheduleSave();
+  };
+  const lookSel = root.querySelector("[data-look]"), lookStr = root.querySelector("[data-look-strength]");
+  if (lookSel) lookSel.addEventListener("change", () => {
+    if (!guard()) { renderColorPage(true); return; }
+    colorState.look = lookSel.value || null;
+    if (colorState.look) { pushUndo(); applyLook(); }
+    renderColorPage(true);
+  });
+  if (lookStr) {
+    lookStr.addEventListener("pointerdown", () => { if (colorState.look && guard()) pushUndo(); });   // one undo step per drag
+    lookStr.addEventListener("input", () => {
+      if (isGroupLocked(c)) return;
+      colorState.lookStrength = +lookStr.value;
+      root.querySelector("[data-look-pct]").textContent = lookStr.value + "%";
+      applyLook();
+    });
+    lookStr.addEventListener("change", () => renderColorPage(true));
   }
   for (const b of root.querySelectorAll("[data-gact]")) b.addEventListener("click", () => {
     const a = b.dataset.gact;

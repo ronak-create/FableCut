@@ -115,6 +115,39 @@ const FILTER_PRESETS = {
   cyberpunk: { saturation: 140, hue: 12, contrast: 118, temperature: -15, vignette: 25 },
   sunset: { temperature: 24, tint: 6, brightness: 105, saturation: 116, contrast: 104, vignette: 20 },
   midnight: { temperature: -24, brightness: 88, contrast: 122, saturation: 94, vignette: 38 },
+  // everyday
+  fresh: { brightness: 104, saturation: 112, contrast: 104, temperature: -4 },
+  "soft-skin": { brightness: 105, contrast: 92, saturation: 96, temperature: 6, blur: 0.3 },
+  "bright-day": { brightness: 110, contrast: 106, saturation: 110 },
+  clean: { contrast: 108, saturation: 102, brightness: 102 },
+  // food
+  tasty: { saturation: 126, contrast: 108, temperature: 12, brightness: 103 },
+  golden: { temperature: 34, tint: 4, saturation: 112, brightness: 104, vignette: 12 },
+  crisp: { contrast: 122, saturation: 108, brightness: 101 },
+  // places
+  "vivid-sky": { saturation: 128, temperature: -14, contrast: 110 },
+  "lush-green": { saturation: 122, tint: 14, hue: 6, contrast: 104 },
+  desert: { temperature: 30, saturation: 92, contrast: 106, sepia: 10 },
+  ocean: { temperature: -22, tint: -6, saturation: 118, hue: -4 },
+  // retro
+  "70s": { sepia: 28, saturation: 112, temperature: 18, contrast: 94, vignette: 24 },
+  "80s": { saturation: 136, hue: -10, contrast: 112, tint: -8 },
+  "90s-cam": { saturation: 88, contrast: 90, brightness: 106, temperature: 8, blur: 0.4, vignette: 18 },
+  polaroid: { contrast: 88, brightness: 108, saturation: 90, temperature: 10, tint: -4, sepia: 12 },
+  "sepia-tone": { sepia: 80, contrast: 104, brightness: 102 },
+  // mood
+  moody: { brightness: 90, contrast: 118, saturation: 82, temperature: -8, vignette: 34 },
+  dusk: { temperature: 16, tint: 10, brightness: 94, saturation: 108, vignette: 28 },
+  rainy: { temperature: -18, saturation: 78, contrast: 94, brightness: 96 },
+  "neon-night": { saturation: 150, contrast: 120, hue: 18, temperature: -20, brightness: 94 },
+  pastel: { saturation: 74, brightness: 112, contrast: 86, tint: -4 },
+  matte: { contrast: 82, brightness: 106, saturation: 92 },
+  // black and white, and toned
+  "bw-high": { grayscale: 100, contrast: 145 },
+  "bw-film": { grayscale: 100, contrast: 116, sepia: 8, vignette: 26 },
+  silver: { grayscale: 100, contrast: 100, brightness: 112 },
+  "duotone-blue": { grayscale: 100, sepia: 60, hue: 190, saturation: 160 },
+  "faded-film": { contrast: 84, saturation: 80, brightness: 108, sepia: 14, vignette: 20 },
 };
 const SYSTEM_FONTS = ["Segoe UI", "Arial", "Georgia", "Impact", "Courier New",
   "Trebuchet MS", "Verdana", "Times New Roman", "Comic Sans MS", "Consolas"];
@@ -139,7 +172,7 @@ const FONT_CUT_DEFAULT = ["Anton", "Bebas Neue", "Archivo Black", "Oswald", "Imp
 const STYLE_RESET = {   // decorative props a style owns; reset before applying
   color2: "", glow: 0, glowColor: "", strokeWidth: 0, bgColor: "#000000", bgOpacity: 0,
   rotation: 0, letterSpacing: 0, uppercase: false, italic: false, textShadow: 12,
-  fontCutSet: undefined, align: "center", weight: 0, strokeColor: "#000000", highlightColor: "#ffd166",
+  fontCutSet: undefined, align: "center", weight: 0, strokeColor: "#000000", highlightColor: "#ffd166", bgShape: "lines",
 };
 const TITLE_STYLES = {
   plain: { label: "Plain", place: "center", props: { font: "Segoe UI", fontSize: 72, bold: true, color: "#ffffff", textAnim: "none" } },
@@ -163,9 +196,26 @@ const TITLE_STYLES = {
   sticker: { label: "Sticker", place: "lower", props: { font: "Fredoka", fontSize: 80, bold: false, weight: 700, color: "#ffffff", bgColor: "#7b6cff", bgOpacity: 1, rotation: -2, textShadow: 0, textAnim: "word-pop" } },
   glitch: { label: "Glitch", place: "center", props: { font: "Russo One", fontSize: 100, bold: false, uppercase: true, color: "#e8f9ff", glow: 30, glowColor: "#ff2e63", letterSpacing: 2, textAnim: "shake" } },
   cinematic: { label: "Cinematic", place: "center", props: { font: "Cormorant Garamond", fontSize: 84, bold: false, weight: 500, uppercase: true, color: "#f2efe9", letterSpacing: 14, textShadow: 8, textAnim: "rise-mask" } },
+  stencil: { label: "Stencil", place: "center", props: { font: "Saira Stencil One", fontSize: 104, bold: false, uppercase: true, color: "#f2c94c", letterSpacing: 4, textShadow: 10, textAnim: "clip-reveal" } },
+  gradientPop: { label: "Gradient pop", place: "center", props: { font: "Poppins", fontSize: 104, bold: false, weight: 800, color: "#ff6ec7", color2: "#7b6cff", textShadow: 14, textAnim: "word-pop" } },
+  chalk: { label: "Chalk", place: "center", props: { font: "Cabin Sketch", fontSize: 104, bold: false, color: "#f5f5f0", textShadow: 4, textAnim: "letter-pop" } },
+  marker: { label: "Marker", place: "lower-left", props: { font: "Permanent Marker", fontSize: 88, bold: false, color: "#ffffff", rotation: -2, textShadow: 12, textAnim: "word-slide" } },
+  newspaper: { label: "Newspaper", place: "lower", props: { font: "Playfair Display", fontSize: 64, bold: false, weight: 900, color: "#111111", bgColor: "#f4f1ea", bgOpacity: 1, bgShape: "box", textShadow: 0, textAnim: "clip-reveal" } },
+  tech: { label: "Tech", place: "center", props: { font: "Orbitron", fontSize: 84, bold: false, weight: 700, uppercase: true, color: "#e6fdff", glow: 25, glowColor: "#00e5ff", letterSpacing: 6, textAnim: "typewriter" } },
+  softGlow: { label: "Soft glow", place: "center", props: { font: "Quicksand", fontSize: 92, bold: false, weight: 600, color: "#fff7e6", glow: 35, glowColor: "#ffcf8a", textAnim: "zoom-in" } },
+  slab: { label: "Slab", place: "lower", props: { font: "Alfa Slab One", fontSize: 92, bold: false, color: "#ffffff", strokeWidth: 4, strokeColor: "#222222", textShadow: 16, textAnim: "rise-mask" } },
+  editorial: { label: "Editorial", place: "lower-left", props: { font: "DM Serif Display", fontSize: 88, bold: false, italic: true, color: "#ffffff", textShadow: 10, textAnim: "clip-reveal" } },
+  bubble: { label: "Bubble", place: "center", props: { font: "Baloo 2", fontSize: 104, bold: false, weight: 800, color: "#ffffff", strokeWidth: 10, strokeColor: "#ff5fa2", textShadow: 0, textAnim: "bounce" } },
+  retroGame: { label: "Retro game", place: "center", props: { font: "Press Start 2P", fontSize: 56, bold: false, color: "#ffe66d", strokeWidth: 4, strokeColor: "#1b1b3a", textShadow: 0, textAnim: "typewriter" } },
+  signature: { label: "Signature", place: "lower-left", props: { font: "Allura", fontSize: 120, bold: false, color: "#ffffff", textShadow: 8, textAnim: "clip-reveal" } },
+  rounded: { label: "Rounded tag", place: "lower", props: { font: "Nunito", fontSize: 68, bold: false, weight: 900, color: "#111111", bgColor: "#ffd166", bgOpacity: 1, textShadow: 0, textAnim: "word-pop" } },
+  bigCaps: { label: "Big caps", place: "center", props: { font: "Oswald", fontSize: 140, bold: false, weight: 700, uppercase: true, color: "#ffffff", letterSpacing: 1, textShadow: 20, textAnim: "zoom-in" } },
+  sunsetGradient: { label: "Sunset gradient", place: "center", props: { font: "Archivo Black", fontSize: 100, bold: false, uppercase: true, color: "#ffd166", color2: "#ff4d6d", textShadow: 14, textAnim: "word-slide" } },
+  lowerBar: { label: "Lower bar", place: "lower-left", props: { font: "Lato", fontSize: 60, bold: false, weight: 700, color: "#ffffff", bgColor: "#e63946", bgOpacity: 1, bgShape: "box", textShadow: 0, textAnim: "rise-mask" } },
 };
 const STYLE_CYCLE = ["impact", "elegant", "kinetic", "neon", "handwritten", "serifDrop", "boldRise", "luxury",
-  "popOutline", "boxed", "comic", "typewriter", "script", "sticker", "cinematic"];
+  "popOutline", "boxed", "comic", "typewriter", "script", "sticker", "cinematic",
+  "slab", "editorial", "bigCaps", "softGlow", "marker", "gradientPop", "lowerBar"];
 const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|aac|flac|mpeg)$/i;
 const VIDEO_EXT = /\.(mp4|webm|mov|mkv|m4v)$/i;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
@@ -9663,7 +9713,7 @@ function buildTranscriptPage() {
       </div>
       <div class="tr-row">
         <span class="tr-lbl">Captions</span>
-        <select data-tr-cap-style title="The look: subtitle on a dark bar, karaoke (words light up as said), highlight (the word being said in colour), word pop (a few big words at a time)">${Object.entries(FableCutCaptions.STYLES).map(([k, st]) =>
+        <select data-tr-cap-style title="The captions' look: subtitle, karaoke (words light up as said), highlight (the word being said in colour), word pop, boxed, neon, minimal, comic, typed or bold yellow">${Object.entries(FableCutCaptions.STYLES).map(([k, st]) =>
           `<option value="${k}" ${k === (set.captionStyle || FableCutCaptions.DEFAULT_STYLE) ? "selected" : ""}>${st.label}</option>`).join("")}</select>
         <button type="button" class="btn tiny" data-tr-cap-add title="Make captions from these words, timed word by word, on a video lane above the edit (replaces the captions there; one undo step)">Add captions</button>
         <button type="button" class="btn tiny" data-tr-cap-file="srt" title="Download the timeline's captions as a SubRip file">SRT</button>
@@ -20645,7 +20695,7 @@ const WHEEL_RIM = { lift: 0.25, gamma: 0.5, gain: 0.5, offset: 0.25 };    // Cb/
 const WHEEL_MASTER = { lift: 0.5, gamma: 1, gain: 1, offset: 0.5 };       // master slider range ±
 const colorState = { open: false, ws: "edit", pick: false, sig: "", drag: null, clipboard: null, disc: null,
   curveTab: "curves", curveCh: "y", curvePick: false, curveMark: null, cdrag: null,
-  layer: -1, layerClip: null, qualPick: false, mdrag: false };
+  layer: -1, layerClip: null, qualPick: false, mdrag: false, look: null, lookStrength: 100 };
 const scopes = { slots: ["waveform", "vectorscope"], last: 0, built: false, els: [], vecColor: null,
   src: document.createElement("canvas"), tmp: document.createElement("canvas") };
 scopes.srcCtx = scopes.src.getContext("2d", { willReadFrequently: true });
@@ -20721,6 +20771,14 @@ function renderColorPage(force = false) {
       <button type="button" class="btn tiny" data-gact="copy" title="Copy this clip's grade">Copy</button>
       <button type="button" class="btn tiny" data-gact="paste" ${colorState.clipboard ? "" : "disabled"} title="Paste the copied grade onto the selected clips">Paste${nSel > 1 ? ` → ${nSel}` : ""}</button>
       <button type="button" class="btn tiny" data-gact="reset" title="Reset the whole grade, layers included">Reset all</button>
+    </div>
+    <div class="cp-head cp-tools cp-looks">
+      <select data-look title="A look: a ready-made primary grade (your layers stay). Fine-tune it afterwards like any grade.">
+        <option value="">Look…</option>${Object.entries(Color.LOOKS).map(([k, L]) =>
+          `<option value="${k}" ${k === colorState.look ? "selected" : ""}>${escapeHtml(L.label)}</option>`).join("")}
+      </select>
+      <input type="range" data-look-strength min="0" max="100" step="1" value="${colorState.lookStrength}" ${colorState.look ? "" : "disabled"} title="How strong the look is">
+      <span class="cp-look-pct" data-look-pct>${colorState.lookStrength}%</span>
     </div>
     ${layersStripHtml(c)}
     ${layerSectionsHtml(c)}
@@ -20860,6 +20918,33 @@ function bindColorPage(c) {
       const vals = [0, 0, 0, cur[3]];
       pushUndo(); writeGrade(c, { [w]: vals }); drawWheel(w, vals);
     });
+  }
+  /* Looks: the chosen look at the strength set replaces the primary grade; layers stay */
+  const applyLook = () => {
+    if (!colorState.look) return;
+    const g = Color.lookGrade(colorState.look, colorState.lookStrength / 100), layers = c.props.grade && c.props.grade.layers;
+    const next = Color.normalizeGrade({ ...(g || {}), ...(layers ? { layers } : {}) });
+    if (next) c.props.grade = next; else delete c.props.grade;
+    colorState.layer = -1;
+    colorState.sig = colorPageSig(c);
+    scheduleSave();
+  };
+  const lookSel = root.querySelector("[data-look]"), lookStr = root.querySelector("[data-look-strength]");
+  if (lookSel) lookSel.addEventListener("change", () => {
+    if (!guard()) { renderColorPage(true); return; }
+    colorState.look = lookSel.value || null;
+    if (colorState.look) { pushUndo(); applyLook(); }
+    renderColorPage(true);
+  });
+  if (lookStr) {
+    lookStr.addEventListener("pointerdown", () => { if (colorState.look && guard()) pushUndo(); });   // one undo step per drag
+    lookStr.addEventListener("input", () => {
+      if (isGroupLocked(c)) return;
+      colorState.lookStrength = +lookStr.value;
+      root.querySelector("[data-look-pct]").textContent = lookStr.value + "%";
+      applyLook();
+    });
+    lookStr.addEventListener("change", () => renderColorPage(true));
   }
   for (const b of root.querySelectorAll("[data-gact]")) b.addEventListener("click", () => {
     const a = b.dataset.gact;

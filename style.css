@@ -3848,6 +3848,11 @@ body.file-drag::after {
   justify-content: center;
 }
 
+/* Looks: a ready-made grade and how strong it is */
+.cp-looks select { flex: 1 1 50%; min-width: 0; }
+.cp-looks input[type="range"] { flex: 1 1 35%; min-width: 0; }
+.cp-looks .cp-look-pct { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 11px; }
+
 .cp-wheels {
   display: grid;
   grid-template-columns: 1fr 1fr;
