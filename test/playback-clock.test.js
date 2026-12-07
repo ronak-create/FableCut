@@ -62,12 +62,69 @@ test("the preview rate and the Source monitor follow the same clock", () => {
   near(src.state.source.time, 0.4, "Source monitor after a 400 ms frame");
 });
 
+test("reverse Source playback stops exactly at In, even though pausing adopts the player's time", () => {
+  const { state, loop } = player({ source: true, rate: -1 });
+  state.source.time = 2; state.source.in = 1.5;
+  const env = { pauseSource() { state.source.playing = false; state.source.time = 0.9; } };   // the player's own position
+  // swap in a pauseSource that overwrites the time, like the real one does with the element's currentTime
+  // eslint-disable-next-line no-new-func
+  const loop2 = new Function("env", "inner", `with (env) { let lastTs = null; ${CLOCK}\n return loop; }`)(
+    Object.assign(Object.create(null), { state, project: {}, exportWindow: null, els: { timelineScroll: { scrollLeft: 0, clientWidth: 1000 } },
+      projDur: () => 600, playRate: () => -1, playLimited: () => false, playStopAt: (d) => d, sourceStopAt: () => 600,
+      tlCentred: () => true, pause() {}, finishExport() {} }, env));
+  void loop;
+  loop2(0); loop2(1000);   // a 1 s frame crosses In
+  near(state.source.time, 1.5, "stopped at In");
+  assert.equal(state.source.playing, false, "paused");
+});
+
 test("paused, the playhead doesn't move; meters still get a capped step", () => {
   const { state, loop } = player({ playing: false });
   loop(0);
   const dt = loop(5000);
   near(state.time, 0, "paused playhead");
   near(dt, 0.1, "meter step stays capped at 0.1 s");
+});
+
+/* syncMedia: a short audio clip that one long frame jumps right over still plays (late), and a seek doesn't. */
+const SYNC = slice("const lateVoices = new Map();", "function seekMediaWhilePaused(");
+function mixer(clip) {
+  const el = { paused: true, currentTime: 99, playbackRate: 1, volume: 1, plays: 0,
+    play() { this.paused = false; this.plays++; return Promise.resolve(); }, pause() { this.paused = true; } };
+  const state = { playing: true, time: 0 };
+  const env = {
+    state, runtime: { audio: null, clipGain: new Map() }, VIDEO_PREFETCH_SEC: 0.85,
+    playRate: () => 1, animateMixFx() {}, mediaClips: () => [clip], getClipEl: () => el, clipRenders: () => true,
+    mediaTimeAt: (c, t) => c.in + (t - c.start), activeAt: (c, t) => t >= c.start && t < c.start + c.duration,
+    evalProps: () => ({ speed: 1, volume: 1 }), clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
+    driveClipChain() {}, muteClipChain() {}, clipAudioGain: () => 1,
+  };
+  // eslint-disable-next-line no-new-func
+  const syncMedia = new Function("env", `with (env) { ${SYNC}\n return syncMedia; }`)(env);
+  return { state, el, syncMedia };
+}
+
+test("a sound shorter than one slow frame still plays, from its In, instead of being skipped", () => {
+  const { state, el, syncMedia } = mixer({ id: "c_click", kind: "audio", start: 1.1, in: 2, duration: 0.15 });
+  state.time = 1.35;   // one 350 ms frame went from 1.0 s right over the clip (1.1–1.25 s)
+  syncMedia(1.0);
+  assert.equal(el.paused, false, "the clip plays");
+  near(el.currentTime, 2, "from its In");
+  state.time = 1.37;
+  syncMedia(1.35);
+  assert.equal(el.paused, false, "and keeps playing its late turn on the next frame");
+  assert.equal(el.plays, 1, "started once");
+});
+
+test("a seek past a short sound doesn't play it, and neither does a frame that never reached it", () => {
+  const seek = mixer({ id: "c_click", kind: "audio", start: 1.1, in: 0, duration: 0.15 });
+  seek.state.time = 5;
+  seek.syncMedia();   // a jump made by setTime: no step from the loop
+  assert.equal(seek.el.paused, true, "seeking over it stays silent");
+  const before = mixer({ id: "c_click", kind: "audio", start: 1.1, in: 0, duration: 0.15 });
+  before.state.time = 1.05;
+  before.syncMedia(1.0);
+  assert.equal(before.el.paused, true, "not reached yet");
 });
 
 test("playback still stops at the end", () => {

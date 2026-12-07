@@ -8243,9 +8243,9 @@ async function playSource() {
   }
   audio.ctx.resume();
   state.source.playing = true;
-  lastTs = null;   // the first playing frame starts the clock afresh
   syncPlayButton();
-  noteActivity();
+  noteActivity();   // may wake the loop, which clears the frame clock
+  lastTs = performance.now();   // the clock starts here, with the media
 }
 function toggleTransportPlay() {
   // Space always resumes forward — drop a reverse / crawl rate left by J or K+L
@@ -11204,14 +11204,15 @@ function play() {
     state.time = 0;
   }
   state.playing = true;
-  lastTs = null;   // the first playing frame starts the clock afresh, not from the last paused frame
   syncPlayButton();
-  noteActivity();
+  noteActivity();   // may wake the loop, which clears the frame clock
+  lastTs = performance.now();   // the clock starts here, with the media (loop takes a negative first step as 0)
   syncMedia(); // start active seeks + cut lookahead without waiting a RAF
 }
 function pause() {
   if (state.audioHold) setAudioHold(false);
   state.playing = false;
+  lateVoices.clear();
   syncPlayButton();
   for (const el of runtime.clipEls.values()) { if (!el.paused) el.pause(); }
   if (state.exporting) finishExport(false);
@@ -11395,7 +11396,11 @@ function activeAt(c, t) { return t >= c.start && t < clipEnd(c); }
    stale frame) until `seeked`. Frame-step hides it because pause seeks settle. */
 const VIDEO_PREFETCH_SEC = 0.85;
 
-function syncMedia() {
+/* Audio clips a long frame jumped right over (a short sound effect that began and ended between two frames):
+   clip id → performance.now() when its late play is over. They play late rather than not at all. */
+const lateVoices = new Map();
+/** `from`: where the playhead was before this frame's step (loop passes it while playing; other callers don't). */
+function syncMedia(from = null) {
   const t = state.time;
   const rate = playRate();
   if (runtime.audio) animateMixFx(runtime.audio, t);
@@ -11423,6 +11428,23 @@ function syncMedia() {
       if (chain?.vol) driveClipChain(chain, c, p, t);
       else el.volume = clamp(clipAudioGain(p), 0, 1);
     } else {
+      if (state.playing && !reversing && enabled && c.kind === "audio" && from != null &&
+          c.start > from && c.start <= t && !lateVoices.has(c.id)) {
+        // This frame's step went from before the clip's start to past its end: start it now, from its In
+        const p = evalProps(c, c.start);
+        const eff = clamp(clamp(+p.speed || 1, 0.1, 8) * rate, 0.0625, 16);
+        try { el.playbackRate = eff; el.currentTime = mediaTimeAt(c, c.start); } catch {}
+        el.play().catch(() => {});
+        const chain = runtime.clipGain.get(c.id);
+        if (chain?.vol) driveClipChain(chain, c, p, c.start);
+        else el.volume = clamp(clipAudioGain(p), 0, 1);
+        lateVoices.set(c.id, performance.now() + c.duration * 1000 / Math.max(rate, 0.0625));
+        continue;
+      }
+      if (lateVoices.has(c.id)) {
+        if (state.playing && performance.now() < lateVoices.get(c.id)) continue;   // still playing its late turn
+        lateVoices.delete(c.id);
+      }
       if (!el.paused) el.pause();
       muteClipChain(runtime.clipGain.get(c.id));
       // Paused preview: keep decode head on the frame under the playhead.
@@ -16616,6 +16638,7 @@ function loop(ts) {
   // frame (heavy footage, a busy page) held it back while the music played on, and syncMedia
   // then seeked the music back to it about once a second: the preview crackled, the export didn't.
   const step = frame;
+  let playFrom = null;   // the playhead before this frame's step, while playing (syncMedia catches what it jumped over)
   lastTs = ts;
   // projDur() is an O(clips) scan — compute it once per tick and reuse below
   // instead of the 2-4 independent recomputations this loop used to trigger.
@@ -16629,19 +16652,20 @@ function loop(ts) {
       const floor = inn != null && state.source.time >= inn - 1e-4 ? inn : 0;
       state.source.time += step * rate;
       if (state.source.time <= floor) {
+        pauseSource();   // first: pausing adopts the player's own time, and the boundary must win
         state.source.time = floor;
-        pauseSource();
       }
     } else {
       state.source.time += step * rate;
       const end = sourceStopAt();
       if (state.source.time >= end) {
-        state.source.time = end;
         pauseSource();
+        state.source.time = end;
       }
     }
   } else if (state.playing) {
     const rate = playRate();
+    playFrom = state.time;
     if (rate < 0) { // reverse: stop at IN under Limit (if the playhead is past it) or 0
       const floor = playLimited() && project.inPoint != null && state.time >= project.inPoint - 1e-4
         ? project.inPoint : 0;
@@ -16671,7 +16695,7 @@ function loop(ts) {
       syncSourceMedia();
       if (draw) drawSourceFrame();
     } else {
-      syncMedia();
+      syncMedia(playFrom);
       if (draw) drawFrame();
     }
   }
@@ -19325,8 +19349,9 @@ async function startExport(name) {
   pauseSource();
   setMonitorMode("program");
   state.playing = true;
-  lastTs = null;   // the first playing frame starts the clock afresh, not from the last paused frame
   syncPlayButton();
+  noteActivity();   // may wake the loop, which clears the frame clock
+  lastTs = performance.now();   // the clock starts here, with the recording
 }
 function finishExport(keep) {
   if (!state.exporting) return;
