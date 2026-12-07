@@ -217,7 +217,8 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 
 **Look**
 
-- 14 one-click filter presets (cinematic, teal-orange, noir, vintage, cyberpunk, sunset, midnight…)
+- 40 one-click filter presets (cinematic, teal-orange, noir, vintage, golden, 90s-cam, polaroid, moody, neon-night, bw-film…)
+- 24 **Looks**: ready-made colour grades (warm film, bleach bypass, day for night, teal & orange, sepia, night city…) with a strength slider, editable afterwards like any grade
 - **Adjustment layers** — one clip grades everything below it, Premiere-style
 - **Color workspace** (top bar → **Color**): live **waveform, RGB parade,
   vectorscope and histogram** beside the program monitor, and a **Color** tab
@@ -258,7 +259,7 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   blends like a picture, while its video and audio play and export as usual.
   Open one to edit it on the timeline, or precompose a selection. Agents use
   the `addComp`, `inComp` and `precompose` patch ops
-- **Animation presets and templates** — 33 ready-made entrances, exits,
+- **Animation presets and templates** — 53 ready-made entrances, exits,
   emphases and loops that fit any clip where it sits, and templates (lower
   thirds, logo animations, 9:16 / 1:1 / 16:9 social layouts) whose text,
   colours and logo you fill in, each placed as its own comp. Save your own
@@ -299,8 +300,8 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 
 **Text**
 
-- **Title styles** — twenty one-tap cohesive looks (Impact, Elegant, Kinetic cut, Neon,
-  Luxury, Comic, Typewriter, Sticker, Cinematic, and more); new titles vary the font,
+- **Title styles** — thirty-six one-tap cohesive looks (Impact, Elegant, Kinetic cut, Neon,
+  Luxury, Comic, Typewriter, Sticker, Cinematic, Stencil, Tech, Newspaper, Signature, and more); new titles vary the font,
   placement and animation automatically instead of defaulting to one flat style. The
   font picker groups about sixty Google fonts by look, and any other loads by name
 - Kinetic captions: typewriter, word-pop, word-slide, karaoke, **letter-pop**,

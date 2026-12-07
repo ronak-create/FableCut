@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Looks.** 24 ready-made colour grades in the Color tab's **Look…** menu (warm and cool
+  film, bleach bypass, cross process, day for night, teal & orange, matte, golden hour,
+  sepia, black and white and more), with a strength slider. A look replaces the primary
+  grade and keeps your layers; afterwards it is an ordinary grade you can fine-tune.
+  Agents: `setGrade {look, strength}`.
+- **More to choose from:** 26 new filter presets (40 in all), 16 new title styles (36),
+  6 new caption styles (boxed, neon, minimal, comic, typed, bold yellow) and 20 new
+  animation presets (swing, elastic, focus, glitch, roll, letter tracking, heartbeat,
+  jello, rubber band, ta-da, nod, pendulum, drift, glow pulse).
+
 ### Fixed
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the
