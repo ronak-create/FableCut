@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **23 new transitions (40 in all):** dip to black or white, flash, cross-zoom, zoom-spin,
+  whip up and down, drop, flip (horizontal and vertical), squeeze, rotate, shake, and shape
+  transitions: diagonal wipes, barn doors, clock, blinds, and heart, star and diamond irises.
+  They run in the same compositor as the rest, so exports match the preview.
+
 ### Fixed
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the
