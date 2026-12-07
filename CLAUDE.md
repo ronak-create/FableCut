@@ -1654,12 +1654,42 @@ what makes it a template:
 | `lower-third-bar` | Lower third — Bar | 1920×1080 | 5 s | `name` `title` `accent` `panel` |
 | `lower-third-underline` | Lower third — Underline | 1920×1080 | 5 s | `name` `title` `accent` |
 | `lower-third-boxes` | Lower third — Boxes | 1920×1080 | 5 s | `name` `title` `accent` `box` |
+| `lower-third-line` | Lower third — Minimal line | 1920×1080 | 5 s | `name` `title` `accent` |
+| `lower-third-gradient` | Lower third — Gradient tag | 1920×1080 | 5 s | `name` `title` `from` `to` `panel` |
+| `lower-third-split` | Lower third — Split box | 1920×1080 | 5 s | `name` `title` `accent` `box` |
+| `lower-third-pill` | Lower third — Rounded pill | 1920×1080 | 5 s | `name` `title` `accent` `pill` |
+| `lower-third-news` | Lower third — News, two lines | 1920×1080 | 6 s | `label` `headline` `subline` `accent` `bar` |
+| `title-intro` | Title — Big intro | 1920×1080 | 4 s | `kicker` `title` `accent` |
+| `title-chapter` | Title — Chapter card | 1920×1080 | 4 s | `number` `label` `title` `accent` `background` |
+| `title-countdown` | Title — 3, 2, 1 | 1920×1080 | 3 s | `accent` `numbers` `background` |
+| `title-location` | Title — Location card | 1920×1080 | 5 s | `place` `detail` `accent` |
+| `title-date` | Title — Date stamp | 1920×1080 | 5 s | `date` `time` `color` |
 | `logo-ring` | Logo — Ring reveal | 1920×1080 | 4 s | `logo` `brand` `accent` |
 | `logo-slam` | Logo — Slam | 1920×1080 | 3.5 s | `logo` `accent` |
 | `logo-lines` | Logo — Lines | 1920×1080 | 4 s | `logo` `tagline` `lines` |
+| `logo-glitch` | Logo — Glitch | 1920×1080 | 3.5 s | `logo` `brand` `color` |
+| `logo-sweep` | Logo — Light sweep | 1920×1080 | 4 s | `logo` `brand` `shine` |
 | `social-story` | Story — Headline (9:16) | 1080×1920 | 6 s | `headline` `subline` `button` `accent` `background` |
 | `social-quote` | Post — Quote (1:1) | 1080×1080 | 6 s | `quote` `author` `accent` `background` |
 | `social-end-card` | End card — Follow (16:9) | 1920×1080 | 6 s | `heading` `button` `accent` `background` |
+| `social-question` | Post — Question (1:1) | 1080×1080 | 6 s | `label` `question` `footer` `accent` `card` `background` |
+| `social-carousel` | Post — Carousel cover (4:5) | 1080×1350 | 6 s | `number` `headline` `swipe` `accent` `background` |
+| `social-end-two` | End screen — Two videos (16:9) | 1920×1080 | 10 s | `heading` `left` `right` `accent` `background` |
+| `social-link-bio` | Story — Link in bio (9:16) | 1080×1920 | 6 s | `title` `handle` `sub` `background` |
+| `social-price` | Post — Price tag (1:1) | 1080×1080 | 6 s | `product` `label` `price` `old` `accent` `background` |
+| `callout-arrow` | Callout — Arrow and label | 1920×1080 | 4 s | `label` `accent` `arrow` |
+| `callout-circle` | Callout — Circle highlight | 1920×1080 | 4 s | `label` `accent` |
+| `callout-steps` | Callout — Numbered steps | 1920×1080 | 6 s | `steps` `accent` `panel` |
+| `callout-before-after` | Callout — Before / after | 1920×1080 | 5 s | `before` `after` `accent` `divider` |
+
+Lower thirds, titles and callouts are transparent, to lay over footage; the
+callouts are drawn round the centre of the frame, so move their clip (`x`, `y`)
+onto the thing they point at. `callout-steps` lines its circles up with the first
+three lines of `steps`. `social-end-two` leaves two 16:9 frames, 720×405 at
+x ±400, y 40 of its 1920×1080: on a 1920×1080 canvas, put the next videos on
+them (a 1920×1080 clip at `scale: 0.375`), or a platform's end-screen elements.
+`callout-before-after` goes over two shots: the before on V1, the after on V2
+with a `rect` mask on its right half, and the template on V3.
 
 Field types: `text` (a string), `color` (`#rgb`, `#rrggbb` or `#rrggbbaa`) and
 `media` (a media id of a picture: image, svg or video; the clip's kind follows
@@ -1679,7 +1709,7 @@ preset or template whose name a built-in already has is saved as
 "<name> (saved)".
 
 In the editor: the bin's **Templates** tab lists them by group (Lower thirds,
-Logo animations, Social, then Saved); drag one onto the timeline or click ＋.
+Titles, Logo animations, Social, Callouts, then Saved); drag one onto the timeline or click ＋.
 The Inspector's **Template** section on its clip edits the fields, its
 **Length**, and offers **Use W×H canvas** when the template was made for
 another shape. Right-click a comp in the Project tab → **Save as template**
@@ -1711,6 +1741,8 @@ Recipes: **name every speaker** — `addTemplate lower-third-bar` once per
 speaker with `fields:{name, title}`; **branded intro** — `addTemplate logo-ring`
 with `fields:{logo:"<your logo's media id>", brand, accent}` at 0;
 **vertical teaser** — set the canvas to 1080×1920, `addTemplate social-story`;
+**point at something** — `addTemplate callout-arrow` with `fields:{label}`, then
+`updateClip` its comp clip's `props:{x, y}` so the arrowhead sits on the subject;
 **house style** — build a comp the way you like it, `saveTemplate`, then place
 it in every project; **titles that arrive and leave the same way** —
 `applyPreset` an In and an Out on every title in one patch.

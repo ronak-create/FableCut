@@ -12861,9 +12861,11 @@ const TEMPLATE_ICONS = {
   "Lower thirds": '<rect x="2" y="13" width="14" height="5" rx="1" fill="#ffd166"/><rect x="2" y="13" width="2" height="5" fill="#fff"/><rect x="6" y="15" width="7" height="1.4" rx=".7" fill="#111"/>',
   "Logo animations": '<circle cx="12" cy="11" r="7" fill="none" stroke="#7b6cff" stroke-width="2.2"/><rect x="9" y="8" width="6" height="6" rx="1.5" fill="#ff7ac8"/>',
   Social: '<rect x="7" y="2.5" width="10" height="19" rx="2" fill="none" stroke="#22d3ee" stroke-width="2"/><rect x="9" y="8" width="6" height="2" rx="1" fill="#fff"/><rect x="9" y="12" width="4" height="1.5" rx=".7" fill="#fff"/>',
+  Titles: '<rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="#ffd166" stroke-width="2"/><rect x="6" y="10" width="12" height="2.4" rx="1.2" fill="#fff"/><rect x="8.5" y="13.6" width="7" height="1.4" rx=".7" fill="#ffd166"/>',
+  Callouts: '<ellipse cx="14" cy="10" rx="7" ry="5" fill="none" stroke="#ff4d6d" stroke-width="2"/><path d="M3 20c3-1 5-3 6-6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
   Saved: '<path d="M6 3h12v18l-6-4-6 4z" fill="#ffd166"/>',
 };
-/* The bin's Templates tab: lower thirds, logo animations and social layouts, then the user's own. */
+/* The bin's Templates tab: lower thirds, titles, logo animations, social layouts and callouts, then the user's own. */
 function renderTemplatesTab() {
   els.libList.innerHTML = "";
   let group = null;

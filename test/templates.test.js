@@ -107,6 +107,41 @@ test("templates: fields, their own comp, shared media and retiming", () => {
   assert.deepEqual(lt.clips.map((c) => +(c.start + c.duration).toFixed(4)), [6.5, 6.5, 6.5], "clips that ran to the end still do");
 });
 
+test("every built-in template places as a valid comp, and each field writes every target", () => {
+  const Ops = require(path.join(__dirname, "..", "project-ops.js"));
+  for (const t of T.TEMPLATES) {
+    const proj = { revision: 1, width: 1920, height: 1080, fps: 30, media: [], clips: [] };
+    Ops.applyPatch(proj, [{ op: "addTemplate", template: t.id, start: 0, track: "V2" }], {});
+    const comp = proj.comps[0];
+    assert.equal(comp.template.id, t.id);
+    for (const c of comp.clips) assert.ok(c.start >= 0 && c.start + c.duration <= comp.duration + 1e-6, `${t.id}: ${c.id} stays inside the comp`);
+    for (const f of t.fields) {
+      if (f.type === "media") continue;
+      const v = f.type === "color" ? "#123456" : "Changed " + f.key;
+      T.setField(comp, f.key, v, proj);
+      for (const target of f.targets) {
+        const r = T.resolveTarget(comp, target);
+        assert.ok(r, `${t.id}: ${target} exists`);
+        assert.equal(r.obj[r.key], v, `${t.id}: ${f.key} reaches ${target}`);
+      }
+    }
+  }
+});
+
+test("the Templates tab: each group is one run and has an icon", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const icons = app.slice(app.indexOf("const TEMPLATE_ICONS = {"), app.indexOf("};", app.indexOf("const TEMPLATE_ICONS = {")));
+  const seen = [];
+  for (const t of T.TEMPLATES) if (seen[seen.length - 1] !== t.group) {
+    assert.ok(!seen.includes(t.group), `the ${t.group} templates sit together`);
+    seen.push(t.group);
+  }
+  for (const g of seen) assert.ok(icons.includes(`"${g}":`) || icons.includes(`  ${g}:`), `group ${g} has an icon`);
+  assert.ok(T.TEMPLATES.length >= 30, "30 templates ship");
+  const docs = fs.readFileSync(path.join(__dirname, "..", "CLAUDE.md"), "utf8");
+  for (const t of T.TEMPLATES) assert.ok(docs.includes("| `" + t.id + "` |"), `${t.id} is in CLAUDE.md's table`);
+});
+
 test("templateFromComp: titles and pictures become fields; bad templates are refused", () => {
   const comp = { id: "k", name: "Promo", width: 1080, height: 1080, duration: 4, clips: [
     { id: "h", kind: "text", name: "Headline", track: "V2", start: 0, duration: 4, props: { text: "Hi" } },
