@@ -47,8 +47,8 @@ arrives in the middle of your edit, both are kept: they are merged property by
 property (a clip's place in time, its track, start, length and In point, counts
 as one), and where you both changed the same thing, yours stays. While you drag
 or type, the agent's change waits until you let go. On the agent's side,
-`fablecut_patch_project` applies its edits to the latest project, so it never
-writes over your tweaks, and a full rewrite from an older read is refused.
+`fablecut_patch_project` applies its edits to the latest project, so your other
+changes stay, and a full rewrite based on an older read is refused.
 
 **Taking back what the agent did.** Every agent edit is one undo step of its
 own: Ctrl+Z takes back the agent's last change first (and says so), then
@@ -550,12 +550,13 @@ from a number, and a grade gets checked against the real picture.
 `project.json` writes all agree on a `revision` counter. `fablecut_patch_project`
 applies its ops to the latest document (pass `baseRevision` to have it refused
 if the project moved past the revision the agent planned from), and a full
-rewrite from an older read is rejected (409 from the REST API / a conflict
+rewrite based on an older read is rejected (409 from the REST API / a conflict
 error from `fablecut_set_project`) instead of silently overwriting your change.
 In the editor, an edit you haven't saved yet is merged with the incoming
 change, property by property, and yours wins where you both changed the same
-thing; a change from outside waits while you drag or type, and is one undo step
-of its own. See "Editing at the same time" in [CLAUDE.md](CLAUDE.md).
+thing; a change from outside waits while you drag or type, and a change to the
+timeline (clips, markers, compositions) is one undo step of its own. The exact
+rules and their limits are under "Editing at the same time" in [CLAUDE.md](CLAUDE.md).
 
 ## Project layout
 

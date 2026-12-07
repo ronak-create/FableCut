@@ -10,7 +10,7 @@ agent rewrites that file the way it rewrites code; the open editor reloads in
 about 150 ms. A human and an agent can work the same timeline at once: an edit
 the human hasn't saved yet and the agent's change are merged property by
 property, the human's wins where both changed the same thing, and the agent's
-change is one undo step of its own.
+change to the timeline is one undo step of its own.
 
 ## Facts
 

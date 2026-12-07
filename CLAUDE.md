@@ -246,13 +246,22 @@ either works. What happens when their changes meet:
   move nobody made. Where you both changed the same thing, the user's is kept.
 - **While they drag or type**, your change waits until their hands are free,
   and the cursor stays in the field they were typing in.
-- **Your change is one undo step of its own** there: Ctrl+Z takes it back first,
-  then their own edits.
+- **Your change to the timeline** (clips, markers, compositions) **is one undo
+  step of its own** there: Ctrl+Z takes it back first, then their own edits. Not
+  while a composition is open or when your change opened another sequence, and
+  not for project settings (canvas, name, background, the mix), which undo
+  doesn't cover.
 - **On your side**, `fablecut_patch_project` applies its ops to the latest
-  document, so it never writes over the user's tweaks. Pass `baseRevision` when
-  the clips you touch must not have moved since you looked; a full rewrite
-  (`fablecut_set_project`, REST `PUT`) from an older read is refused as a
-  CONFLICT. Re-read and retry; pass `force` only when the user asks.
+  document, so the user's other changes stay. A property your patch sets
+  replaces what is there, including a value the user saved after you looked:
+  pass `baseRevision` when that matters, and the patch is refused as a CONFLICT
+  if the project moved past it. `fablecut_set_project` refuses a full rewrite
+  when the project changed since your last read through the tools in this
+  session (`fablecut_get_project`, or a patch); it can't know about a file you
+  read yourself, or an older copy kept from before a later patch, so read with
+  `fablecut_get_project` right before a rewrite. REST `PUT` refuses a document
+  whose `revision` isn't newer than the file's. On a CONFLICT re-read and retry;
+  pass `force` only when the user asks.
 
 ## The asset library (`./library/`) — default media
 
