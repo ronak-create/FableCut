@@ -8243,6 +8243,7 @@ async function playSource() {
   }
   audio.ctx.resume();
   state.source.playing = true;
+  lastTs = null;   // the first playing frame starts the clock afresh
   syncPlayButton();
   noteActivity();
 }
@@ -11203,6 +11204,7 @@ function play() {
     state.time = 0;
   }
   state.playing = true;
+  lastTs = null;   // the first playing frame starts the clock afresh, not from the last paused frame
   syncPlayButton();
   noteActivity();
   syncMedia(); // start active seeks + cut lookahead without waiting a RAF
@@ -19323,6 +19325,7 @@ async function startExport(name) {
   pauseSource();
   setMonitorMode("program");
   state.playing = true;
+  lastTs = null;   // the first playing frame starts the clock afresh, not from the last paused frame
   syncPlayButton();
 }
 function finishExport(keep) {
