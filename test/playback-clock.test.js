@@ -23,16 +23,19 @@ const CLOCK = slice("function loop(ts) {", "  const draw = frameDue(ts);") + "  
 function player({ playing = true, source = false, rate = 1, dur = 600 } = {}) {
   const state = { playing: playing && !source, time: 0, pps: 100, exporting: false, rendering: false,
     source: { playing: playing && source, time: 0, in: null } };
+  const calls = [];
   const env = {
     state, project: {}, exportWindow: null,
     els: { timelineScroll: { scrollLeft: 0, clientWidth: 1000 } },
     projDur: () => dur, playRate: () => rate, playLimited: () => false, playStopAt: (d) => d,
-    sourceStopAt: () => dur, tlCentred: () => true,
-    pause() { state.playing = false; }, pauseSource() { state.source.playing = false; }, finishExport() {},
+    sourceStopAt: () => dur, tlCentred: () => true, isSourceMode: () => false,
+    syncMedia(from) { calls.push(["syncMedia", from, state.playing]); },
+    pause(opts) { calls.push(["pause", opts]); state.playing = false; },
+    pauseSource() { state.source.playing = false; }, finishExport() {},
   };
   // eslint-disable-next-line no-new-func
   const loop = new Function("env", `with (env) { let lastTs = null; ${CLOCK}\n return loop; }`)(env);
-  return { state, loop };
+  return { state, loop, calls };
 }
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: expected ${b}, got ${a}`);
 
@@ -92,18 +95,22 @@ function mixer(clip) {
   const el = { paused: true, currentTime: 99, playbackRate: 1, volume: 1, plays: 0,
     play() { this.paused = false; this.plays++; return Promise.resolve(); }, pause() { this.paused = true; } };
   const state = { playing: true, time: 0 };
-  const clock = { now: 1000, renders: true };
+  const clock = { now: 1000, renders: true, rate: 1, evals: [], timers: [] };
+  // timers run when the test says so: clock.run() fires the ones due by clock.now
+  clock.run = () => { for (const tm of clock.timers) if (!tm.done && tm.at <= clock.now) { tm.done = true; tm.fn(); } };
   const env = {
     performance: { now: () => clock.now }, clipEnd: (c) => c.start + c.duration,
-    state, runtime: { audio: null, clipGain: new Map() }, VIDEO_PREFETCH_SEC: 0.85,
-    playRate: () => 1, animateMixFx() {}, mediaClips: () => [clip], getClipEl: () => el, clipRenders: () => clock.renders,
+    setTimeout: (fn, ms) => clock.timers.push({ fn, at: clock.now + ms, done: false }),
+    clearTimeout: (h) => { if (h) clock.timers[h - 1].done = true; },
+    state, runtime: { audio: null, clipGain: new Map(), clipEls: new Map([[clip.id, el]]) }, VIDEO_PREFETCH_SEC: 0.85,
+    playRate: () => clock.rate, animateMixFx() {}, mediaClips: () => [clip], getClipEl: () => el, clipRenders: () => clock.renders,
     mediaTimeAt: (c, t) => c.in + (t - c.start), activeAt: (c, t) => t >= c.start && t < c.start + c.duration,
-    evalProps: () => ({ speed: 1, volume: 1 }), clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
+    evalProps: (c, t) => { clock.evals.push(t); return { speed: 1, volume: 1 }; }, clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
     driveClipChain() {}, muteClipChain() {}, clipAudioGain: () => 1,
   };
   // eslint-disable-next-line no-new-func
-  const syncMedia = new Function("env", `with (env) { ${SYNC}\n return syncMedia; }`)(env);
-  return { state, el, clock, syncMedia };
+  const api = new Function("env", `with (env) { ${SYNC}\n return { syncMedia, keepLateVoices, stopLateVoices }; }`)(env);
+  return { state, el, clock, ...api };
 }
 
 test("a sound shorter than one slow frame still plays, from its In, instead of being skipped", () => {
@@ -146,4 +153,42 @@ test("playback still stops at the end", () => {
   loop(0); loop(2500);
   near(state.time, 1, "clamped to the end");
   assert.equal(state.playing, false, "paused at the end");
+});
+
+test("a late sound's fades follow the rate it plays at, even when the preview rate changes", () => {
+  const { state, el, clock, syncMedia } = mixer({ id: "c_click", kind: "audio", start: 1.1, in: 0, duration: 1 });
+  state.time = 2.2; syncMedia(1.0);   // started late at 1x
+  clock.rate = 2; clock.now += 500; state.time = 2.7;   // the user picks 2x half a second later
+  syncMedia(2.2);
+  assert.equal(el.paused, false, "still playing");
+  near(clock.evals.at(-1), 1.6, "half a second in at 1x, not a full second at 2x");
+});
+
+test("a sound the last frame jumps over plays out after playback stops at the end, then stops on time", () => {
+  const { state, el, clock, syncMedia, keepLateVoices } = mixer({ id: "c_ding", kind: "audio", start: 1.1, in: 0, duration: 0.15 });
+  state.time = 1.35;   // the end of the timeline
+  syncMedia(1.0);      // the loop starts what the final frame jumped over…
+  state.playing = false; keepLateVoices();   // …then pause({keepLate:true})
+  assert.equal(el.paused, false, "the sound plays");
+  clock.now += 50; syncMedia(null);
+  assert.equal(el.paused, false, "and keeps playing while playback is stopped");
+  clock.now += 110; clock.run();
+  assert.equal(el.paused, true, "its timer ends it at its own end");
+});
+
+test("pressing pause or seeking stops a late sound at once", () => {
+  const { state, el, syncMedia, keepLateVoices, stopLateVoices } = mixer({ id: "c_ding", kind: "audio", start: 1.1, in: 0, duration: 0.15 });
+  state.time = 1.35; syncMedia(1.0);
+  state.playing = false; keepLateVoices();
+  stopLateVoices();   // pause(), setTime() and play() call this
+  assert.equal(el.paused, true, "stopped");
+  syncMedia(null);
+  assert.equal(el.paused, true, "and stays stopped");
+});
+
+test("reaching the end, the loop starts the last frame's sounds before it pauses, keeping them", () => {
+  const { loop, calls } = player({ dur: 1 });
+  loop(0); loop(1500);
+  assert.deepEqual(calls[0], ["syncMedia", 0, true], "syncMedia from where the frame began, while still playing");
+  assert.deepEqual(calls[1], ["pause", { keepLate: true }], "then pause, keeping the sounds playing late");
 });

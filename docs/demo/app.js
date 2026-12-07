@@ -6619,10 +6619,7 @@ els.ruler.addEventListener("pointermove", (e) => {
 
 function setTime(t) {
   state.time = clamp(t, 0, Math.max(projDur(), 0));
-  if (lateVoices.size) {   // a seek ends sounds playing late (see syncMedia): they belong to where the playhead was
-    for (const id of lateVoices.keys()) { const el = runtime.clipEls.get(id); if (el && !el.paused) el.pause(); }
-    lateVoices.clear();
-  }
+  stopLateVoices();   // a seek ends sounds playing late (see syncMedia): they belong to where the playhead was
   seekMediaWhilePaused();
   if (state.audioHold) scheduleAudioHoldRefresh();
 }
@@ -11209,17 +11206,19 @@ function play() {
     state.time = 0;
   }
   state.playing = true;
+  stopLateVoices();   // a sound still finishing after the last play stopped at the end
   syncPlayButton();
   noteActivity();   // may wake the loop, which clears the frame clock
   lastTs = performance.now();   // the clock starts here, with the media (loop takes a negative first step as 0)
   syncMedia(); // start active seeks + cut lookahead without waiting a RAF
 }
-function pause() {
+/** `keepLate`: playback ran into the end; sounds playing late (see syncMedia) finish their turn instead of stopping. */
+function pause({ keepLate = false } = {}) {
   if (state.audioHold) setAudioHold(false);
   state.playing = false;
-  lateVoices.clear();
+  if (keepLate) keepLateVoices(); else stopLateVoices();
   syncPlayButton();
-  for (const el of runtime.clipEls.values()) { if (!el.paused) el.pause(); }
+  for (const [id, el] of runtime.clipEls) { if (!el.paused && !lateVoices.has(id)) el.pause(); }
   if (state.exporting) finishExport(false);
 }
 
@@ -11402,8 +11401,28 @@ function activeAt(c, t) { return t >= c.start && t < clipEnd(c); }
 const VIDEO_PREFETCH_SEC = 0.85;
 
 /* Audio clips a long frame jumped right over (a short sound effect that began and ended between two frames):
-   clip id → performance.now() when its late play is over. They play late rather than not at all. */
+   clip id → {from, until, rate}: when its late play began and ends (performance.now()), and the preview rate it
+   plays at. They play late rather than not at all. `tail`: playback stopped at the end meanwhile, and a timer
+   ends the sound on time. */
 const lateVoices = new Map();
+function stopLateVoice(id) {
+  const late = lateVoices.get(id);
+  if (!late) return;
+  clearTimeout(late.timer);
+  lateVoices.delete(id);
+  const el = runtime.clipEls.get(id);
+  if (el && !el.paused) el.pause();
+  muteClipChain(runtime.clipGain.get(id));
+}
+function stopLateVoices() { for (const id of [...lateVoices.keys()]) stopLateVoice(id); }
+function keepLateVoices() {
+  const now = performance.now();
+  for (const [id, late] of lateVoices) {
+    late.tail = true;
+    clearTimeout(late.timer);
+    late.timer = setTimeout(() => { if (lateVoices.get(id) === late) stopLateVoice(id); }, Math.max(0, late.until - now));
+  }
+}
 /** `from`: where the playhead was before this frame's step (loop passes it while playing; other callers don't). */
 function syncMedia(from = null) {
   const t = state.time;
@@ -11443,21 +11462,23 @@ function syncMedia(from = null) {
         const chain = runtime.clipGain.get(c.id);
         if (chain?.vol) driveClipChain(chain, c, p, c.start);
         else el.volume = clamp(clipAudioGain(p), 0, 1);
-        const now = performance.now();
-        lateVoices.set(c.id, { from: now, until: now + c.duration * 1000 / Math.max(rate, 0.0625) });
+        const now = performance.now(), r = Math.max(rate, 0.0625);
+        lateVoices.set(c.id, { from: now, until: now + c.duration * 1000 / r, rate: r });
         continue;
       }
       const late = lateVoices.get(c.id);
       if (late) {
         const now = performance.now();
-        if (state.playing && !reversing && enabled && now < late.until) {   // still playing its late turn
-          // its fades and keyframes follow the time it has played, not the timeline (which is past it)
-          const tt = Math.min(c.start + (now - late.from) / 1000 * Math.max(rate, 0.0625), clipEnd(c) - 1e-3);
+        // still playing its late turn (also after playback stopped at the end, on the frame that jumped it)
+        if ((late.tail || (state.playing && !reversing)) && enabled && now < late.until) {
+          // its fades and keyframes follow the time it has played, at its own rate, not the timeline (which is past it)
+          const tt = Math.min(c.start + (now - late.from) / 1000 * late.rate, clipEnd(c) - 1e-3);
           const p = evalProps(c, tt), chain = runtime.clipGain.get(c.id);
           if (chain?.vol) driveClipChain(chain, c, p, tt);
           else el.volume = clamp(clipAudioGain(p), 0, 1);
           continue;
         }
+        clearTimeout(late.timer);
         lateVoices.delete(c.id);
       }
       if (!el.paused) el.pause();
@@ -16696,7 +16717,10 @@ function loop(ts) {
       if (state.time >= end) {
         state.time = end;
         if (state.exporting) finishExport(true);
-        else pause();
+        else {
+          if (!state.rendering && !isSourceMode()) syncMedia(playFrom);   // sounds this last frame jumped over start…
+          pause({ keepLate: true });   // …and finish after playback stops
+        }
       }
     }
     // keep playhead visible
@@ -19364,6 +19388,7 @@ async function startExport(name) {
   pauseSource();
   setMonitorMode("program");
   state.playing = true;
+  stopLateVoices();   // a sound still finishing after the last play stopped at the end
   syncPlayButton();
   noteActivity();   // may wake the loop, which clears the frame clock
   lastTs = performance.now();   // the clock starts here, with the recording

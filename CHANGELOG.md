@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Preview audio crackled on heavy footage.** When the computer couldn't draw a frame
   in time, the playhead fell behind the music and the editor kept pulling the music
   back to it, about once a second, while the export was clean. The playhead now keeps
-  time however slow the drawing is, so the sound plays through.
+  time however slow the drawing is, so the sound plays through. A short sound effect
+  that falls between two slow frames still plays, a moment late, instead of being skipped.
 
 ## [1.23.1] - 2026-12-04
 
