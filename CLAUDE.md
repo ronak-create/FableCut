@@ -232,9 +232,27 @@ Rules:
 - New media entries may omit `duration` — the browser probes it and writes it back.
   If you need the duration yourself, re-read `project.json` after a second or two,
   or probe with ffprobe.
-- The user may be editing while you write. An edit that isn't saved yet is merged with
-  your change, property by property (a clip's track, start, duration and in count as
-  one); where both changed the same thing, the user's is kept. While they drag or type, your change waits until their hands are free.
+- The user may be editing while you write: see "Editing at the same time" below.
+
+### Editing at the same time
+
+The user and an agent can edit one timeline at once; nothing is locked while
+either works. What happens when their changes meet:
+
+- **In the editor**, an edit the user hasn't saved yet (a drag in progress, a
+  title being typed, anything from the last moment) is merged with your change,
+  property by property. A clip's place in time (its track, start, duration and
+  in) counts as one value, since half of one move and half of another would be a
+  move nobody made. Where you both changed the same thing, the user's is kept.
+- **While they drag or type**, your change waits until their hands are free,
+  and the cursor stays in the field they were typing in.
+- **Your change is one undo step of its own** there: Ctrl+Z takes it back first,
+  then their own edits.
+- **On your side**, `fablecut_patch_project` applies its ops to the latest
+  document, so it never writes over the user's tweaks. Pass `baseRevision` when
+  the clips you touch must not have moved since you looked; a full rewrite
+  (`fablecut_set_project`, REST `PUT`) from an older read is refused as a
+  CONFLICT. Re-read and retry; pass `force` only when the user asks.
 
 ## The asset library (`./library/`) — default media
 
