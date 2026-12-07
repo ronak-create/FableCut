@@ -92,28 +92,42 @@ function mixer(clip) {
   const el = { paused: true, currentTime: 99, playbackRate: 1, volume: 1, plays: 0,
     play() { this.paused = false; this.plays++; return Promise.resolve(); }, pause() { this.paused = true; } };
   const state = { playing: true, time: 0 };
+  const clock = { now: 1000, renders: true };
   const env = {
+    performance: { now: () => clock.now }, clipEnd: (c) => c.start + c.duration,
     state, runtime: { audio: null, clipGain: new Map() }, VIDEO_PREFETCH_SEC: 0.85,
-    playRate: () => 1, animateMixFx() {}, mediaClips: () => [clip], getClipEl: () => el, clipRenders: () => true,
+    playRate: () => 1, animateMixFx() {}, mediaClips: () => [clip], getClipEl: () => el, clipRenders: () => clock.renders,
     mediaTimeAt: (c, t) => c.in + (t - c.start), activeAt: (c, t) => t >= c.start && t < c.start + c.duration,
     evalProps: () => ({ speed: 1, volume: 1 }), clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
     driveClipChain() {}, muteClipChain() {}, clipAudioGain: () => 1,
   };
   // eslint-disable-next-line no-new-func
   const syncMedia = new Function("env", `with (env) { ${SYNC}\n return syncMedia; }`)(env);
-  return { state, el, syncMedia };
+  return { state, el, clock, syncMedia };
 }
 
 test("a sound shorter than one slow frame still plays, from its In, instead of being skipped", () => {
-  const { state, el, syncMedia } = mixer({ id: "c_click", kind: "audio", start: 1.1, in: 2, duration: 0.15 });
+  const { state, el, clock, syncMedia } = mixer({ id: "c_click", kind: "audio", start: 1.1, in: 2, duration: 0.15 });
   state.time = 1.35;   // one 350 ms frame went from 1.0 s right over the clip (1.1–1.25 s)
   syncMedia(1.0);
   assert.equal(el.paused, false, "the clip plays");
   near(el.currentTime, 2, "from its In");
-  state.time = 1.37;
+  clock.now += 20; state.time = 1.37;
   syncMedia(1.35);
   assert.equal(el.paused, false, "and keeps playing its late turn on the next frame");
   assert.equal(el.plays, 1, "started once");
+  clock.now += 200; state.time = 1.57;   // its 150 ms are over
+  syncMedia(1.37);
+  assert.equal(el.paused, true, "then stops");
+});
+
+test("a late turn ends when its clip is switched off", () => {
+  const { state, el, clock, syncMedia } = mixer({ id: "c_click", kind: "audio", start: 1.1, in: 0, duration: 0.15 });
+  state.time = 1.35; syncMedia(1.0);
+  assert.equal(el.paused, false, "playing late");
+  clock.now += 20; clock.renders = false; state.time = 1.37;
+  syncMedia(1.35);
+  assert.equal(el.paused, true, "a disabled clip goes quiet at once");
 });
 
 test("a seek past a short sound doesn't play it, and neither does a frame that never reached it", () => {

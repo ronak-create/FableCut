@@ -6619,6 +6619,10 @@ els.ruler.addEventListener("pointermove", (e) => {
 
 function setTime(t) {
   state.time = clamp(t, 0, Math.max(projDur(), 0));
+  if (lateVoices.size) {   // a seek ends sounds playing late (see syncMedia): they belong to where the playhead was
+    for (const id of lateVoices.keys()) { const el = runtime.clipEls.get(id); if (el && !el.paused) el.pause(); }
+    lateVoices.clear();
+  }
   seekMediaWhilePaused();
   if (state.audioHold) scheduleAudioHoldRefresh();
 }
@@ -8246,6 +8250,7 @@ async function playSource() {
   syncPlayButton();
   noteActivity();   // may wake the loop, which clears the frame clock
   lastTs = performance.now();   // the clock starts here, with the media
+  syncSourceMedia();   // start the media with the clock, without waiting a frame
 }
 function toggleTransportPlay() {
   // Space always resumes forward — drop a reverse / crawl rate left by J or K+L
@@ -11438,11 +11443,21 @@ function syncMedia(from = null) {
         const chain = runtime.clipGain.get(c.id);
         if (chain?.vol) driveClipChain(chain, c, p, c.start);
         else el.volume = clamp(clipAudioGain(p), 0, 1);
-        lateVoices.set(c.id, performance.now() + c.duration * 1000 / Math.max(rate, 0.0625));
+        const now = performance.now();
+        lateVoices.set(c.id, { from: now, until: now + c.duration * 1000 / Math.max(rate, 0.0625) });
         continue;
       }
-      if (lateVoices.has(c.id)) {
-        if (state.playing && performance.now() < lateVoices.get(c.id)) continue;   // still playing its late turn
+      const late = lateVoices.get(c.id);
+      if (late) {
+        const now = performance.now();
+        if (state.playing && !reversing && enabled && now < late.until) {   // still playing its late turn
+          // its fades and keyframes follow the time it has played, not the timeline (which is past it)
+          const tt = Math.min(c.start + (now - late.from) / 1000 * Math.max(rate, 0.0625), clipEnd(c) - 1e-3);
+          const p = evalProps(c, tt), chain = runtime.clipGain.get(c.id);
+          if (chain?.vol) driveClipChain(chain, c, p, tt);
+          else el.volume = clamp(clipAudioGain(p), 0, 1);
+          continue;
+        }
         lateVoices.delete(c.id);
       }
       if (!el.paused) el.pause();
