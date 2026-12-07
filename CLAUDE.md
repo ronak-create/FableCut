@@ -246,14 +246,17 @@ either works. What happens when their changes meet:
   move nobody made. Where you both changed the same thing, the user's is kept.
 - **While they drag or type**, your change waits until their hands are free,
   and the cursor stays in the field they were typing in.
-- **Your change to the open timeline** (its clips, markers, compositions) **is
-  one undo step of its own** there: Ctrl+Z takes it back first, then their own
-  edits. Not while a composition is open, when your change opened another
-  sequence, or when it went to a sequence that isn't open (`inSequence`); not for
-  project settings (canvas, name, background, the mix), which undo doesn't
-  cover; and not when the merge kept the user's value everywhere you both
-  changed, so nothing of yours reached the timeline (then Ctrl+Z goes straight
-  to their own edits).
+- **What of yours reaches the open timeline** (its clips, markers, compositions)
+  **is one undo step of its own** there: Ctrl+Z takes it back first, then their
+  own edits. Changes that arrive together share that step: several patches sent
+  while the user drags or types land when they let go, and one Ctrl+Z takes them
+  all back. Where the merge kept the user's value on one clip and yours landed on
+  another, the step holds what landed. There is no step while a composition is
+  open, when your change opened another sequence, or when it went to a sequence
+  that isn't open (`inSequence`); none for project settings (canvas, name,
+  background, the mix), which undo doesn't cover; and none when the open
+  timeline comes out of the merge unchanged (then Ctrl+Z goes straight to their
+  own edits).
 - **On your side**, `fablecut_patch_project` applies its ops to the latest
   document, so the user's other changes stay. A property your patch sets
   replaces what is there, including a value the user saved after you looked:
