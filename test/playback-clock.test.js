@@ -1,0 +1,78 @@
+/* The preview's playhead clock (loop() in app.js). The music plays on its own clock, and syncMedia seeks it back
+   to the playhead when they drift 0.25 s apart. A playhead that lost time on slow frames (it was capped at 0.1 s
+   per frame) made that happen about once a second on heavy footage: the preview crackled while the export was
+   clean. Sliced out of the browser script by name, like markers-transport.test.js does. */
+"use strict";
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const path = require("node:path");
+const fs = require("node:fs");
+const { ROOT } = require("./helpers");
+
+const SRC = fs.readFileSync(path.join(ROOT, "app.js"), "utf8").replace(/\r\n/g, "\n");
+function slice(startMarker, endMarker) {
+  const a = SRC.indexOf(startMarker);
+  const b = SRC.indexOf(endMarker, a);
+  assert.ok(a >= 0, `start marker not found: ${startMarker}`);
+  assert.ok(b > a, `end marker not found after it: ${endMarker}`);
+  return SRC.slice(a, b);
+}
+// the part of loop() that moves the playheads, up to where it draws
+const CLOCK = slice("function loop(ts) {", "  const draw = frameDue(ts);") + "  return dt;\n}";
+
+function player({ playing = true, source = false, rate = 1, dur = 600 } = {}) {
+  const state = { playing: playing && !source, time: 0, pps: 100, exporting: false, rendering: false,
+    source: { playing: playing && source, time: 0, in: null } };
+  const env = {
+    state, project: {}, exportWindow: null,
+    els: { timelineScroll: { scrollLeft: 0, clientWidth: 1000 } },
+    projDur: () => dur, playRate: () => rate, playLimited: () => false, playStopAt: (d) => d,
+    sourceStopAt: () => dur, tlCentred: () => true,
+    pause() { state.playing = false; }, pauseSource() { state.source.playing = false; }, finishExport() {},
+  };
+  // eslint-disable-next-line no-new-func
+  const loop = new Function("env", `with (env) { let lastTs = null; ${CLOCK}\n return loop; }`)(env);
+  return { state, loop };
+}
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: expected ${b}, got ${a}`);
+
+test("a slow frame moves the playhead by all of its time", () => {
+  const { state, loop } = player();
+  loop(1000);
+  loop(1350);   // a 350 ms frame: heavy footage, a busy page
+  near(state.time, 0.35, "playhead after one 350 ms frame");
+  loop(1350 + 1000 / 60);
+  near(state.time, 0.35 + 1 / 60, "then a normal frame");
+});
+
+test("over many slow frames the playhead keeps wall-clock time (no drift for syncMedia to seek away)", () => {
+  const { state, loop } = player();
+  let ts = 0;
+  loop(ts);
+  for (let i = 0; i < 300; i++) { ts += i % 3 === 2 ? 166 : 16.7; loop(ts); }   // every third frame takes 166 ms
+  near(state.time, ts / 1000, "playhead after 300 frames");
+});
+
+test("the preview rate and the Source monitor follow the same clock", () => {
+  const fast = player({ rate: 2 });
+  fast.loop(0); fast.loop(500);
+  near(fast.state.time, 1, "2x preview: 500 ms of wall time is 1 s of timeline");
+  const src = player({ source: true });
+  src.loop(0); src.loop(400);
+  near(src.state.source.time, 0.4, "Source monitor after a 400 ms frame");
+});
+
+test("paused, the playhead doesn't move; meters still get a capped step", () => {
+  const { state, loop } = player({ playing: false });
+  loop(0);
+  const dt = loop(5000);
+  near(state.time, 0, "paused playhead");
+  near(dt, 0.1, "meter step stays capped at 0.1 s");
+});
+
+test("playback still stops at the end", () => {
+  const { state, loop } = player({ dur: 1 });
+  loop(0); loop(2500);
+  near(state.time, 1, "clamped to the end");
+  assert.equal(state.playing, false, "paused at the end");
+});

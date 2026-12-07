@@ -16608,7 +16608,12 @@ function frameDue(now) {
 }
 function loop(ts) {
   if (lastTs == null) lastTs = ts;
-  const dt = Math.min(0.1, (ts - lastTs) / 1000);
+  const frame = Math.max(0, (ts - lastTs) / 1000);
+  const dt = Math.min(0.1, frame);   // meters and other animation: a stall doesn't jump them
+  // The playhead follows the wall clock, however long the frame took. Capped like dt, a slow
+  // frame (heavy footage, a busy page) held it back while the music played on, and syncMedia
+  // then seeked the music back to it about once a second: the preview crackled, the export didn't.
+  const step = frame;
   lastTs = ts;
   // projDur() is an O(clips) scan — compute it once per tick and reuse below
   // instead of the 2-4 independent recomputations this loop used to trigger.
@@ -16620,13 +16625,13 @@ function loop(ts) {
     if (rate < 0) { // reverse: stop at Source In (if the head is past it) or 0
       const inn = state.source.in;
       const floor = inn != null && state.source.time >= inn - 1e-4 ? inn : 0;
-      state.source.time += dt * rate;
+      state.source.time += step * rate;
       if (state.source.time <= floor) {
         state.source.time = floor;
         pauseSource();
       }
     } else {
-      state.source.time += dt * rate;
+      state.source.time += step * rate;
       const end = sourceStopAt();
       if (state.source.time >= end) {
         state.source.time = end;
@@ -16638,13 +16643,13 @@ function loop(ts) {
     if (rate < 0) { // reverse: stop at IN under Limit (if the playhead is past it) or 0
       const floor = playLimited() && project.inPoint != null && state.time >= project.inPoint - 1e-4
         ? project.inPoint : 0;
-      state.time += dt * rate;
+      state.time += step * rate;
       if (state.time <= floor) {
         state.time = floor;
         pause();
       }
     } else {
-      state.time += dt * rate;
+      state.time += step * rate;
       let end = playStopAt(dur);
       if (state.exporting && !state.rendering && exportWindow) end = exportWindow.end;
       if (state.time >= end) {

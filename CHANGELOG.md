@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the
   section above it. The tapped chip now stays lit while its section is on screen.
+- **Preview audio crackled on heavy footage.** When the computer couldn't draw a frame
+  in time, the playhead fell behind the music and the editor kept pulling the music
+  back to it, about once a second, while the export was clean. The playhead now keeps
+  time however slow the drawing is, so the sound plays through.
 
 ## [1.23.1] - 2026-12-04
 
