@@ -146,7 +146,7 @@ const FILTER_PRESETS = {
   "bw-high": { grayscale: 100, contrast: 145 },
   "bw-film": { grayscale: 100, contrast: 116, sepia: 8, vignette: 26 },
   silver: { grayscale: 100, contrast: 100, brightness: 112 },
-  "duotone-blue": { grayscale: 100, sepia: 60, hue: 190, saturation: 160 },
+  cyanotype: { saturation: 30, temperature: -90, tint: 8, contrast: 112, brightness: 104 },   // blue print: a cold shift, mostly desaturated
   "faded-film": { contrast: 84, saturation: 80, brightness: 108, sepia: 14, vignette: 20 },
 };
 const SYSTEM_FONTS = ["Segoe UI", "Arial", "Georgia", "Impact", "Courier New",
@@ -20695,7 +20695,7 @@ const WHEEL_RIM = { lift: 0.25, gamma: 0.5, gain: 0.5, offset: 0.25 };    // Cb/
 const WHEEL_MASTER = { lift: 0.5, gamma: 1, gain: 1, offset: 0.5 };       // master slider range ±
 const colorState = { open: false, ws: "edit", pick: false, sig: "", drag: null, clipboard: null, disc: null,
   curveTab: "curves", curveCh: "y", curvePick: false, curveMark: null, cdrag: null,
-  layer: -1, layerClip: null, qualPick: false, mdrag: false, look: null, lookStrength: 100 };
+  layer: -1, layerClip: null, qualPick: false, mdrag: false, look: null, lookStrength: 100, lookSig: "" };
 const scopes = { slots: ["waveform", "vectorscope"], last: 0, built: false, els: [], vecColor: null,
   src: document.createElement("canvas"), tmp: document.createElement("canvas") };
 scopes.srcCtx = scopes.src.getContext("2d", { willReadFrequently: true });
@@ -20745,6 +20745,9 @@ function renderColorPage(force = false) {
     if (runtime.matte) setMatte(null, false);
     if (colorState.qualPick) setQualPick(false);
   }
+  // the Look menu shows a look only while this clip's grade is still the one it made: another clip, an edit, an
+  // undo or a reset makes it an ordinary grade, which the strength slider must not overwrite
+  if (colorState.look && (!c || colorState.lookSig !== `${c.id}|${JSON.stringify(c.props.grade || null)}`)) colorState.look = null;
   if (colorState.layer >= gradeLayers(c).length) colorState.layer = gradeLayers(c).length - 1;
   const sig = colorPageSig(c);
   if (!force && sig === colorState.sig) return;
@@ -20925,7 +20928,10 @@ function bindColorPage(c) {
     const g = Color.lookGrade(colorState.look, colorState.lookStrength / 100), layers = c.props.grade && c.props.grade.layers;
     const next = Color.normalizeGrade({ ...(g || {}), ...(layers ? { layers } : {}) });
     if (next) c.props.grade = next; else delete c.props.grade;
-    colorState.layer = -1;
+    colorState.layer = -1;   // the primary: a layer's matte or colour pick no longer applies
+    if (runtime.matte) setMatte(null, false);
+    if (colorState.qualPick) setQualPick(false);
+    colorState.lookSig = `${c.id}|${JSON.stringify(c.props.grade || null)}`;
     colorState.sig = colorPageSig(c);
     scheduleSave();
   };

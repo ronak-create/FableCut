@@ -425,7 +425,7 @@ Examples in `library/svg/`: `sparkles.svg` (loop), `lower-third.svg`,
 **Filter / color** (video/image/svg):
 | prop | default | notes |
 |---|---|---|
-| `filterPreset` | "none" | one of: cinematic · teal-orange · noir · vintage · faded · warm · cold · pop · dreamy · retro · bw-soft · cyberpunk · sunset · midnight · fresh · soft-skin · bright-day · clean · tasty · golden · crisp · vivid-sky · lush-green · desert · ocean · 70s · 80s · 90s-cam · polaroid · sepia-tone · moody · dusk · rainy · neon-night · pastel · matte · bw-high · bw-film · silver · duotone-blue · faded-film. Combines non-destructively with the sliders below. |
+| `filterPreset` | "none" | one of: cinematic · teal-orange · noir · vintage · faded · warm · cold · pop · dreamy · retro · bw-soft · cyberpunk · sunset · midnight · fresh · soft-skin · bright-day · clean · tasty · golden · crisp · vivid-sky · lush-green · desert · ocean · 70s · 80s · 90s-cam · polaroid · sepia-tone · moody · dusk · rainy · neon-night · pastel · matte · bw-high · bw-film · silver · cyanotype · faded-film. Combines non-destructively with the sliders below. |
 | `brightness` `contrast` `saturation` | 100 | % (100 = neutral) |
 | `hue` | 0 | degrees |
 | `temperature` | 0 | −100 (cool blue) … +100 (warm orange) |

@@ -30,11 +30,11 @@
     },
     highlight: {
       label: "Highlight", lines: 2, size: 0.065, y: 0.22, maxDur: 3, words: 5, glyph: 0.78,
-      props: { font: "Archivo Black", color: "#ffffff", highlightColor: "#ffd166", uppercase: true, strokeWidth: 10, strokeColor: "#000000", textShadow: 12, textAnim: "highlight" },
+      props: { font: "Archivo Black", weight: 400, color: "#ffffff", highlightColor: "#ffd166", uppercase: true, strokeWidth: 10, strokeColor: "#000000", textShadow: 12, textAnim: "highlight" },
     },
     pop: {
       label: "Word pop", lines: 1, size: 0.085, y: 0.18, maxDur: 2, words: 3, glyph: 0.55,
-      props: { font: "Anton", color: "#ffffff", uppercase: true, strokeWidth: 10, strokeColor: "#000000", textShadow: 14, textAnim: "word-pop" },
+      props: { font: "Anton", weight: 400, color: "#ffffff", uppercase: true, strokeWidth: 10, strokeColor: "#000000", textShadow: 14, textAnim: "word-pop" },
     },
     boxed: {
       label: "Boxed", lines: 2, size: 0.045, y: 0.36, maxDur: 5, glyph: 0.58,
@@ -42,7 +42,7 @@
     },
     neon: {
       label: "Neon", lines: 2, size: 0.058, y: 0.3, maxDur: 4, glyph: 0.46,
-      props: { font: "Bebas Neue", uppercase: true, color: "#ffffff", glow: 55, glowColor: "#22d3ee", textAnim: "word-pop" },
+      props: { font: "Bebas Neue", weight: 400, uppercase: true, color: "#ffffff", glow: 55, glowColor: "#22d3ee", textAnim: "word-pop" },
     },
     minimal: {
       label: "Minimal", lines: 2, size: 0.036, y: 0.4, maxDur: 6, glyph: 0.52,
@@ -50,11 +50,11 @@
     },
     comic: {
       label: "Comic", lines: 2, size: 0.06, y: 0.26, maxDur: 3, words: 5, glyph: 0.55,
-      props: { font: "Bangers", color: "#ffe14d", strokeWidth: 8, strokeColor: "#1a1a1a", letterSpacing: 1, textShadow: 8, textAnim: "word-pop" },
+      props: { font: "Bangers", weight: 400, color: "#ffe14d", strokeWidth: 8, strokeColor: "#1a1a1a", letterSpacing: 1, textShadow: 8, textAnim: "word-pop" },
     },
     typed: {
       label: "Typed", lines: 2, size: 0.042, y: 0.36, maxDur: 5, glyph: 0.62,
-      props: { font: "Special Elite", color: "#f5f0e6", bgColor: "#000000", bgOpacity: 0.55, textShadow: 0, textAnim: "word-slide" },
+      props: { font: "Special Elite", weight: 400, color: "#f5f0e6", bgColor: "#000000", bgOpacity: 0.55, textShadow: 0, textAnim: "word-slide" },
     },
     yellow: {
       label: "Bold yellow", lines: 2, size: 0.062, y: 0.24, maxDur: 3, words: 4, glyph: 0.66,

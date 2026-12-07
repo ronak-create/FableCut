@@ -60,3 +60,20 @@ test("the new caption styles, presets and title styles are documented and reach 
   assert.ok(filters.length >= 40, "40 filters");
   for (const k of filters.filter((k) => k !== "none")) assert.ok(DOCS.includes(k), "filter " + k + " in CLAUDE.md");
 });
+
+test("a filter's hue and colour shift survive its own filters", () => {
+  // buildFilter writes hue-rotate before grayscale, so full grayscale wipes the hue; the temperature / tint
+  // shift runs before every CSS filter, so it is wiped too. A toned black-and-white has to desaturate instead.
+  const app = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+  const block = app.slice(app.indexOf("const FILTER_PRESETS = {"), app.indexOf("const SYSTEM_FONTS"));
+  // eslint-disable-next-line no-new-func
+  const presets = new Function(block.replace("const FILTER_PRESETS =", "return") )();
+  for (const [k, p] of Object.entries(presets))
+    if ((p.grayscale || 0) >= 100) assert.ok(!p.hue && !p.temperature && !p.tint, `${k}: a hue or colour shift under full grayscale does nothing`);
+});
+
+test("every caption style says its weight, so reopening a project draws it the same", () => {
+  // a new caption takes the style's props; a project read back fills a missing weight's bold in as true (700)
+  for (const [k, S] of Object.entries(Captions.STYLES))
+    assert.ok(Number.isFinite(S.props.weight) && S.props.weight > 0, `caption style ${k} sets weight`);
+});
