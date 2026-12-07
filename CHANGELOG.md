@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **30 sound effects ship with FableCut** (`library/sfx/starter/`, in the **SFX** tab):
+  whooshes, swooshes, impacts, risers, downlifters, pops, clicks, a ding and a chime, a
+  camera shutter, a typewriter, glitches, a swipe and a heartbeat. Made from scratch for
+  FableCut, free to use in any video with no credit needed. Your own sounds still go in
+  `library/sfx/`.
+
 ### Fixed
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the

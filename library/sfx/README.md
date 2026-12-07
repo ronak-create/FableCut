@@ -1,18 +1,33 @@
-# Sound FX (bring your own)
+# Sound FX
 
-This folder is **not** distributed with the repo — sound-effect sites usually
-license their files for use *in your videos* but prohibit redistributing the
-files themselves in a public collection, so FableCut doesn't ship any.
+FableCut ships a **starter set** of 30 sound effects in `starter/`: whooshes,
+swooshes, impacts, risers, downlifters, pops, clicks, a ding and a chime, a
+camera shutter, a typewriter, glitches, a swipe and a heartbeat. They are made
+from nothing but arithmetic (filtered noise, swept tones, envelopes) by
+`scripts/make-sfx.js` in the repo, so they carry no one else's licence: use
+them in any video, commercial or not, with no credit needed (MIT, like the rest
+of FableCut).
 
-Drop `.mp3` / `.wav` files in here and they appear in the editor's **Sound FX**
-tab instantly (the open UI live-refreshes). Subfolders are fine.
+| file | sound |
+| --- | --- |
+| `whoosh-short` · `whoosh-long` · `whoosh-low` · `whoosh-high` · `whoosh-double` | air passing left to right; for cuts, slides and text flying in |
+| `swoosh-fast` · `swoosh-airy` · `swipe` | quicker, lighter passes; for UI moves and quick transitions |
+| `impact-boom` · `impact-hit` · `impact-punch` · `impact-thud` | hits, from a deep boom with a tail to a short thud |
+| `riser-short` · `riser-long` · `riser-tension` | build-ups into a drop or a reveal |
+| `downlifter` · `downlifter-boom` | the fall after a drop; the second lands on a boom |
+| `pop-low` · `pop-mid` · `pop-high` | bubbles for stickers, captions and text popping in |
+| `click-soft` · `click-tick` · `click-button` | UI clicks and taps |
+| `ding` · `chime-two-tone` | a bell; a two-note notification |
+| `camera-shutter` · `typewriter` · `glitch-short` · `glitch-stutter` · `heartbeat` | the rest |
 
-Good sources of free sounds:
+Every file peaks at −1 dBFS, so set each clip's level in the edit.
 
-- **freesound.org** — filter by the CC0 license for no-strings sounds
-- **pixabay.com/sound-effects** — free for use in your projects
-- **mixkit.co/free-sound-effects** — free for use in your projects
+**Add your own:** drop `.mp3` / `.wav` / `.ogg` / `.m4a` files in this folder
+(subfolders are fine) and they appear in the editor's **SFX** tab at once. The
+tab also searches openly licensed sound effects online. Free sources:
 
-Handy starter set: a whoosh, an impact/boom, a pop, a camera shutter, a
-typewriter tick, a riser, and a couple of UI clicks — most editing recipes in
-CLAUDE.md reference sounds like these by role.
+- **freesound.org**: filter by the CC0 licence for no-strings sounds
+- **pixabay.com/sound-effects**: free for use in your projects
+- **mixkit.co/free-sound-effects**: free for use in your projects
+
+Updating FableCut never overwrites a file you put here.
