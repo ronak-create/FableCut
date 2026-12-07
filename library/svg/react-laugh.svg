@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- FableCut animated SVG · a laughing face -->
+  <style>
+    .f { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .g { animation: bob 1.6s ease-in-out infinite; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+  </style>
+  <g class="f"><g class="g"><circle cx="180" cy="180" r="150" fill="#ffd166" stroke="#111" stroke-width="10"/><path d="M100 150 Q125 120 150 150 M210 150 Q235 120 260 150" fill="none" stroke="#111" stroke-width="12" stroke-linecap="round"/><path d="M95 200 Q180 300 265 200 Z" fill="#111"/><path d="M130 250 Q180 280 230 250 Q180 262 130 250" fill="#ff7a7a"/></g></g>
+</svg>

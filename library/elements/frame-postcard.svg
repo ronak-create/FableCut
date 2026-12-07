@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a postcard border with a stamp · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <path fill-rule="evenodd" d="M0 0 H1920 V1080 H0 Z M50 50 H1870 Q1870 50 1870 50 V1030 Q1870 1030 1870 1030 H50 Q50 1030 50 1030 V50 Q50 50 50 50 Z" fill="#f4efe4"/>
+  <rect x="1650" y="70" width="190" height="230" fill="#fff" stroke="#c0392b" stroke-width="6" stroke-dasharray="12 8"/>
+  <circle cx="1745" cy="185" r="62" fill="none" stroke="#2c3e50" stroke-width="6"/>
+</svg>

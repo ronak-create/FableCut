@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **35 new animated stickers (60 in all):** arrows and callouts, badges (sale, top 10, 4K,
+  best, limited, free), reactions, like / comment / share / follow / link prompts (no
+  platform logos), accents, a timer ring, quote marks, a checklist and a route line.
+- **19 new frames and overlays:** polaroid, film strip, rounded, torn paper, phone, laptop,
+  viewfinder, VHS, comic, gradient, tape and postcard frames; dust, two light leaks, bokeh,
+  lens flare, paper texture and halftone overlays.
+
 ### Fixed
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the

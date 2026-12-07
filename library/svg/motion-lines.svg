@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="240" viewBox="0 0 600 240">
+  <!-- FableCut animated SVG · loops · speed lines streaking past -->
+  <style>
+    .l { animation: zip 0.8s linear infinite; }
+    @keyframes zip { from { transform: translateX(120px); opacity: 0 } 30% { opacity: 1 } to { transform: translateX(-160px); opacity: 0 } }
+  </style>
+  <line class="l" style="--d:0s" x1="200" y1="50" x2="460" y2="50" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <line class="l" style="--d:0.2s" x1="120" y1="100" x2="440" y2="100" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <line class="l" style="--d:0.4s" x1="240" y1="150" x2="460" y2="150" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <line class="l" style="--d:0.6s" x1="160" y1="200" x2="440" y2="200" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+</svg>

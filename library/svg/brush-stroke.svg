@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="200" viewBox="0 0 700 200">
+  <!-- FableCut animated SVG · one-shot · a rough brush stroke wiping in (a backing for a title) -->
+  <style>
+    .b { transform-origin: 0 50%; animation: wipe 0.55s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes wipe { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+  </style>
+  <path class="b" d="M20 70 C 120 40, 300 52, 420 44 C 520 38, 620 46, 690 60 L 680 92 C 600 88, 640 112, 676 128 L 660 158 C 520 150, 360 168, 200 160 C 120 156, 60 150, 24 146 L 40 120 C 20 110, 30 96, 20 70 Z" fill="#ff4d4d"/>
+</svg>

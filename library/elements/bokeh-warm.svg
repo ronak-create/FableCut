@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · warm bokeh circles floating (blend:screen) · fit:"stretch" -->
+  <style>
+    .o { animation: up 6s ease-in-out infinite alternate; }
+    @keyframes up { from { transform: translateY(30px) } to { transform: translateY(-30px) } }
+  </style>
+  <circle class="o" style="--d:-4.58s" cx="667" cy="531" r="64" fill="#ff9f5a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-5.01s" cx="124" cy="724" r="87" fill="#ff9f5a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-3.97s" cx="1669" cy="1058" r="56" fill="#fff1c1" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-0.78s" cx="310" cy="1072" r="62" fill="#ffcf7a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-5.24s" cx="1590" cy="375" r="68" fill="#ffcf7a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-4.66s" cx="306" cy="352" r="39" fill="#ff9f5a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-3.71s" cx="246" cy="126" r="50" fill="#fff1c1" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-3.11s" cx="1137" cy="988" r="80" fill="#ffcf7a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-5.30s" cx="116" cy="508" r="42" fill="#ff9f5a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-0.25s" cx="200" cy="1039" r="58" fill="#fff1c1" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-0.17s" cx="1830" cy="129" r="58" fill="#ff9f5a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-3.68s" cx="1035" cy="1048" r="42" fill="#fff1c1" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-1.66s" cx="1040" cy="979" r="62" fill="#ffcf7a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-4.20s" cx="1795" cy="531" r="89" fill="#fff1c1" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-5.36s" cx="414" cy="916" r="38" fill="#ff9f5a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-0.73s" cx="905" cy="647" r="34" fill="#fff1c1" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-1.44s" cx="149" cy="435" r="72" fill="#ff9f5a" fill-opacity="0.35"/>
+  <circle class="o" style="--d:-4.70s" cx="1837" cy="316" r="90" fill="#fff1c1" fill-opacity="0.35"/>
+</svg>

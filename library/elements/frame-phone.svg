@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a phone held upright in the middle of the frame (the screen is the window) · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <path fill-rule="evenodd" d="M770 40 H1150 Q1220 40 1220 110 V970 Q1220 1040 1150 1040 H770 Q700 1040 700 970 V110 Q700 40 770 40 Z M774 70 H1146 Q1192 70 1192 116 V964 Q1192 1010 1146 1010 H774 Q728 1010 728 964 V116 Q728 70 774 70 Z" fill="#111"/>
+  <rect x="900" y="84" width="120" height="22" rx="11" fill="#000"/>
+</svg>

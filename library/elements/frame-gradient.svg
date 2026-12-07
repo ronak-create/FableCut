@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a pink-to-violet gradient border · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5fa2"/><stop offset="1" stop-color="#7b6cff"/></linearGradient></defs>
+  <path fill-rule="evenodd" d="M0 0 H1920 V1080 H0 Z M76 36 H1844 Q1884 36 1884 76 V1004 Q1884 1044 1844 1044 H76 Q36 1044 36 1004 V76 Q36 36 76 36 Z" fill="url(#g)"/>
+</svg>
