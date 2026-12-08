@@ -6791,14 +6791,20 @@ function openMarkerEditor(mk, clientX, clientY) {
     `<button type="button" class="ctx-item marker-del"><span>Delete marker</span></button>`;
   const input = menu.querySelector(".marker-name");
   input.value = mk.label || "";
-  // a change from outside replaces the marker objects: keep editing the one at this marker's time
+  // a change from outside replaces the marker objects: keep editing the one at this marker's time,
+  // in the same project, sequence and composition, and only while no other marker shares that time
   const t0 = mk.t;
+  const where = () => [runtime.projectId, project.sequence, (state.compCtx?.path || []).join("/")].join("|");
+  const where0 = where();
   const cur = () => {
+    if (where() !== where0) return null;   // another project, sequence or composition is open now
     const list = project.markers || [];
     if (list.includes(mk)) return mk;
-    const m = list.find((x) => Math.abs(x.t - t0) < 1e-6);
-    if (m) mk = m;
-    return m || null;
+    const at = list.filter((x) => Math.abs(x.t - t0) < 1e-6);
+    if (at.length !== 1) return null;   // gone, or which one it was can't be told
+    mk = at[0];
+    named = false;   // the change from outside is its own undo step: what is typed next starts a new one
+    return mk;
   };
   const syncSwatches = () => {
     for (const b of menu.querySelectorAll(".marker-swatch"))

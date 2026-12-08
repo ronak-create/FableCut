@@ -20,13 +20,14 @@ function editor(project, mk) {
   const menu = { className: "", set innerHTML(v) {}, querySelector: (sel) => el(sel), querySelectorAll: () => [] };
   const calls = [];
   const env = {
-    project, document: { createElement: () => menu }, MARKER_COLORS: { gold: "#fc0" }, fmt: String,
+    project, runtime: { projectId: "p1" }, state: { compCtx: null },
+    document: { createElement: () => menu }, MARKER_COLORS: { gold: "#fc0" }, fmt: String,
     pushUndo() { calls.push("undo"); }, scheduleSave() { calls.push("save"); }, hideTrackCtxMenu() { calls.push("hide"); },
     showPopover() {},
   };
   // eslint-disable-next-line no-new-func
   new Function("env", `with (env) { ${fn("openMarkerEditor")}\n return openMarkerEditor; }`)(env)(mk, 0, 0);
-  return { input: els[".marker-name"], calls };
+  return { input: els[".marker-name"], del: els[".marker-del"], calls, env };
 }
 
 test("typing a marker's name after an outside change replaced the markers still names the marker in the project", () => {
@@ -37,7 +38,33 @@ test("typing a marker's name after an outside change replaced the markers still 
   input.value = "drop"; input.handlers.input();
   assert.equal(project.markers[0].label, "drop", "the marker in the project gets the rest of the name");
   assert.equal(project.markers[1].label, "agent", "the agent's marker is untouched");
-  assert.equal(calls.filter((c) => c === "undo").length, 1, "still one undo step for the naming");
+  assert.equal(calls.filter((c) => c === "undo").length, 2, "typing after the outside change is an undo step of its own");
+});
+
+test("uninterrupted typing is one undo step", () => {
+  const project = { markers: [{ t: 2 }] };
+  const { input, calls } = editor(project, project.markers[0]);
+  for (const v of ["d", "dr", "dro", "drop"]) { input.value = v; input.handlers.input(); }
+  assert.equal(calls.filter((c) => c === "undo").length, 1);
+  assert.equal(project.markers[0].label, "drop");
+});
+
+test("two markers at that time now: the editor closes rather than guess which one", () => {
+  const project = { markers: [{ t: 2, label: "b" }] };
+  const { del, calls } = editor(project, project.markers[0]);
+  project.markers = [{ t: 2, label: "a" }, { t: 2, label: "b" }];
+  del.handlers.click();
+  assert.equal(project.markers.length, 2, "nothing deleted");
+  assert.deepEqual(calls, ["hide"]);
+});
+
+test("another project or sequence opened: the editor doesn't touch its markers", () => {
+  const project = { markers: [{ t: 2 }] };
+  const { input, calls, env } = editor(project, project.markers[0]);
+  env.runtime.projectId = "p2"; project.markers = [{ t: 2, label: "theirs" }];
+  input.value = "x"; input.handlers.input();
+  assert.equal(project.markers[0].label, "theirs", "untouched");
+  assert.deepEqual(calls, ["hide"]);
 });
 
 test("if the marker was removed meanwhile, the editor closes instead of editing a ghost", () => {
