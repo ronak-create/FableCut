@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.23.2] - 2026-12-08
+
 ### Fixed
 - **An agent's change no longer waits after a click on a fade handle.** One that
   arrived while you held an audio clip's fade handle waited for your next edit if
@@ -1204,7 +1206,8 @@ the report in [#1](https://github.com/ronak-create/FableCut/issues/1) — thanks
 - Three control surfaces for AI agents: **MCP server**, direct `project.json`
   editing, and a **REST API** with live-reload over server-sent events.
 
-[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.1...HEAD
+[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.2...HEAD
+[1.23.2]: https://github.com/ronak-create/FableCut/compare/v1.23.1...v1.23.2
 [1.23.1]: https://github.com/ronak-create/FableCut/compare/v1.23.0...v1.23.1
 [1.23.0]: https://github.com/ronak-create/FableCut/compare/v1.22.1...v1.23.0
 [1.22.1]: https://github.com/ronak-create/FableCut/compare/v1.22.0...v1.22.1
