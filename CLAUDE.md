@@ -248,9 +248,11 @@ either works. What happens when their changes meet:
   and the cursor stays in the field they were typing in.
 - **What of yours reaches the open timeline** (its clips, markers, compositions)
   **is one undo step of its own** there: Ctrl+Z takes it back first, then their
-  own edits. Changes that arrive together share that step: several patches sent
-  while the user drags or types land when they let go, and one Ctrl+Z takes them
-  all back. Where the merge kept the user's value on one clip and yours landed on
+  own edits. Changes that land in the same sync share that step: several patches
+  sent while the user drags, or while they keep typing, land together when they
+  let go or pause, and one Ctrl+Z takes them all back. A typing pause of about
+  0.7 s lets a sync through while the field still has the cursor, so a patch
+  that arrives after they start typing again is a step of its own. Where the merge kept the user's value on one clip and yours landed on
   another, the step holds what landed. There is no step while a composition is
   open, when your change opened another sequence, or when it went to a sequence
   that isn't open (`inSequence`); none for project settings (canvas, name,

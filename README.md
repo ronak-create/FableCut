@@ -54,8 +54,8 @@ agent last read it through FableCut's tools.
 **Taking back what the agent did.** What the agent changes on the open
 timeline is one undo step of its own: Ctrl+Z takes back the agent's last change
 first (and says so), then goes on to yours, so the two never get mixed. Changes
-that arrive while you drag or type land together when you let go, so one Ctrl+Z
-takes back all of them. For bigger rollbacks there are
+that arrive while you drag, or while you keep typing, land together when you let
+go or pause, so one Ctrl+Z takes back all of them. For bigger rollbacks there are
 **Versions**: one is kept when an agent starts editing (again at most every
 10 minutes while it works), before it rewrites the whole project, before every
 big operation (cutting silences, snapping to the beat, reframing), and every
