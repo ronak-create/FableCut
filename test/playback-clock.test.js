@@ -192,3 +192,39 @@ test("reaching the end, the loop starts the last frame's sounds before it pauses
   assert.deepEqual(calls[0], ["syncMedia", 0, true], "syncMedia from where the frame began, while still playing");
   assert.deepEqual(calls[1], ["pause", { keepLate: true }], "then pause, keeping the sounds playing late");
 });
+
+test("the loop stays awake while a sound finishes after the end, so its fades keep moving", () => {
+  const BUSY = slice("function loopBusy(now) {", "/* The audio graph");
+  const env = { state: { source: {} }, lateVoices: new Map(), lastActivity: 0, ACTIVE_MS: 1500 };
+  // eslint-disable-next-line no-new-func
+  const loopBusy = new Function("env", `with (env) { ${BUSY}\n return loopBusy; }`)(env);
+  assert.equal(loopBusy(10000), false, "idle: nothing playing, no recent input");
+  env.lateVoices.set("c_ding", { tail: true });
+  assert.equal(loopBusy(10000), true, "a late sound still playing keeps it awake");
+  env.lateVoices.clear();
+  assert.equal(loopBusy(10000), false, "and it sleeps again once the sound is done");
+});
+
+test("switching to Source, or playing it, stops a timeline sound still finishing after the end", async () => {
+  const calls = [];
+  const env = {
+    state: { monitorMode: "program", playing: false, audioHold: false, source: { mediaId: "m_a", time: 0, in: null, out: null } },
+    pause() { calls.push("pause"); }, stopLateVoices() { calls.push("stopLateVoices"); }, pauseSource() {},
+    syncMonitorModeUI() {}, scheduleAudioHoldRefresh() {}, toast() {}, setAudioHold() {}, sourceDur: () => 10,
+    playRate: () => 1, setSourceTime() {}, sourceMedia: () => ({ kind: "audio" }), ensureSourceEl: () => null,
+    ensureAudio: () => ({ ctx: { resume() {} } }), syncPlayButton() {}, noteActivity() {}, syncSourceMedia() {},
+    performance: { now: () => 0 }, lastTs: null,
+  };
+  const SRC_FNS = slice("function setMonitorMode(mode) {", "function releaseSourceEl()") +
+    slice("async function playSource() {", "function toggleTransportPlay()");
+  // eslint-disable-next-line no-new-func
+  const api = new Function("env", `with (env) { ${SRC_FNS}\n return { setMonitorMode, playSource }; }`)(env);
+  api.setMonitorMode("source");
+  assert.deepEqual(calls, ["stopLateVoices"], "timeline stopped already: its late sound still stops");
+  calls.length = 0;
+  await api.playSource();
+  assert.deepEqual(calls, ["stopLateVoices"], "Source play stops it too");
+  calls.length = 0; env.state.playing = true;
+  await api.playSource();
+  assert.deepEqual(calls, ["pause"], "while the timeline plays, pause() does it (it stops late sounds itself)");
+});

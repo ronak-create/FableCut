@@ -8000,8 +8000,8 @@ function setMonitorMode(mode) {
   if (mode === "program") {
     pauseSource();
   } else {
-    // Leaving Program for Source — stop sequence playback
-    if (state.playing) pause();
+    // Leaving Program for Source — stop sequence playback, and a sound still finishing after its end
+    if (state.playing) pause(); else stopLateVoices();
   }
   state.monitorMode = mode;
   syncMonitorModeUI();
@@ -8226,7 +8226,7 @@ async function playSource() {
     toast("Double-click a clip in Project or the timeline to load Source");
     return;
   }
-  if (state.playing) pause();
+  if (state.playing) pause(); else stopLateVoices();   // the timeline's sound, also one finishing after its end
   if (state.audioHold) setAudioHold(false);
   const dur = sourceDur();
   const end = state.source.out != null ? Math.min(state.source.out, dur) : dur;
@@ -16638,8 +16638,9 @@ function noteActivity() {
   if (loopSleep) { clearTimeout(loopSleep); loopSleep = 0; lastTs = null; requestAnimationFrame(loop); }
 }
 function loopBusy(now) {
+  // lateVoices: a sound the last frame jumped over still plays after the end, and its fades follow it frame by frame
   return state.playing || state.source.playing || state.exporting || state.rendering || state.audioHold ||
-    state.gesture || state.dirtyTimeline || now - lastActivity < ACTIVE_MS;
+    state.gesture || state.dirtyTimeline || lateVoices.size > 0 || now - lastActivity < ACTIVE_MS;
 }
 /* The audio graph (fx worklets, meter, convolvers) renders silence for as long
    as its context runs, which costs a realtime thread a quarter of a core.
