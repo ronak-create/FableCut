@@ -1,6 +1,6 @@
 {
   "name": "fablecut",
-  "version": "1.23.1",
+  "version": "1.23.2",
   "description": "Zero-dependency browser video editor that AI agents can drive — JSON timeline, MCP server, REST API, live-reloading UI.",
   "main": "server.js",
   "bin": {
