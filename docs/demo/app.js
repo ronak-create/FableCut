@@ -8636,6 +8636,7 @@ function getClipEl(c) {
   return el;
 }
 function releaseClipEl(id) {
+  stopLateVoice(id);   // a sound it was still playing late goes with it
   const el = runtime.clipEls.get(id);
   if (el) { try { el.pause(); el.src = ""; } catch { } runtime.clipEls.delete(id); }
   const chain = runtime.clipGain.get(id);
@@ -11348,6 +11349,7 @@ function setAudioHold(on) {
     if (state.playing || state.source.playing) {
       // Pause without going through pause() (that would clear hold).
       state.playing = false;
+      stopLateVoices();
       pauseSource();
       syncPlayButton();
       for (const el of runtime.clipEls.values()) { if (!el.paused) el.pause(); }
@@ -19393,6 +19395,7 @@ async function startExport(name) {
   syncPlayButton();
   noteActivity();   // may wake the loop, which clears the frame clock
   lastTs = performance.now();   // the clock starts here, with the recording
+  syncMedia();   // start what plays at the export's first frame now, as play() does
 }
 function finishExport(keep) {
   if (!state.exporting) return;

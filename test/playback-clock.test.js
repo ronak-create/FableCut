@@ -228,3 +228,34 @@ test("switching to Source, or playing it, stops a timeline sound still finishing
   await api.playSource();
   assert.deepEqual(calls, ["pause"], "while the timeline plays, pause() does it (it stops late sounds itself)");
 });
+
+test("a late sound's entry goes when its clip is released, or Audio Hold pauses playback (the loop can sleep again)", () => {
+  const calls = [];
+  const env = {
+    runtime: { clipEls: new Map([["c_a", { pause() {}, src: "x" }]]), clipGain: new Map() }, disposeClipChain() {},
+    stopLateVoice(id) { calls.push(["stopLateVoice", id]); }, stopLateVoices() { calls.push(["stopLateVoices"]); },
+    state: { playing: true, source: { playing: false }, exporting: false, rendering: false, audioHold: false },
+    pauseSource() { calls.push(["pauseSource"]); }, syncPlayButton() {}, refreshAudioHold() {}, stopAudioHoldNodes() {},
+    els: {},
+  };
+  const FNS = slice("function releaseClipEl(id) {", "\n}\n") + "\n}\n" + slice("function setAudioHold(on) {", "/* ── Preview playback speed");
+  // eslint-disable-next-line no-new-func
+  const api = new Function("env", `with (env) { ${FNS}\n return { releaseClipEl, setAudioHold }; }`)(env);
+  api.releaseClipEl("c_a");
+  assert.deepEqual(calls[0], ["stopLateVoice", "c_a"], "releasing a clip stops its late sound");
+  calls.length = 0;
+  api.setAudioHold(true);
+  assert.deepEqual(calls, [["stopLateVoices"], ["pauseSource"]], "Audio Hold pausing playback stops late sounds too");
+});
+
+test("a realtime export starts the media under its first frame at once, as play() does", () => {
+  const calls = [];
+  const env = {
+    state: { playing: false }, pauseSource() {}, setMonitorMode() {}, stopLateVoices() {}, syncPlayButton() {}, noteActivity() {},
+    performance: { now: () => 0 }, lastTs: null, syncMedia(from) { calls.push(["syncMedia", from, env.state.playing]); },
+  };
+  const TAIL = slice("  pauseSource();\n  setMonitorMode(\"program\");\n  state.playing = true;", "\nfunction finishExport(");
+  // eslint-disable-next-line no-new-func
+  new Function("env", `with (env) { ${TAIL.replace(/\n}\s*$/, "")}\n }`)(env);
+  assert.deepEqual(calls, [["syncMedia", undefined, true]], "synced once, while playing, with no step (a clip at the start isn't skipped)");
+});
