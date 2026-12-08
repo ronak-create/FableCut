@@ -244,8 +244,12 @@ either works. What happens when their changes meet:
   property by property. A clip's place in time (its track, start, duration and
   in) counts as one value, since half of one move and half of another would be a
   move nobody made. Where you both changed the same thing, the user's is kept.
-- **While they drag or type**, your change waits until their hands are free,
-  and the cursor stays in the field they were typing in.
+  Markers have no id, so they are matched by their time: a marker the user moved
+  while you changed it counts as removed and added, so their moved marker stays
+  and your change to it is lost.
+- **While they drag, or keep typing**, your change waits until their hands are
+  free; a pause of about 0.7 s in their typing counts, and the cursor stays in
+  the field they were typing in.
 - **What of yours reaches the open timeline** (its clips, markers, compositions)
   **is one undo step of its own** there: Ctrl+Z takes it back first, then their
   own edits. Changes that land in the same sync share that step: several patches

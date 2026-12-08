@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **An agent's change no longer waits after a click on a fade handle.** One that
+  arrived while you held an audio clip's fade handle waited for your next edit if
+  you let go without moving it. It now lands as you let go.
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the
   section above it. The tapped chip now stays lit while its section is on screen.

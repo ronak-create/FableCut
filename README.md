@@ -45,8 +45,8 @@ same time.
 **Editing together.** Nothing is locked while the agent works. When its change
 arrives in the middle of your edit, both are kept: they are merged property by
 property (a clip's place in time, its track, start, length and In point, counts
-as one), and where you both changed the same thing, yours stays. While you drag
-or type, the agent's change waits until you let go. On the agent's side,
+as one), and where you both changed the same thing, yours stays. While you drag,
+or keep typing, the agent's change waits until you let go or pause. On the agent's side,
 `fablecut_patch_project` applies its edits to the latest project, so your other
 changes stay, and a full rewrite is refused when the project changed since the
 agent last read it through FableCut's tools.
@@ -559,7 +559,7 @@ since the agent's last read through the tools) instead of silently overwriting
 your change.
 In the editor, an edit you haven't saved yet is merged with the incoming
 change, property by property, and yours wins where you both changed the same
-thing; a change from outside waits while you drag or type, and a change to the
+thing; a change from outside waits while you drag or keep typing, and a change to the
 open timeline (clips, markers, compositions) is one undo step of its own. The exact
 rules and their limits are under "Editing at the same time" in [CLAUDE.md](CLAUDE.md).
 

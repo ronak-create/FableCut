@@ -5877,7 +5877,8 @@ function startFadeGripGesture(e, c, side) {
     window.removeEventListener("pointerup", onUp);
     hideTrimReadout();
     state.gesture = false;
-    if (moved) scheduleSave();
+    if (moved) scheduleSave();   // the save, once answered, runs a change that waited
+    else if (runtime.pendingSync) syncFromServer();   // nothing to save: run it now
     renderInspector();
   };
   window.addEventListener("pointermove", onMove);
