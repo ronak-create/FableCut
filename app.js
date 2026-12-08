@@ -2643,6 +2643,7 @@ function removeMediaFromBin(m) {
   if (elsewhere) { toast(`It's used in the sequence “${elsewhere.name}” — remove its clips there first`); return; }
   pushUndo(JSON.stringify({ clips: project.clips, markers: project.markers || [], comps: project.comps || [], media: project.media }));   // undo brings the media back too
   project.media = project.media.filter((x) => x.id !== m.id);
+  for (const c of project.clips) if (c.mediaId === m.id) releaseClipEl(c.id);   // its players (and a sound still playing late) go too, as a deleted clip's do
   project.clips = project.clips.filter((c) => c.mediaId !== m.id);
   // and its clips inside comps (and on the main timeline while a comp is open)
   project.comps = (project.comps || []).map((cp) => ({ ...cp, clips: (cp.clips || []).filter((c) => c.mediaId !== m.id) }));
@@ -11476,6 +11477,8 @@ function syncMedia(from = null) {
           // its fades and keyframes follow the time it has played, at its own rate, not the timeline (which is past it)
           const tt = Math.min(c.start + (now - late.from) / 1000 * late.rate, clipEnd(c) - 1e-3);
           const p = evalProps(c, tt), chain = runtime.clipGain.get(c.id);
+          const eff = clamp(clamp(+p.speed || 1, 0.1, 8) * late.rate, 0.0625, 16);   // a speed ramp keeps ramping
+          if (el.playbackRate !== eff) { try { el.playbackRate = eff; } catch {} }
           if (chain?.vol) driveClipChain(chain, c, p, tt);
           else el.volume = clamp(clipAudioGain(p), 0, 1);
           continue;

@@ -91,7 +91,7 @@ test("paused, the playhead doesn't move; meters still get a capped step", () => 
 
 /* syncMedia: a short audio clip that one long frame jumps right over still plays (late), and a seek doesn't. */
 const SYNC = slice("const lateVoices = new Map();", "function seekMediaWhilePaused(");
-function mixer(clip) {
+function mixer(clip, props = null) {
   const el = { paused: true, currentTime: 99, playbackRate: 1, volume: 1, plays: 0,
     play() { this.paused = false; this.plays++; return Promise.resolve(); }, pause() { this.paused = true; } };
   const state = { playing: true, time: 0 };
@@ -105,7 +105,7 @@ function mixer(clip) {
     state, runtime: { audio: null, clipGain: new Map(), clipEls: new Map([[clip.id, el]]) }, VIDEO_PREFETCH_SEC: 0.85,
     playRate: () => clock.rate, animateMixFx() {}, mediaClips: () => [clip], getClipEl: () => el, clipRenders: () => clock.renders,
     mediaTimeAt: (c, t) => c.in + (t - c.start), activeAt: (c, t) => t >= c.start && t < c.start + c.duration,
-    evalProps: (c, t) => { clock.evals.push(t); return { speed: 1, volume: 1 }; }, clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
+    evalProps: (c, t) => { clock.evals.push(t); return props ? props(t) : { speed: 1, volume: 1 }; }, clamp: (v, a, b) => Math.min(b, Math.max(a, v)),
     driveClipChain() {}, muteClipChain() {}, clipAudioGain: () => 1,
   };
   // eslint-disable-next-line no-new-func
@@ -258,4 +258,31 @@ test("a realtime export starts the media under its first frame at once, as play(
   // eslint-disable-next-line no-new-func
   new Function("env", `with (env) { ${TAIL.replace(/\n}\s*$/, "")}\n }`)(env);
   assert.deepEqual(calls, [["syncMedia", undefined, true]], "synced once, while playing, with no step (a clip at the start isn't skipped)");
+});
+
+test("a late sound with a speed ramp keeps ramping", () => {
+  const { state, el, clock, syncMedia } = mixer({ id: "c_r", kind: "audio", start: 1.1, in: 0, duration: 0.3 },
+    (t) => ({ speed: t >= 1.2 ? 2 : 1, volume: 1 }));
+  state.time = 1.5; syncMedia(1.0);   // jumped over: starts late at 1x
+  assert.equal(el.playbackRate, 1, "starts at its speed there");
+  clock.now += 150; state.time = 1.65;   // 0.15 s in: the ramp has reached 2x
+  syncMedia(1.5);
+  assert.equal(el.playbackRate, 2, "follows the ramp");
+});
+
+test("removing a file from the bin releases its clips' players (and a sound still playing late)", () => {
+  const released = [];
+  const project = { media: [{ id: "m_a" }, { id: "m_b" }], clips: [{ id: "c1", mediaId: "m_a" }, { id: "c2", mediaId: "m_b" }], comps: [] };
+  const env = {
+    project, state: { compCtx: null, source: {} }, runtime: {}, SeqLib: { others: () => [] }, seqRoot: () => project,
+    pushUndo() {}, releaseClipEl(id) { released.push(id); }, clearSource() {}, renderBin() {}, scheduleSave() {}, renderInspector() {},
+    toast() {}, openSequenceName: () => "Main",
+  };
+  // eslint-disable-next-line no-new-func
+  const FN = slice("function removeMediaFromBin(m) {", "\n}\n") + "\n}\n";
+  // eslint-disable-next-line no-new-func
+  const rm = new Function("env", `with (env) { ${FN} return removeMediaFromBin; }`)(env);
+  rm({ id: "m_a" });
+  assert.deepEqual(released, ["c1"], "only the removed file's clip");
+  assert.deepEqual(project.clips.map((c) => c.id), ["c2"]);
 });
