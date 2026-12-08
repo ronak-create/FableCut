@@ -246,7 +246,9 @@ either works. What happens when their changes meet:
   move nobody made. Where you both changed the same thing, the user's is kept.
   Markers have no id, so they are matched by their time: a marker the user moved
   while you changed it counts as removed and added, so their moved marker stays
-  and your change to it is lost.
+  and your change to it is lost; if you both moved it, both new markers stay.
+  While two markers share a time, the whole list counts as one value, so where
+  you both changed it the user's list is kept.
 - **While they drag, or keep typing**, your change waits until their hands are
   free; a pause of about 0.7 s in their typing counts, and the cursor stays in
   the field they were typing in.

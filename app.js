@@ -1853,9 +1853,12 @@ async function syncFromServer(force, opts = {}) {
   fetchEncodeProfiles();
   const seq = runtime.syncSeq = (runtime.syncSeq || 0) + 1, saves = runtime.saves;
   try {
-    const res = await inTime(fetch("/api/project", { cache: "no-store" }));
-    if (!res.ok) return;
-    const data = await inTime(res.json());
+    let res, data;
+    try {
+      res = await inTime(fetch("/api/project", { cache: "no-store" }));
+      if (!res.ok) return retrySync(force);
+      data = await inTime(res.json());
+    } catch { return retrySync(force); }
     if (!opts.saving && saves !== runtime.saves) return holdSync(force);   // a save went out meanwhile: this answer may be from before it
     if (seq !== runtime.syncSeq) return;   // a newer reload is on its way: this answer may be older than it
     if (!data || !Array.isArray(data.clips)) return;
@@ -1918,6 +1921,14 @@ async function syncFromServer(force, opts = {}) {
     if (opts.saving) probeMissingMeta(); else await probeMissingMeta();   // a save waiting on this reload doesn't wait for files to load
     return true;
   } catch { }
+  return false;
+}
+/* The read failed (server busy or restarting): the change still waits, and is read again shortly. */
+function retrySync(force) {
+  runtime.pendingSync = true;
+  if (force) runtime.pendingForce = true;
+  clearTimeout(syncRetry);
+  syncRetry = setTimeout(() => { if (runtime.pendingSync) syncFromServer(); }, 2000);
   return false;
 }
 /** A field in the Inspector typed into but not committed (some take a value only on change): committed now, so a
@@ -6780,6 +6791,15 @@ function openMarkerEditor(mk, clientX, clientY) {
     `<button type="button" class="ctx-item marker-del"><span>Delete marker</span></button>`;
   const input = menu.querySelector(".marker-name");
   input.value = mk.label || "";
+  // a change from outside replaces the marker objects: keep editing the one at this marker's time
+  const t0 = mk.t;
+  const cur = () => {
+    const list = project.markers || [];
+    if (list.includes(mk)) return mk;
+    const m = list.find((x) => Math.abs(x.t - t0) < 1e-6);
+    if (m) mk = m;
+    return m || null;
+  };
   const syncSwatches = () => {
     for (const b of menu.querySelectorAll(".marker-swatch"))
       b.classList.toggle("on", b.dataset.color === (mk.color || "gold"));
@@ -6787,22 +6807,26 @@ function openMarkerEditor(mk, clientX, clientY) {
   syncSwatches();
   let named = false;
   input.addEventListener("input", () => {
+    const m = cur();
+    if (!m) { hideTrackCtxMenu(); return; }   // it was removed meanwhile
     if (!named) { pushUndo(); named = true; }
     const label = input.value.trim().slice(0, 80);
-    if (label) mk.label = label; else delete mk.label;
+    if (label) m.label = label; else delete m.label;
     scheduleSave();
   });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") hideTrackCtxMenu(); });
   menu.querySelector(".marker-swatches").addEventListener("click", (e) => {
     const b = e.target.closest("[data-color]");
     if (!b) return;
+    const m = cur();
+    if (!m) { hideTrackCtxMenu(); return; }
     pushUndo();
-    if (b.dataset.color === "gold") delete mk.color; else mk.color = b.dataset.color;
+    if (b.dataset.color === "gold") delete m.color; else m.color = b.dataset.color;
     syncSwatches();
     scheduleSave();
   });
   menu.querySelector(".marker-del").addEventListener("click", () => {
-    const i = (project.markers || []).indexOf(mk);
+    const i = cur() ? project.markers.indexOf(mk) : -1;
     if (i >= 0) { pushUndo(); project.markers.splice(i, 1); scheduleSave(); }
     hideTrackCtxMenu();
   });

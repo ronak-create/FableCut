@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An agent's change no longer waits after a click on a fade handle.** One that
   arrived while you held an audio clip's fade handle waited for your next edit if
   you let go without moving it. It now lands as you let go.
+- **A marker's name and colour keep saving when an agent's change arrives.** Typing
+  in a marker's name while a change from outside landed went on editing a copy that
+  was no longer in the project, so the rest of the name was lost. The marker editor
+  now follows the marker.
+- **A change from outside isn't dropped when reading it fails.** If the editor
+  couldn't read the project at that moment (the server busy or restarting), the
+  change waited for the next one. It is now read again two seconds later.
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the
   section above it. The tapped chip now stays lit while its section is on screen.
