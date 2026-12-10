@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.23.3] - 2026-12-10
+
 ### Fixed
 - **A cut that ends just short of a clip's end no longer leaves the picture behind.**
   When silence removal, a transcript cut, Lift or Extract ended within 0.05 s of
@@ -1213,7 +1215,8 @@ the report in [#1](https://github.com/ronak-create/FableCut/issues/1) — thanks
 - Three control surfaces for AI agents: **MCP server**, direct `project.json`
   editing, and a **REST API** with live-reload over server-sent events.
 
-[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.2...HEAD
+[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.3...HEAD
+[1.23.3]: https://github.com/ronak-create/FableCut/compare/v1.23.2...v1.23.3
 [1.23.2]: https://github.com/ronak-create/FableCut/compare/v1.23.1...v1.23.2
 [1.23.1]: https://github.com/ronak-create/FableCut/compare/v1.23.0...v1.23.1
 [1.23.0]: https://github.com/ronak-create/FableCut/compare/v1.22.1...v1.23.0
