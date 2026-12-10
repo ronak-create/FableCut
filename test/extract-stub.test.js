@@ -32,3 +32,14 @@ test("a cut that starts or ends a hair inside a clip leaves no clip shorter than
     assert.deepEqual(doc.clips.map((c) => c.duration), [], `lift ${from}→${to}`);
   }
 });
+
+test("a clip parented to one that a cut removes is detached, not left pointing at nothing", () => {
+  for (const [from, to] of [[0.0003, 12], [0, 9.9997], [-1, 12]]) {
+    const doc = project();
+    doc.clips.push({ id: "child", kind: "video", track: "V2", mediaId: "m1", start: 0, in: 0, duration: 10, parent: "v", props: {} });
+    ProjectOps.applyPatch(doc, [{ op: "lift", from, to, tracks: ["V1"] }], {});
+    assert.equal(doc.clips.some((c) => c.id === "v"), false, `lift ${from}→${to} removes the parent`);
+    const child = doc.clips.find((c) => c.id === "child");
+    assert.ok(child && !child.parent, `lift ${from}→${to} detaches the child`);
+  }
+});

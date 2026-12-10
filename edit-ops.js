@@ -580,7 +580,7 @@
       const project = P();
       const eps = 1e-6;
       if (!(t1 > t0 + eps)) return;
-      const drop = (x) => { removed(x); project.clips = project.clips.filter((y) => y !== x); };
+      const drop = (x) => dropClips((y) => y === x);   // detaches anything parented to it
       const victims = withLinked(project.clips.filter((x) => x.track === trackId));
       for (const c of victims) {
         if (!project.clips.includes(c)) continue; // already removed this pass
