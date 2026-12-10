@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A cut that ends just short of a clip's end no longer leaves the picture behind.**
+  When silence removal, a transcript cut, Lift or Extract ended within 0.05 s of
+  a clip's end, the sound was removed but that stretch of picture stayed, playing
+  silent. It now goes from every track, and a cut that starts or ends a hair
+  inside a clip no longer leaves a clip too short to see.
+
 ## [1.23.2] - 2026-12-08
 
 ### Fixed
