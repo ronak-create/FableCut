@@ -618,20 +618,17 @@
           if (clipEnd(right) <= t1 + eps) {
             drop(right);
           } else {
-            const tail = splitClipAt(right, t1);
-            if (tail) {
-              drop(right);
-            } else {
-              right.duration = +(t1 - right.start).toFixed(4);
-              right.transitionOut = undefined;
-              right.keyframes = shiftKF(right.keyframes, 0, right.duration);
-            }
+            // `right` is the stretch being removed. When what follows t1 is too short
+            // to split off, that stub goes with it.
+            splitClipAt(right, t1);
+            drop(right);
           }
           continue;
         }
         // Head overhang: ends inside the window → trim Out to t0
         if (c.start < t0 - eps && end > t0 + eps) {
           const cut = t0 - c.start;
+          if (cut < MIN_DUR) { drop(c); continue; }   // nothing worth keeping before t0
           c.duration = +cut.toFixed(4);
           c.transitionOut = undefined;
           c.keyframes = shiftKF(c.keyframes, 0, c.duration);
@@ -639,6 +636,7 @@
         }
         // Tail overhang: starts inside the window → trim In to t1
         if (c.start < t1 - eps && end > t1 + eps) {
+          if (end - t1 < MIN_DUR) { drop(c); continue; }
           const oldStart = c.start;
           c.in = +(timeAt(c, t1)).toFixed(4);
           c.duration = +(end - t1).toFixed(4);
