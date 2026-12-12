@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- FableCut animated SVG · pops in then wobbles · a 4K tag -->
+  <style>
+    .b { transform-box: fill-box; transform-origin: center; animation: pop 0.5s cubic-bezier(.34,1.56,.64,1) both; } .w { transform-box: fill-box; transform-origin: center; animation: wob 2.4s ease-in-out infinite; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes wob { 0%,100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+  </style>
+  <g class="b"><g class="w"><rect x="50" y="100" width="260" height="160" rx="28" fill="#111" stroke="#fff" stroke-width="10"/><text x="180" y="196" text-anchor="middle" font-size="64" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900" fill="#ffffff">4K</text></g></g>
+</svg>

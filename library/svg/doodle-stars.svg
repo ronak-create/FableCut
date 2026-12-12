@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="260" viewBox="0 0 420 260">
+  <!-- FableCut animated SVG · loops · three doodled stars spinning slowly -->
+  <style>
+    .s { transform-box: fill-box; transform-origin: center; animation: spin 6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg) } }
+  </style>
+  <path class="s" style="--d:0s" d="M80.0 85.0 L94.5 120.0 L132.3 123.0 L103.5 147.6 L112.3 184.5 L80.0 164.8 L47.7 184.5 L56.5 147.6 L27.7 123.0 L65.5 120.0 Z" fill="none" stroke="#ffffff" stroke-width="8" stroke-linejoin="round"/>
+  <path class="s" style="--d:-2s" d="M220.0 50.0 L230.6 75.4 L258.0 77.6 L237.1 95.6 L243.5 122.4 L220.0 108.0 L196.5 122.4 L202.9 95.6 L182.0 77.6 L209.4 75.4 Z" fill="none" stroke="#ffffff" stroke-width="8" stroke-linejoin="round"/>
+  <path class="s" style="--d:-4s" d="M340.0 100.0 L355.9 138.2 L397.1 141.5 L365.7 168.3 L375.3 208.5 L340.0 187.0 L304.7 208.5 L314.3 168.3 L282.9 141.5 L324.1 138.2 Z" fill="none" stroke="#ffffff" stroke-width="8" stroke-linejoin="round"/>
+</svg>

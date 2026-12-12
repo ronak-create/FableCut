@@ -10067,7 +10067,7 @@ function placeCaptions(list, styleKey, from) {
   for (const id of oldIds) state.selIds.delete(id);
   if (oldIds.has(state.selId)) state.selId = null;
   const placed = list.map((cue) => ({ ...C.clip(cue, { style: styleKey, width: project.width, height: project.height, track }), id: "c_" + uid() }));
-  project.clips.push(...placed);
+  for (const pc of placed) project.clips.push(pc);   // not push(...placed): a long import must not become an argument limit
   for (const fam of new Set(placed.map((c) => c.props && c.props.font).filter(Boolean))) ensureFont(String(fam));   // the preview needs the style's face now, not after the next reload
   pushUndo(snap);
   pruneSelection();

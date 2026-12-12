@@ -368,7 +368,13 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 **Asset library**
 
 - `library/` folders surface as tabs in the UI: **Elements** (overlay art),
-  **Sound FX**, **SVG** — drop files in, the open editor refreshes live
+  **Sound FX**, **SVG** — drop files in, the open editor refreshes live. It ships
+  60 animated SVG stickers (arrows and callouts, badges, reactions, like / follow /
+  share prompts, accents, a timer and a checklist) and 24 frames and overlays
+  (polaroid, film strip, phone, laptop, viewfinder, VHS, comic, torn paper, light
+  leaks, bokeh, lens flare, dust, paper and halftone textures), plus 30 sound effects
+  (whooshes, impacts, risers, pops, clicks, a shutter, a typewriter, glitches and more),
+  all made for FableCut and free to use in any video
 
 **Export**
 
@@ -697,8 +703,10 @@ examples in [`library/svg/`](library/svg/).
 - The repo ships with **20 Google Fonts** (`library/fonts/`, OFL — see
   `LICENSES.md` there) and a set of self-authored SVG overlays and animated
   elements (`library/elements/`, `library/svg/`, MIT like the rest of the repo).
-- `library/sfx/` is yours to fill (gitignored): sound-effect sites typically
-  don't allow redistributing their files in a public repo, so FableCut doesn't —
+- `library/sfx/starter/` holds 30 sound effects made from scratch by
+  `scripts/make-sfx.js` (MIT, no credit needed). The rest of `library/sfx/` is
+  yours to fill (gitignored): sound-effect sites typically don't allow
+  redistributing their files in a public repo, so FableCut ships none of theirs —
   `library/sfx/README.md` lists good free sources.
 - Export runs in the browser because the compositor *is* the browser; agents
   ask you to click Export (or render directly with ffmpeg from `media/`).

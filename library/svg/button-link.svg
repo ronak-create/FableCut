@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="200" viewBox="0 0 520 200">
+  <!-- FableCut animated SVG · a link-in-bio prompt -->
+  <style>
+    .p { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .q { transform-box: fill-box; transform-origin: center; animation: press 0.5s ease-in-out both; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes press { 0%,100% { transform: scale(1) } 50% { transform: scale(0.9) } }
+  </style>
+  <g class="p"><g class="z" style="--d:1.4s"><rect x="20" y="40" width="480" height="120" rx="60" fill="#111"/><g fill="none" stroke="#ffffff" stroke-width="10"><rect x="62" y="96" width="50" height="30" rx="15" transform="rotate(-35 87 111)"/><rect x="98" y="88" width="50" height="30" rx="15" transform="rotate(-35 123 103)"/></g><text x="322" y="118" text-anchor="middle" font-size="44" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900" fill="#ffffff">Link in bio</text></g></g>
+</svg>

@@ -555,8 +555,10 @@
             if (!c) throw new Error("setGrade: no clip " + id);
             if (!["video", "image", "svg", "adjust"].includes(c.kind)) throw new Error(`setGrade: ${id} is a ${c.kind} clip — grades go on video, image, svg or adjust clips`);
             refuseLocked("setGrade", lockReason(c), op);
-            let base = op.replace ? null : c.props?.grade;
-            if (look !== undefined) base = { ...(look || {}), ...(base && base.layers ? { layers: base.layers } : {}) };
+            const cur = c.props?.grade;
+            let base = op.replace ? null : cur;
+            // a look replaces the primary grade only: the clip's layers stay even with replace:true
+            if (look !== undefined) base = { ...(look || {}), ...(cur && cur.layers ? { layers: cur.layers } : {}) };
             const next = op.grade === null && look === undefined ? null
               : op.grade ? Color.mergeGrade(base, op.grade, true) : Color.normalizeGrade(base, true);
             c.props = c.props || {};

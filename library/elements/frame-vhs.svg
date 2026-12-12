@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · VHS playback text: PLAY, SP and a date · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <g style="font-family:Courier New,monospace;font-weight:700" fill="#ffffff" stroke="#000" stroke-width="2"><text x="90" y="130" font-size="64">PLAY &#9654;</text><text x="1830" y="130" text-anchor="end" font-size="64">SP</text><text x="90" y="1000" font-size="56">JAN 1 1999</text><text x="1830" y="1000" text-anchor="end" font-size="56">12:00 AM</text></g>
+</svg>
