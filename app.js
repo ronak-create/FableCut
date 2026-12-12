@@ -11669,12 +11669,12 @@ function applyTransition(p, type, k, W, H, dir, audioG = null) {
       p.opacity *= Math.min(1, (1 - k) * 2.5);
       break;
     case "dip-black": // the picture goes to black (not transparent), so it dips through black over whatever is under it
-      p.brightness = (+p.brightness || 100) * (1 - k); p.volume *= audioG ?? 1 - k; break;
-    case "dip-white":
-      p.brightness = (+p.brightness || 100) * (1 + 4 * k); p.saturation = (+p.saturation || 100) * (1 - 0.7 * k);
+      p.brightness = (p.brightness == null || isNaN(+p.brightness) ? 100 : +p.brightness) * (1 - k); p.volume *= audioG ?? 1 - k; break;
+    case "dip-white": // the picture goes to white: buildFilter mixes it toward white (a brightness gain can't lift black)
+      p._whiteMix = Math.min(1, (p._whiteMix || 0) + k);
       p.volume *= audioG ?? 1 - k; break;
     case "flash":
-      p.brightness = (+p.brightness || 100) * (1 + 3 * k); p.opacity *= 1 - k * k; break;
+      p.brightness = (p.brightness == null || isNaN(+p.brightness) ? 100 : +p.brightness) * (1 + 3 * k); p.opacity *= 1 - k * k; break;
     case "cross-zoom":
       p.scale = (+p.scale || 1) * (1 + 1.5 * k); p.blur = (+p.blur || 0) + k * 20;
       p.opacity *= 1 - k * k; p.volume *= audioG ?? 1 - k; break;
@@ -11686,9 +11686,9 @@ function applyTransition(p, type, k, W, H, dir, audioG = null) {
       p.y = (+p.y || 0) + dir * EASE["ease-in"](k) * H * 1.4; p.blur = (+p.blur || 0) + k * 16; break;
     case "drop": // falls out of the bottom (in: drops in from the top)
       p.y = (+p.y || 0) + dir * EASE["ease-in"](k) * H; p.opacity *= 1 - k * k; break;
-    case "flip-x": p._sx = Math.cos(k * Math.PI / 2); break;   // turns edge-on, like a card
-    case "flip-y": p._sy = Math.cos(k * Math.PI / 2); break;
-    case "squeeze": p._sx = 1 - k; p.opacity *= 1 - k * k; break;
+    case "flip-x": p._sx = (p._sx ?? 1) * Math.cos(k * Math.PI / 2); break;   // turns edge-on, like a card (an entrance and an exit overlapping multiply)
+    case "flip-y": p._sy = (p._sy ?? 1) * Math.cos(k * Math.PI / 2); break;
+    case "squeeze": p._sx = (p._sx ?? 1) * (1 - k); p.opacity *= 1 - k * k; break;
     case "rotate":
       p.rotation = (+p.rotation || 0) + dir * k * 45; p.scale = (+p.scale || 1) * (1 - 0.2 * k); p.opacity *= 1 - k; break;
     case "shake": // deterministic jitter that grows as it goes
@@ -11696,7 +11696,7 @@ function applyTransition(p, type, k, W, H, dir, audioG = null) {
       p.y = (+p.y || 0) + Math.cos(k * 70) * k * H * 0.02;
       p.opacity *= 1 - k * k; break;
     default:
-      if (SHAPE_TRANSITIONS.has(type)) { p._shape = type; p._shapeK = k; }
+      if (SHAPE_TRANSITIONS.has(type)) (p._shapes || (p._shapes = [])).push([type, k]);   // an entrance and an exit overlapping both cut
   }
 }
 /* The part of the canvas a clip still shows during a shape transition at k (0 = all of it, 1 = none):
@@ -11725,7 +11725,10 @@ function clipTransitionShape(type, k, W, H) {
       else { const w = W / n; c.rect(i * w + k * w, 0, w * (1 - k), H); }
     }
   } else {   // heart, star, diamond: an iris in that shape, closing on the centre
-    const r = Math.max(0.01, 1 - k) * Math.hypot(W, H) * (type === "heart" ? 0.7 : type === "star" ? 1.05 : 0.75);
+    // the heart's notch dips 5/17 of r below its top: open, it must still clear the frame's top edge, or the
+    // top centre pops in when the shape is removed at k = 0
+    const open = type === "heart" ? Math.max(Math.hypot(W, H) * 0.7, 3.6 * cy) : Math.hypot(W, H) * (type === "star" ? 1.05 : 0.75);
+    const r = Math.max(0.01, 1 - k) * open;
     if (type === "diamond") {
       c.moveTo(cx, cy - r); c.lineTo(cx + r, cy); c.lineTo(cx, cy + r); c.lineTo(cx - r, cy);
     } else if (type === "star") {
@@ -12422,6 +12425,7 @@ function buildFilter(p) {
   if (p.grayscale) parts.push(`grayscale(${p.grayscale}%)`);
   if (p.sepia) parts.push(`sepia(${p.sepia}%)`);
   if (p.invert) parts.push(`invert(${p.invert}%)`);
+  if (p._whiteMix > 0) parts.push("invert(100%)", `brightness(${Math.max(0, 1 - p._whiteMix) * 100}%)`, "invert(100%)");   // c → 1 − (1 − c)(1 − k): toward white, alpha kept
   return parts.length ? parts.join(" ") : "none";
 }
 /** Active, enabled clips across enabled video tracks at time `t`, in compositing order
@@ -12524,7 +12528,10 @@ function parentScreenMatrix(c, W, H, t) {
 /** Canvas px of the clip's drawn space, before its content scale (shake left out). */
 function layerScreenMatrix(c, p, W, H, t) {
   const as = Motion.contentScale(c, p);
-  return parentScreenMatrix(c, W, H, t).translate(+p.x || 0, +p.y || 0).rotate(+p.rotation || 0)
+  const m = parentScreenMatrix(c, W, H, t).translate(+p.x || 0, +p.y || 0).rotate(+p.rotation || 0);
+  // a flip / squeeze transition scales the drawn clip, so its handles and drags must follow
+  if (p._sx != null || p._sy != null) m.scaleSelf(Math.max(0.001, p._sx ?? 1), Math.max(0.001, p._sy ?? 1));
+  return m
     .translate(-(+p.anchorX || 0) * as, -(+p.anchorY || 0) * as);
 }
 /** How much the clip's parents scale it (1 without a parent). */
@@ -13645,7 +13652,7 @@ function drawClipPicture(c, W, H, t, layered) {
     else ctx2d.rect(0, 0, W * (1 - k), H);
     ctx2d.clip();
   }
-  if (p._shape) clipTransitionShape(p._shape, p._shapeK, W, H);
+  if (p._shapes) for (const [type, k] of p._shapes) clipTransitionShape(type, k, W, H);   // each clip() intersects with the last
   if (p._iris != null) {
     ctx2d.beginPath();
     ctx2d.arc(W / 2, H / 2, Math.max(0.01, (1 - p._iris)) * Math.hypot(W, H) * 0.55, 0, Math.PI * 2);

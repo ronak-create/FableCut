@@ -693,8 +693,21 @@ test("every transition type changes the clip half-way in and out, and is gone ou
   }
   const shaped = transClip({ transitionOut: { type: "heart", duration: 1 } });
   const p = evalProps(shaped, 14.5);
-  assert.equal(p._shape, "heart", "shape transitions hand their shape to the compositor");
-  assert.ok(p._shapeK > 0 && p._shapeK < 1, "with how far it has gone");
+  assert.equal(p._shapes.length, 1);
+  assert.equal(p._shapes[0][0], "heart", "shape transitions hand their shape to the compositor");
+  assert.ok(p._shapes[0][1] > 0 && p._shapes[0][1] < 1, "with how far it has gone");
+});
+
+test("transitions whose windows overlap combine instead of the exit replacing the entrance", () => {
+  const { evalProps } = makeTransSandbox();
+  const p = evalProps(transClip({ transitionIn: { type: "heart", duration: 4.5 }, transitionOut: { type: "diamond", duration: 4.5 } }), 12.5);
+  assert.deepEqual(p._shapes.map((s) => s[0]), ["heart", "diamond"], "both cuts reach the compositor");
+  const f = evalProps(transClip({ transitionIn: { type: "flip-x", duration: 4.5 }, transitionOut: { type: "flip-x", duration: 4.5 } }), 12.5);
+  const one = evalProps(transClip({ transitionIn: { type: "flip-x", duration: 4.5 } }), 12.5);
+  assert.ok(f._sx < one._sx, "the exit scales on top of the entrance");
+  const black = evalProps(transClip({ props: { brightness: 0 }, transitionIn: { type: "dip-black", duration: 2 } }), 10.5);
+  assert.equal(black.brightness, 0, "an explicit zero brightness stays zero");
+  assert.ok(evalProps(transClip({ transitionIn: { type: "dip-white", duration: 2 } }), 10.2)._whiteMix > 0, "dip-white mixes toward white");
 });
 
 test("box drag during a transition: the box lands where the pointer left it", () => {
