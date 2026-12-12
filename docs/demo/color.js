@@ -106,6 +106,53 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const round = (v, step) => Math.round(v / step) * step;
 
+  /* ── Looks: named primary grades. lookGrade(id, strength) scales every key from
+     neutral by strength (0…1), so a look can be dialled in; layers are never part
+     of a look, the clip keeps its own. ── */
+  const LOOKS = {
+    "warm-film": { label: "Warm film", grade: { temp: 12, contrast: 1.08, lowSoft: 10, highSoft: 20, saturation: 92,
+      lift: [0.015, 0.005, -0.015, 0], gain: [0.02, 0.01, -0.02, 0], curves: { y: [[0, 0.04], [0.25, 0.24], [0.75, 0.78], [1, 0.97]] } } },
+    "cool-film": { label: "Cool film", grade: { temp: -12, tint: 3, contrast: 1.06, saturation: 90,
+      lift: [-0.01, 0, 0.02, 0], gain: [-0.01, 0, 0.015, 0], curves: { y: [[0, 0.03], [1, 0.97]] } } },
+    "bleach-bypass": { label: "Bleach bypass", grade: { saturation: 55, contrast: 1.35, highlights: -10, curves: { y: [[0.2, 0.16], [0.8, 0.85]] } } },
+    "cross-process": { label: "Cross process", grade: { saturation: 115, contrast: 1.05,
+      curves: { r: [[0.25, 0.18], [0.75, 0.85]], g: [[0.25, 0.22], [0.75, 0.82]], b: [[0, 0.12], [1, 0.88]] } } },
+    "day-for-night": { label: "Day for night", grade: { exposure: -1.4, temp: -45, saturation: 55, contrast: 1.15, gain: [-0.02, 0, 0.04, 0] } },
+    "teal-orange": { label: "Teal & orange", grade: { saturation: 110, contrast: 1.1, lift: [-0.03, 0.005, 0.03, 0], gain: [0.03, 0.01, -0.03, 0] } },
+    "matte": { label: "Matte", grade: { contrast: 0.95, saturation: 90, curves: { y: [[0, 0.08], [1, 0.95]] } } },
+    "golden-hour": { label: "Golden hour", grade: { temp: 30, tint: 6, highlights: 8, saturation: 112, gain: [0.03, 0.015, -0.02, 0] } },
+    "moody-green": { label: "Moody green", grade: { tint: -14, saturation: 78, contrast: 1.12, shadows: -12, lift: [-0.01, 0.01, 0, 0], hueHue: [[60, 12]] } },
+    "pastel": { label: "Pastel", grade: { exposure: 0.25, contrast: 0.85, saturation: 72, tint: -4, lift: [0, 0, 0, 0.04] } },
+    "high-key": { label: "High key", grade: { exposure: 0.6, contrast: 0.9, highSoft: 30, saturation: 92 } },
+    "low-key": { label: "Low key", grade: { exposure: -0.5, contrast: 1.25, shadows: -20, highlights: 10 } },
+    "print-70s": { label: "70s print", grade: { temp: 18, saturation: 85, contrast: 0.95, gain: [0.02, 0.01, -0.03, 0], curves: { y: [[0, 0.06], [1, 0.93]] } } },
+    "camcorder-90s": { label: "90s camcorder", grade: { saturation: 120, contrast: 1.12, temp: 6, tint: -6, curves: { g: [[0.5, 0.52]] } } },
+    "sepia": { label: "Sepia", grade: { saturation: 0, contrast: 1.05, curves: { r: [[0.5, 0.56]], b: [[0.5, 0.42]] } } },
+    "selenium-bw": { label: "Selenium B&W", grade: { saturation: 0, contrast: 1.15, curves: { r: [[0.5, 0.48]], b: [[0.5, 0.53]] } } },
+    "bw-contrast": { label: "High-contrast B&W", grade: { saturation: 0, contrast: 1.45, blacks: -10, whites: 10 } },
+    "bw-soft": { label: "Soft B&W", grade: { saturation: 0, contrast: 0.9, exposure: 0.1, lowSoft: 20, highSoft: 20 } },
+    "cinematic-cool": { label: "Cinematic cool", grade: { temp: -10, contrast: 1.15, saturation: 92, highSoft: 15, lift: [-0.015, 0, 0.02, 0] } },
+    "blockbuster": { label: "Blockbuster", grade: { contrast: 1.2, saturation: 115, highSoft: 20, lift: [-0.025, 0.005, 0.03, 0], gain: [0.03, 0.01, -0.025, 0] } },
+    "drama": { label: "Desaturated drama", grade: { saturation: 70, contrast: 1.3, shadows: -15, highlights: -5, temp: -5 } },
+    "summer": { label: "Summer", grade: { exposure: 0.2, saturation: 120, temp: 14, tint: 4, highlights: 6 } },
+    "winter": { label: "Winter", grade: { exposure: 0.15, temp: -22, tint: 4, saturation: 80, highSoft: 20 } },
+    "night-city": { label: "Night city", grade: { contrast: 1.2, saturation: 125, temp: -14, shadows: -10, lift: [-0.01, 0, 0.02, 0], gain: [0.02, 0, 0.01, 0] } },
+  };
+  /** A look's grade at strength 0…1 (default 1), validated and sparse. Unknown id → throws. */
+  function lookGrade(id, strength = 1) {
+    const L = LOOKS[id];
+    if (!L) throw new Error(`look must be one of ${Object.keys(LOOKS).join(", ")}`);
+    const s = Number.isFinite(+strength) ? clamp(+strength, 0, 1) : 1;
+    const out = {};
+    for (const [k, v] of Object.entries(L.grade)) {
+      if (WHEELS.includes(k)) out[k] = v.map((x) => x * s);
+      else if (k === "curves") out.curves = Object.fromEntries(Object.entries(v).map(([ch, pts]) => [ch, pts.map(([x, y]) => [x, x + (y - x) * s])]));
+      else if (HUE_KEYS.includes(k)) out[k] = v.map(([x, y]) => [x, HUE_CURVES[k].neutral + (y - HUE_CURVES[k].neutral) * s]);
+      else out[k] = GRADE_PARAMS[k].def + (v - GRADE_PARAMS[k].def) * s;
+    }
+    return normalizeGrade(out, true);
+  }
+
   /** Validate a grade. Returns the sparse form (neutral keys dropped), or null
    *  when nothing is left. strict: throw on unknown keys / bad values instead
    *  of dropping them (agent input). */
@@ -1066,6 +1113,7 @@ void main() {
   return {
     GRADE_PARAMS, GRADE_KEYS, WHEELS, GRADE_VERT, GRADE_FRAG, SKIN_ANGLE,
     CURVE_CHANNELS, HUE_CURVES, HUE_KEYS, CURVE_N, HUE_N, BAND,
+    LOOKS, lookGrade,
     normalizeGrade, fullGrade, isNeutral, mergeGrade, summarizeGrade, withoutCurves,
     MAX_LAYERS, MAX_POLY, MAX_BEZIER, MASK_SHAPES, MASK_KEYED, mergeLayer, layerGrade, maskAt, gradeAt, qualAlpha, maskAlpha, maskDist, gradePasses,
     monotone, curveFn, rgbToHsv, hsvToRgb,

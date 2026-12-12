@@ -33,7 +33,7 @@ change to the timeline is one undo step of its own.
   direct edits to `project.json` with live reload over server-sent events.
 - Editing: multi-track video and audio (up to 16 per kind), per-clip volume,
   stereo pan, speed ramps, keyframes, 40 transitions, titles with kinetic text
-  animation and twenty one-tap title styles, about sixty Google fonts grouped
+  animation and thirty-six one-tap title styles, 41 filter presets, about sixty Google fonts grouped
   by look (any other loads by name), 60 animated SVG stickers (arrows, badges, reactions,
   social prompts, accents), 24 frames and overlays, chroma key, AI background removal.
 - Audio: a mixer with track faders, pan, mute / solo and meters; submix buses;
@@ -60,7 +60,8 @@ change to the timeline is one undo step of its own.
   luma and sat vs luma curves, and layers — secondaries limited by an HSL
   qualifier and / or a keyframable ellipse, rect, polygon, bezier or free-hand
   mask) and live scopes (waveform, RGB parade,
-  vectorscope, histogram). Agents grade with the `setGrade` patch op and read
+  vectorscope, histogram), and 24 Looks (ready-made grades with a strength).
+  Agents grade with the `setGrade` patch op (`look` applies a Look) and read
   the result as numbers with `fablecut_scopes`.
 - Masks: cut what any clip shows (video, image, SVG, text, adjustment layer)
   with rectangle, ellipse, bezier-pen and free-hand shapes, several per clip,
@@ -118,7 +119,7 @@ change to the timeline is one undo step of its own.
   plays and exports; nests 4 deep, opens on the timeline, precompose a
   selection. Agents use the `addComp`, `updateComp`, `inComp` and `precompose`
   patch ops.
-- Animation presets and templates: 33 named entrances, exits, emphases and
+- Animation presets and templates: 53 named entrances, exits, emphases and
   loops keyed relative to the clip, and templates (lower thirds, logo
   animations, social layouts at 9:16, 1:1 and 16:9) with text, colour and logo
   fields, each placed as its own comp and retimed by its hold point. Saved

@@ -540,10 +540,14 @@
           break;
         }
         case "setGrade": {
-          // {op:"setGrade", id | ids, grade:{…} | null, replace?:true}
+          // {op:"setGrade", id | ids, grade:{…} | null, replace?:true, look?:"warm-film", strength?:0…1}
           const ids = Array.isArray(op.ids) ? op.ids : op.id != null ? [op.id] : [];
           if (!ids.length) throw new Error("setGrade needs id or ids");
-          if (op.grade !== null && (typeof op.grade !== "object" || Array.isArray(op.grade)))
+          // a look replaces the primary grade (the clip keeps its layers); grade, if given too, merges on top
+          if (op.strength != null && (typeof op.strength !== "number" || !(op.strength >= 0 && op.strength <= 1))) throw new Error("setGrade strength must be a number from 0 to 1");
+          const look = op.look != null ? Color.lookGrade(String(op.look), op.strength ?? 1) : undefined;
+          if (op.grade === undefined && look === undefined) throw new Error("setGrade needs grade:{…}, grade:null or look");
+          if (op.grade != null && (typeof op.grade !== "object" || Array.isArray(op.grade)))
             throw new Error("setGrade needs grade:{…} (or grade:null to clear)");
           if (op.grade) Color.normalizeGrade(Object.fromEntries(Object.entries(op.grade).filter(([, v]) => v !== null)), true); // validate first
           for (const id of ids) {
@@ -551,7 +555,12 @@
             if (!c) throw new Error("setGrade: no clip " + id);
             if (!["video", "image", "svg", "adjust"].includes(c.kind)) throw new Error(`setGrade: ${id} is a ${c.kind} clip — grades go on video, image, svg or adjust clips`);
             refuseLocked("setGrade", lockReason(c), op);
-            const next = op.grade === null ? null : Color.mergeGrade(op.replace ? null : c.props?.grade, op.grade, true);
+            const cur = c.props?.grade;
+            let base = op.replace ? null : cur;
+            // a look replaces the primary grade only: the clip's layers stay even with replace:true
+            if (look !== undefined) base = { ...(look || {}), ...(cur && cur.layers ? { layers: cur.layers } : {}) };
+            const next = op.grade === null && look === undefined ? null
+              : op.grade ? Color.mergeGrade(base, op.grade, true) : Color.normalizeGrade(base, true);
             c.props = c.props || {};
             if (next) c.props.grade = next; else delete c.props.grade;
             notes.push(`~${id}.grade(${Color.summarizeGrade(next)})`);

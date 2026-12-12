@@ -64,7 +64,7 @@ Every Claude Code session then has these tools:
   read them on the timeline, find a phrase and cut it out. See "Transcripts and
   text-based editing" below.
 - `fablecut_captions` — caption clips from the transcript, timed word by word (subtitle,
-  karaoke, highlight, word pop); export or import SRT / WebVTT. See "Captions" below.
+  karaoke, highlight, word pop and six more styles); export or import SRT / WebVTT. See "Captions" below.
 - `fablecut_export` — render the timeline to a file in `exports/` with the editor's own
   Fast export (open tab, or headless Chrome / Edge). See "Export" below.
 - `fablecut_scopes` — measure the graded picture at a moment (levels, clipping, colour
@@ -502,7 +502,7 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
 **Filter / color** (video/image/svg):
 | prop | default | notes |
 |---|---|---|
-| `filterPreset` | "none" | one of: cinematic · teal-orange · noir · vintage · faded · warm · cold · pop · dreamy · retro · bw-soft · cyberpunk · sunset · midnight. Combines non-destructively with the sliders below. |
+| `filterPreset` | "none" | one of: cinematic · teal-orange · noir · vintage · faded · warm · cold · pop · dreamy · retro · bw-soft · cyberpunk · sunset · midnight · fresh · soft-skin · bright-day · clean · tasty · golden · crisp · vivid-sky · lush-green · desert · ocean · 70s · 80s · 90s-cam · polaroid · sepia-tone · moody · dusk · rainy · neon-night · pastel · matte · bw-high · bw-film · silver · cyanotype · faded-film. Combines non-destructively with the sliders below. |
 | `brightness` `contrast` `saturation` | 100 | % (100 = neutral) |
 | `hue` | 0 | degrees |
 | `temperature` | 0 | −100 (cool blue) … +100 (warm orange) |
@@ -598,6 +598,22 @@ dropdown + Shuffle), or reproduce it from an agent by writing the same props:
 | `sticker` | Fredoka 700 | white on a violet box, tilted −2°, lower third, `word-pop` |
 | `glitch` | Russo One | uppercase, red `glow`, `shake` |
 | `cinematic` | Cormorant Garamond 500 | uppercase, wide `letterSpacing`, `rise-mask` |
+| `stencil` | Saira Stencil One | uppercase, gold, `clip-reveal` |
+| `gradientPop` | Poppins 800 | pink→violet gradient, `word-pop` |
+| `chalk` | Cabin Sketch | chalk white, `letter-pop` |
+| `marker` | Permanent Marker | tilted −2°, lower-left, `word-slide` |
+| `newspaper` | Playfair Display 900 | dark text on a paper box, lower third, `clip-reveal` |
+| `tech` | Orbitron 700 | uppercase, cyan `glow`, wide `letterSpacing`, `typewriter` |
+| `softGlow` | Quicksand 600 | warm soft `glow`, `zoom-in` |
+| `slab` | Alfa Slab One | outlined, lower third, `rise-mask` |
+| `editorial` | DM Serif Display | italic, lower-left, `clip-reveal` |
+| `bubble` | Baloo 2 800 | white with a thick pink outline, `bounce` |
+| `retroGame` | Press Start 2P | small pixel type, yellow, outlined, `typewriter` |
+| `signature` | Allura | large script, lower-left, `clip-reveal` |
+| `rounded` | Nunito 900 | dark text on a yellow pill, lower third, `word-pop` |
+| `bigCaps` | Oswald 700 | very large, uppercase, `zoom-in` |
+| `sunsetGradient` | Archivo Black | uppercase, gold→red gradient, `word-slide` |
+| `lowerBar` | Lato 700 | white on a red box, lower-left, `rise-mask` |
 
 **Rule for agents: vary the font per title — never reuse one font across a whole
 edit.** Any Google Font name auto-loads; some display faces ship in
@@ -986,6 +1002,12 @@ any title.
 | `karaoke` | bold outlined text; each word lights up as it is said |
 | `highlight` | big uppercase outlined words, the one being said in a colour (`highlightColor`) — the short-video look; up to five words |
 | `pop` | one to three big words at a time, each popping in as it is said |
+| `boxed` | dark text on a white box, each word sliding in as it is said |
+| `neon` | uppercase with a cyan glow, words popping in |
+| `minimal` | small plain text, low on the frame, no animation |
+| `comic` | yellow comic lettering with a thick outline, up to five words |
+| `typed` | typewriter type on a dark bar, words sliding in |
+| `yellow` | bold yellow uppercase, the word being said in white |
 
 A new caption starts at a pause of 0.6 s or more, after a sentence, after a comma
 once it has three words, or when it would run too long (lines, words or seconds).
@@ -1181,6 +1203,19 @@ A sky: `qualifier:{hue:[210, 50, 25], luma:[0.45, 1, 0.1]}` with `hueSat:[[210, 
 A vignette or a relight: a feathered ellipse `mask` with `invert:true` and
 `exposure:-0.5`, or without `invert` and `exposure:+0.3` on a face; give it
 `keys` to follow a move.
+
+**Looks.** A look is a ready-made primary grade: warm-film · cool-film ·
+bleach-bypass · cross-process · day-for-night · teal-orange · matte · golden-hour ·
+moody-green · pastel · high-key · low-key · print-70s · camcorder-90s · sepia ·
+selenium-bw · bw-contrast · bw-soft · cinematic-cool · blockbuster · drama · summer ·
+winter · night-city. Applying one replaces the clip's primary grade (its layers stay),
+at a strength from 0 to 100 %: every key is scaled from neutral, so 50 % is half the
+look. After that it is an ordinary grade: the wheels, sliders and curves show it and
+edit it. In the editor: the **Look…** menu under **Copy / Paste** on the Color tab,
+with the strength slider beside it (one undo step per change). Agents:
+`{op:"setGrade", id, look:"teal-orange", strength?:0.6}`; with `grade` as well, the
+grade merges on top of the look (`{look:"warm-film", grade:{exposure:0.2}}`).
+An unknown look refuses the patch.
 
 Workflow for matching shots: grade the hero shot, measure it, then grade every
 other shot of the scene until its median and cast land near the hero's. In the
@@ -1700,10 +1735,10 @@ stay, so an In, an Out and a loop on another channel live side by side.
 
 | group | presets |
 |---|---|
-| In | `fade-in` · `pop-in` · `slide-up-in` · `slide-down-in` · `slide-left-in` (from the right) · `slide-right-in` (from the left) · `drop-in` · `zoom-in` · `spin-in` · `whip-in` (with motion blur) · `rise-blur` · `draw-on` (shape layers) |
-| Out | `fade-out` · `pop-out` · `slide-up-out` · `slide-down-out` · `slide-left-out` · `slide-right-out` · `zoom-out` · `spin-out` · `whip-out` · `sink-blur` · `draw-off` |
-| At (emphasis) | `pulse` · `shake` · `wobble` · `bounce` · `flash` |
-| Loop | `float` · `breathe` · `sway` · `spin` · `wiggle` |
+| In | `fade-in` · `pop-in` · `slide-up-in` · `slide-down-in` · `slide-left-in` (from the right) · `slide-right-in` (from the left) · `drop-in` · `zoom-in` · `spin-in` · `whip-in` (with motion blur) · `rise-blur` · `draw-on` (shape layers) · `swing-in` · `elastic-in` · `focus-in` · `glitch-in` · `roll-in` · `track-in` (titles: the letters close in) |
+| Out | `fade-out` · `pop-out` · `slide-up-out` · `slide-down-out` · `slide-left-out` · `slide-right-out` · `zoom-out` · `spin-out` · `whip-out` · `sink-blur` · `draw-off` · `swing-out` · `elastic-out` · `focus-out` · `glitch-out` · `roll-out` · `track-out` |
+| At (emphasis) | `pulse` · `shake` · `wobble` · `bounce` · `flash` · `heartbeat` · `jello` · `rubber-band` · `tada` · `nod` |
+| Loop | `float` · `breathe` · `sway` · `spin` · `wiggle` · `pendulum` · `drift` · `glow-pulse` (titles) |
 
 Every In / Out / At preset is 0.35–1 s long; `length` stretches it (a clip
 shorter than the preset squeezes it in). A saved preset is a JSON file in
@@ -2289,7 +2324,7 @@ For each one, in order:
    when it is free (else left out, and the reply says so; `title:false`
    leaves every title out);
 4. captions timed to the words, as `fablecut_captions {style}` does (`captions`:
-   `pop` by default, `highlight`, `karaoke`, `subtitle`, or `false`); the
+   `pop` by default, any other caption style such as `highlight` or `boxed`, or `false`); the
    speech is transcribed the first time, once per file;
 5. with `export:"tiktok"` (or any delivery preset), rendered to `exports/`,
    named after the clip (`Tip 1` → `tip-1.mp4`).
