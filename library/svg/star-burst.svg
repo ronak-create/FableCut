@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <!-- FableCut animated SVG · loops · rays bursting out -->
+  <style>
+    .r { transform-origin: 200px 200px; animation: ray 1.2s ease-out infinite; }
+    @keyframes ray { 0% { transform: scale(0.3); opacity: 0 } 30% { opacity: 1 } 100% { transform: scale(1.1); opacity: 0 } }
+  </style>
+  <g class="r" stroke="#ffd166" stroke-width="14" stroke-linecap="round"><line x1="270" y1="200" x2="370" y2="200"/><line x1="261" y1="235" x2="347" y2="285"/><line x1="235" y1="261" x2="285" y2="347"/><line x1="200" y1="270" x2="200" y2="370"/><line x1="165" y1="261" x2="115" y2="347"/><line x1="139" y1="235" x2="53" y2="285"/><line x1="130" y1="200" x2="30" y2="200"/><line x1="139" y1="165" x2="53" y2="115"/><line x1="165" y1="139" x2="115" y2="53"/><line x1="200" y1="130" x2="200" y2="30"/><line x1="235" y1="139" x2="285" y2="53"/><line x1="261" y1="165" x2="347" y2="115"/></g>
+</svg>

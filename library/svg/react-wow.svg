@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- FableCut animated SVG · a surprised face -->
+  <style>
+    .f { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .g { animation: bob 1.6s ease-in-out infinite; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+  </style>
+  <g class="f"><g class="g"><circle cx="180" cy="180" r="150" fill="#ffd166" stroke="#111" stroke-width="10"/><circle cx="125" cy="145" r="20" fill="#111"/><circle cx="235" cy="145" r="20" fill="#111"/><ellipse cx="180" cy="240" rx="38" ry="48" fill="#111"/><path d="M95 95 Q125 80 150 95 M210 95 Q235 80 265 95" fill="none" stroke="#111" stroke-width="10" stroke-linecap="round"/></g></g>
+</svg>

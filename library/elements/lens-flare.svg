@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a lens flare with a streak and ghosts (blend:screen) · fit:"stretch" -->
+  <style>
+    .f { animation: br 3s ease-in-out infinite alternate; }
+    @keyframes br { from { opacity: 0.75 } to { opacity: 1 } }
+  </style>
+  <defs><radialGradient id="s"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.3" stop-color="#ffe7b0" stop-opacity="0.6"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
+  <g class="f"><circle cx="1500" cy="260" r="220" fill="url(#s)"/><rect x="600" y="252" width="1500" height="16" rx="8" fill="#fff6d8" fill-opacity="0.55"/><circle cx="1100" cy="500" r="60" fill="#9be7ff" fill-opacity="0.25"/><circle cx="820" cy="660" r="110" fill="#c4a3ff" fill-opacity="0.18"/><circle cx="560" cy="810" r="40" fill="#ffd36e" fill-opacity="0.3"/></g>
+</svg>

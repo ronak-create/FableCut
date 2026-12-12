@@ -65,8 +65,10 @@ function seedLibrary() {
 /* Shipped files that a later release replaced. Seeding never overwrites, so
    an old copy has to be recognised to be swapped out: one still byte-identical
    to what we shipped (sha256, first 16 hex) was never edited by the user.
-   The fonts in 1.0-1.9.0 were the wrong Unicode subset, with no basic Latin. */
+   The fonts in 1.0-1.9.0 were the wrong Unicode subset, with no basic Latin; the sfx README said to bring
+   your own sounds, from before the starter set shipped. */
 const SUPERSEDED = {
+  "sfx/README.md": "a3d0a7503e660bdd",
   "fonts/Abril Fatface.woff2": "c7cc6ab22643e87e",
   "fonts/Anton.woff2": "82cc85bd416dc825",
   "fonts/Archivo Black.woff2": "a69dfe4ff8ea7fd2",

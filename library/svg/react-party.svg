@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="380" viewBox="0 0 380 380">
+  <!-- FableCut animated SVG · one-shot · a party popper bursting -->
+  <style>
+    .cone { transform-box: fill-box; transform-origin: center; animation: pop 0.4s cubic-bezier(.34,1.56,.64,1) both; }
+    .bit { transform-box: fill-box; transform-origin: center; animation: fly 0.9s ease-out both; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes fly { from { transform: translate(-60px, 60px) scale(0.2); opacity: 0 } 30% { opacity: 1 } to { transform: translate(0,0) scale(1); opacity: 1 } }
+  </style>
+  <path class="cone" d="M60 340 L130 160 L240 270 Z" fill="#7b6cff" stroke="#111" stroke-width="8" stroke-linejoin="round"/>
+  <rect class="bit" style="--d:0.20s" x="200" y="90" width="22" height="12" rx="4" fill="#ffd166" transform="rotate(20 200 90)"/>
+  <rect class="bit" style="--d:0.25s" x="260" y="120" width="22" height="12" rx="4" fill="#ff5fa2" transform="rotate(-30 260 120)"/>
+  <rect class="bit" style="--d:0.30s" x="300" y="60" width="22" height="12" rx="4" fill="#22d3ee" transform="rotate(45 300 60)"/>
+  <rect class="bit" style="--d:0.35s" x="230" y="40" width="22" height="12" rx="4" fill="#ff4d4d" transform="rotate(10 230 40)"/>
+  <rect class="bit" style="--d:0.40s" x="320" y="170" width="22" height="12" rx="4" fill="#ffd166" transform="rotate(-15 320 170)"/>
+  <rect class="bit" style="--d:0.45s" x="170" y="60" width="22" height="12" rx="4" fill="#22d3ee" transform="rotate(60 170 60)"/>
+</svg>

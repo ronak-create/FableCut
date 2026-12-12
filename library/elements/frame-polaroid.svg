@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · an instant-photo border (thicker at the bottom) · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <path fill-rule="evenodd" d="M0 0 H1920 V1080 H0 Z M70 60 H1850 Q1850 60 1850 60 V890 Q1850 890 1850 890 H70 Q70 890 70 890 V60 Q70 60 70 60 Z" fill="#f7f5ef"/>
+</svg>

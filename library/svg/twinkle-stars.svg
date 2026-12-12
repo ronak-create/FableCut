@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <!-- FableCut animated SVG · loops · four-point stars twinkling -->
+  <style>
+    .s { transform-box: fill-box; transform-origin: center; animation: tw 1.4s ease-in-out infinite; }
+    @keyframes tw { 0%,100% { transform: scale(0.3) rotate(0); opacity: 0.2 } 50% { transform: scale(1) rotate(45deg); opacity: 1 } }
+  </style>
+  <path class="s" style="--d:0s" d="M90 40 Q99.0 81.0 140 90 Q99.0 99.0 90 140 Q81.0 99.0 40 90 Q81.0 81.0 90 40 Z" fill="#ffffff"/>
+  <path class="s" style="--d:0.35s" d="M290 36 Q296.12 63.88 324 70 Q296.12 76.12 290 104 Q283.88 76.12 256 70 Q283.88 63.88 290 36 Z" fill="#ffd166"/>
+  <path class="s" style="--d:0.7s" d="M230 150 Q240.8 199.2 290 210 Q240.8 220.8 230 270 Q219.2 220.8 170 210 Q219.2 199.2 230 150 Z" fill="#ffffff"/>
+  <path class="s" style="--d:1.05s" d="M80 202 Q85.04 224.96 108 230 Q85.04 235.04 80 258 Q74.96 235.04 52 230 Q74.96 224.96 80 202 Z" fill="#22d3ee"/>
+</svg>

@@ -20,7 +20,8 @@
     "library/elements/",
     "library/fonts/",
     "library/svg/",
-    "library/sfx/README.md"
+    "library/sfx/README.md",
+    "library/sfx/starter/"
   ],
   "scripts": {
     "start": "node server.js",
