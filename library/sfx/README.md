@@ -20,7 +20,7 @@ of FableCut).
 | `ding` · `chime-two-tone` | a bell; a two-note notification |
 | `camera-shutter` · `typewriter` · `glitch-short` · `glitch-stutter` · `heartbeat` | the rest |
 
-Every file peaks at −1 dBFS, so set each clip's level in the edit.
+Every file peaks at about −1 dBFS (between −1.4 and −0.95, never over), so set each clip's level in the edit.
 
 **Add your own:** drop `.mp3` / `.wav` / `.ogg` / `.m4a` files in this folder
 (subfolders are fine) and they appear in the editor's **SFX** tab at once. The

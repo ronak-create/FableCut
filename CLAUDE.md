@@ -298,7 +298,7 @@ SVG, Shapes, Templates); a group remembers the tab last open in it.
   e.g. `{ "id":"m_x", "name":"whoosh-short.mp3", "kind":"audio", "src":"/library/sfx/starter/whoosh-short.mp3" }`
   — then reference it from clips like any other media.
 
-**Sound effects that ship** (`library/sfx/starter/`, all mp3, peaking at −1 dBFS, free to use
+**Sound effects that ship** (`library/sfx/starter/`, all mp3, peaking at about −1 dBFS (−1.4 … −0.95), free to use
 in any video with no credit — made from scratch by `scripts/make-sfx.js`):
 
 | file | length | use |

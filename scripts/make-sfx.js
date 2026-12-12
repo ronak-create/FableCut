@@ -6,8 +6,8 @@
      node scripts/make-sfx.js            → library/sfx/starter/*.mp3 (needs ffmpeg on PATH)
      node scripts/make-sfx.js --wav      → .wav instead, no ffmpeg needed
 
-   Every sound has its DC removed and is normalized so it peaks at −1 dBFS as decoded from the mp3 (mp3
-   overshoots the source a little), with 4 ms fades so nothing clicks at its edges. */
+   Every sound has its DC removed and is normalized so it peaks at −1 dBFS as decoded from the mp3 (never over, and at most about
+   0.5 dB under: mp3 moves the peak in steps), with 4 ms fades (applied before the peak is measured) so nothing clicks at its edges. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -82,12 +82,12 @@ function finish(ch, target = -1) {
     let px = 0, py = 0; const R = 1 - 2 * Math.PI * 5 / SR;
     for (let i = 0; i < c.length; i++) { const v = c[i] - px + R * py; px = c[i]; py = v; c[i] = v; }
   }
+  // fade the edges first, then measure: a short transient the fade shrinks must not be normalized as if it survived
+  const fade = Math.round(0.004 * SR);
+  for (const c of chans) for (let i = 0; i < c.length; i++) c[i] *= Math.min(1, i / fade, (c.length - 1 - i) / fade);
   let peak = 0; for (const c of chans) for (const v of c) peak = Math.max(peak, Math.abs(v));
-  const g = peak > 0 ? Math.pow(10, target / 20) / peak : 1, fade = Math.round(0.004 * SR);
-  for (const c of chans) for (let i = 0; i < c.length; i++) {
-    const f = Math.min(1, i / fade, (c.length - 1 - i) / fade);
-    c[i] *= g * f;
-  }
+  const g = peak > 0 ? Math.pow(10, target / 20) / peak : 1;
+  for (const c of chans) for (let i = 0; i < c.length; i++) c[i] *= g;
   return chans;
 }
 function wav(chans) {
@@ -160,17 +160,26 @@ for (const [name, make] of Object.entries(SOUNDS)) {
   const sound = make();
   if (WAV) { const data = wav(finish(sound)); fs.writeFileSync(path.join(OUT, name + ".wav"), data); total += data.length; continue; }
   const src = path.join(tmp, name + ".wav"), dst = path.join(OUT, name + ".mp3");
-  let target = -1;
-  for (let pass = 0; pass < 4; pass++) {   // aim the source lower until the decoded mp3 peaks at −1 dBFS or under
+  /* The decoded peak moves in steps of up to ~0.9 dB for a 0.5 dB change in the source (mp3 quantization), so
+     search: bisect the source target between one that decodes over −1 dBFS and one that decodes under it, and keep
+     the loudest that does not go over. */
+  const encode = (target) => {
     const copy = (Array.isArray(sound) ? sound : [sound]).map((c) => Float32Array.from(c));
     fs.writeFileSync(src, wav(finish(copy, target)));
     // no metadata (-map_metadata -1, -id3v2_version 0): the same run writes the same bytes
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", src, "-map_metadata", "-1", "-id3v2_version", "0",
       "-codec:a", "libmp3lame", "-q:a", "5", "-ar", "44100", dst]);
-    const over = decodedPeak(dst) - -1;
-    if (over <= 0.05) break;
-    target -= over + 0.1;
+    return decodedPeak(dst) + 1;   // dB over (+) or under (−) −1 dBFS
+  };
+  let hi = null, lo = null, best = null, target = -1;   // hi: a source target that decodes over; lo: one that decodes under
+  for (let pass = 0; pass < 10; pass++) {
+    const over = encode(target);
+    if (over <= 0.05) { if (!best || over > best.over) best = { target, over }; lo = target; if (over >= -0.4) break; }
+    else hi = target;
+    target = hi != null && lo != null ? (hi + lo) / 2 : target - (over + (over > 0 ? 0.1 : 0));
   }
+  if (!best) throw new Error(name + ": no source level decodes at −1 dBFS or under");
+  encode(best.target);   // leave the best file on disk
   total += fs.statSync(dst).size;
 }
 fs.rmSync(tmp, { recursive: true, force: true });
