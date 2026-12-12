@@ -306,8 +306,9 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 - **Speed ramps** — keyframe `speed` and the engine time-remaps video *and* the
   export audio mix (the fast-into-slow-mo reel move)
 - **Camera shake** and **RGB-split/chromatic aberration**, both animatable
-- 17 transitions: fades, slides, wipes (4 directions), zoom, iris, spin, blur,
-  whip-pan, **glitch**, **pop**
+- 40 transitions: fades, dips to black or white, flash, slides, wipes (4 directions and
+  diagonal), barn doors, clock, blinds, heart / star / diamond irises, zoom, cross-zoom,
+  spin, flips, squeeze, blur, whip-pans, drop, shake, **glitch**, **pop**
 
 **Text**
 

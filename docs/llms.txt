@@ -32,7 +32,7 @@ change to the timeline is one undo step of its own.
 - Control surfaces: an MCP server (stdio, client-neutral), a REST API, and
   direct edits to `project.json` with live reload over server-sent events.
 - Editing: multi-track video and audio (up to 16 per kind), per-clip volume,
-  stereo pan, speed ramps, keyframes, transitions, titles with kinetic text
+  stereo pan, speed ramps, keyframes, 40 transitions, titles with kinetic text
   animation and thirty-six one-tap title styles, 41 filter presets, about sixty Google fonts grouped
   by look (any other loads by name), 60 animated SVG stickers (arrows, badges, reactions,
   social prompts, accents), 24 frames and overlays, chroma key, AI background removal.

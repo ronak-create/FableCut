@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   6 new caption styles (boxed, neon, minimal, comic, typed, bold yellow) and 20 new
   animation presets (swing, elastic, focus, glitch, roll, letter tracking, heartbeat,
   jello, rubber band, ta-da, nod, pendulum, drift, glow pulse).
+- **23 new transitions (40 in all):** dip to black or white, flash, cross-zoom, zoom-spin,
+  whip up and down, drop, flip (horizontal and vertical), squeeze, rotate, shake, and shape
+  transitions: diagonal wipes, barn doors, clock, blinds, and heart, star and diamond irises.
+  They run in the same compositor as the rest, so exports match the preview.
 - **30 sound effects ship with FableCut** (`library/sfx/starter/`, in the **SFX** tab):
   whooshes, swooshes, impacts, risers, downlifters, pops, clicks, a ding and a chime, a
   camera shutter, a typewriter, glitches, a swipe and a heartbeat. Made from scratch for

@@ -654,7 +654,14 @@ fontSize, letterSpacing, glow.
 
 **Transition types**: fade · slide-left/right/up/down · zoom · wipe (=wipe-left)
 · wipe-right/up/down · iris (circular) · spin · blur · whip (whip-pan) ·
-glitch (RGB split + jitter) · pop (overshoot scale — stickers/captions).
+glitch (RGB split + jitter) · pop (overshoot scale — stickers/captions) ·
+dip-black / dip-white (through black or white, not transparency) · flash ·
+cross-zoom (zoom through with blur) · zoom-spin · whip-up / whip-down · drop
+(falls out the bottom; in: drops in from the top) · flip-x / flip-y (turns
+edge-on like a card) · squeeze · rotate · shake. Shape transitions cut the
+picture to a shape that closes (out) or opens (in): wipe-diagonal ·
+wipe-diagonal-reverse · barn-door · barn-door-vertical · clock (a sweep from
+twelve o'clock) · blinds · blinds-vertical · heart · star · diamond.
 
 ### Audio mix
 
