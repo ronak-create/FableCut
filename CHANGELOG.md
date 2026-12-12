@@ -18,10 +18,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   animation presets (swing, elastic, focus, glitch, roll, letter tracking, heartbeat,
   jello, rubber band, ta-da, nod, pendulum, drift, glow pulse).
 
+## [1.23.3] - 2026-12-10
+
 ### Fixed
+- **A cut that ends just short of a clip's end no longer leaves the picture behind.**
+  When silence removal, a transcript cut, Lift or Extract ended within 0.05 s of
+  a clip's end, the sound was removed but that stretch of picture stayed, playing
+  silent. It now goes from every track, and a cut that starts or ends a hair
+  inside a clip no longer leaves a clip too short to see.
+
+## [1.23.2] - 2026-12-08
+
+### Fixed
+- **An agent's change no longer waits after a click on a fade handle.** One that
+  arrived while you held an audio clip's fade handle waited for your next edit if
+  you let go without moving it. It now lands as you let go.
+- **A marker's name and colour keep saving when an agent's change arrives.** Typing
+  in a marker's name while a change from outside landed went on editing a copy that
+  was no longer in the project, so the rest of the name was lost. The marker editor
+  now follows the marker.
+- **A change from outside isn't dropped when reading it fails.** If the editor
+  couldn't read the project at that moment (the server busy or restarting), the
+  change waited for the next one. It is now read again two seconds later.
 - **Phone: the Inspector chip you tap lights up.** Tapping the chip of a section near
   the end of the list (Title & caption on a title) scrolled there but lit the chip of the
   section above it. The tapped chip now stays lit while its section is on screen.
+- **Preview audio crackled on heavy footage.** When the computer couldn't draw a frame
+  in time, the playhead fell behind the music and the editor kept pulling the music
+  back to it, about once a second, while the export was clean. The playhead now keeps
+  time however slow the drawing is, so the sound plays through. A short sound effect
+  that falls between two slow frames still plays, a moment late, instead of being skipped.
 
 ## [1.23.1] - 2026-12-04
 
@@ -1200,7 +1226,9 @@ the report in [#1](https://github.com/ronak-create/FableCut/issues/1) — thanks
 - Three control surfaces for AI agents: **MCP server**, direct `project.json`
   editing, and a **REST API** with live-reload over server-sent events.
 
-[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.1...HEAD
+[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.3...HEAD
+[1.23.3]: https://github.com/ronak-create/FableCut/compare/v1.23.2...v1.23.3
+[1.23.2]: https://github.com/ronak-create/FableCut/compare/v1.23.1...v1.23.2
 [1.23.1]: https://github.com/ronak-create/FableCut/compare/v1.23.0...v1.23.1
 [1.23.0]: https://github.com/ronak-create/FableCut/compare/v1.22.1...v1.23.0
 [1.22.1]: https://github.com/ronak-create/FableCut/compare/v1.22.0...v1.22.1
