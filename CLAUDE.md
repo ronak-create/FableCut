@@ -1723,9 +1723,12 @@ what makes it a template:
 | `callout-steps` | Callout — Numbered steps | 1920×1080 | 6 s | `steps` `accent` `panel` |
 | `callout-before-after` | Callout — Before / after | 1920×1080 | 5 s | `before` `after` `accent` `divider` |
 
-Lower thirds, titles and callouts are transparent, to lay over footage; the
+Lower thirds, titles and callouts are transparent, to lay over footage, except
+`title-chapter` and `title-countdown`, which fill the frame with their own
+background (set `background` or place them between shots); the
 callouts are drawn round the centre of the frame, so move their clip (`x`, `y`)
-onto the thing they point at. `callout-steps` lines its circles up with the first
+onto the thing they point at (`callout-arrow`'s arrowhead sits 250 px right of and
+64 px above its centre on a 1920×1080 canvas, so offset the clip by that). `callout-steps` lines its circles up with the first
 three lines of `steps`. `social-end-two` leaves two 16:9 frames, 720×405 at
 x ±400, y 40 of its 1920×1080: on a 1920×1080 canvas, put the next videos on
 them (a 1920×1080 clip at `scale: 0.375`), or a platform's end-screen elements.
@@ -1783,7 +1786,8 @@ speaker with `fields:{name, title}`; **branded intro** — `addTemplate logo-rin
 with `fields:{logo:"<your logo's media id>", brand, accent}` at 0;
 **vertical teaser** — set the canvas to 1080×1920, `addTemplate social-story`;
 **point at something** — `addTemplate callout-arrow` with `fields:{label}`, then
-`updateClip` its comp clip's `props:{x, y}` so the arrowhead sits on the subject;
+`updateClip` its comp clip's `props:{x, y}` so the arrowhead sits on the subject
+(the arrowhead is at +250, −64 from the clip's centre, so subtract that from the subject's position);
 **house style** — build a comp the way you like it, `saveTemplate`, then place
 it in every project; **titles that arrive and leave the same way** —
 `applyPreset` an In and an Out on every title in one patch.

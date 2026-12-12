@@ -233,8 +233,8 @@
   const TRACKS4 = [{ id: "V4", kind: "video" }, ...TRACKS3];
   const tracksN = (n) => Array.from({ length: n }, (_, i) => ({ id: "V" + (n - i), kind: "video" }));
   const TRACKS2 = tracksN(2), TRACKS5 = tracksN(5), TRACKS6 = tracksN(6);
-  /** A scale pop-in: from nothing, a little past full size, then settled. */
-  const popIn = () => [{ t: 0, v: 0 }, { t: 0.3, v: 1.06, ease: "ease-out" }, { t: 0.42, v: 1 }];
+  /** A scale pop-in: from next to nothing (not 0: a zero scale falls back to full size in the renderer), a little past full size, then settled. */
+  const popIn = () => [{ t: 0, v: 0.001 }, { t: 0.3, v: 1.06, ease: "ease-out" }, { t: 0.42, v: 1 }];
   /** A value that bobs between base and base + amp every `step` seconds until `until` (a nudging arrow). */
   const bob = (base, amp, until, step = 0.5) => Array.from({ length: Math.floor(until / step) + 1 }, (_, i) => ({ t: r4(i * step), v: base + (i % 2) * amp }));
 
@@ -412,7 +412,7 @@
         { key: "accent", label: "Number colour", type: "color", targets: ["number:props.color"] },
         { key: "background", label: "Background", type: "color", targets: ["comp:background"] },
       ] },
-    { id: "title-countdown", name: "Title — 3, 2, 1", group: "Titles", width: 1920, height: 1080, duration: 3, hold: 3, background: "#0b0b12", tracks: TRACKS2,
+    { id: "title-countdown", name: "Title — 3, 2, 1", group: "Titles", width: 1920, height: 1080, duration: 3, hold: 2.6, background: "#0b0b12", tracks: TRACKS2,
       clips: [
         ...[0, 1, 2].map((i) => shape("ring" + (3 - i), "V1", i, 1, { shapes: [
           { type: "ellipse", name: "Track", w: 440, h: 440, fill: "none", stroke: "#ffffff22", strokeWidth: 12 },
@@ -462,7 +462,7 @@
         shape("ring", "V1", 0, 4, { y: -40, shapes: [
           { type: "ellipse", name: "Ring", w: 330, h: 330, rotation: -90, fill: "none", stroke: "#ffd166", strokeWidth: 10, keys: [{ t: 0, trimEnd: 0 }, { t: 0.9, trimEnd: 100, ease: "ease-out" }] }] },
           { name: "Ring", clip: { transitionOut: fade(0.5) } }),
-        logo("V2", 0.35, 3.65, { props: { y: -40, scale: 0.2 }, clip: { keyframes: { scale: [{ t: 0, v: 0 }, { t: 0.35, v: 0.23, ease: "ease-out" }, { t: 0.5, v: 0.2 }], opacity: [{ t: 0, v: 0 }, { t: 0.15, v: 1 }] }, transitionOut: fade(0.5) } }),
+        logo("V2", 0.35, 3.65, { props: { y: -40, scale: 0.2 }, clip: { keyframes: { scale: [{ t: 0, v: 0.001 }, { t: 0.35, v: 0.23, ease: "ease-out" }, { t: 0.5, v: 0.2 }], opacity: [{ t: 0, v: 0 }, { t: 0.15, v: 1 }] }, transitionOut: fade(0.5) } }),
         text("brand", "V3", 0.9, 3.1, { text: "YOUR BRAND", font: "Bebas Neue", fontSize: 72, color: "#ffffff", y: 200, letterSpacing: 14, textShadow: 0, textAnim: "rise-mask" },
           { name: "Brand", clip: { transitionOut: fade(0.5) } }),
       ],
@@ -521,7 +521,7 @@
         shape("sweep", "V2", 0.8, 1, { y: -30, blur: 10, blend: "screen", matte: "alpha", matteTrack: "V3", shapes: [
           { type: "rect", name: "Streak", w: 140, h: 1000, rotation: 20, fill: "#ffffffd9", keys: [{ t: 0, x: -520 }, { t: 0.8, x: 520 }] }] },
           { name: "Sweep" }),
-        { id: "logoMatte", kind: "svg", mediaId: LOGO_MEDIA.id, track: "V3", start: 0.8, in: 0, duration: 1, name: "Logo (matte)", props: { fit: "contain", scale: 0.22, y: -30 } },
+        { id: "logoMatte", kind: "svg", mediaId: LOGO_MEDIA.id, track: "V3", start: 0.8, in: 0, duration: 1, name: "Logo (matte)", props: { fit: "contain", scale: 0.22, y: -30, volume: 0 } },   // silent: a video logo's sound plays once, from the logo itself
         text("brand", "V4", 1, 3, { text: "YOUR BRAND", font: "Montserrat", fontSize: 54, weight: 300, color: "#ffffff", uppercase: true, letterSpacing: 18, y: 190, textShadow: 0, textAnim: "clip-reveal" },
           { name: "Brand", clip: { transitionOut: fade(0.5) } }),
       ],
@@ -542,7 +542,7 @@
         text("subline", "V3", 1.1, 4.9, { text: "Everything you need to know, in one minute", font: "DM Sans", fontSize: 56, bold: false, color: "#d9d6ff", boxW: 860, boxH: 200, y: 260, textShadow: 0, textAnim: "rise-mask" },
           { name: "Subline", clip: { transitionOut: fade(0.6) } }),
         text("button", "V4", 1.7, 4.3, { text: "Read more", font: "Poppins", fontSize: 44, weight: 700, color: "#14112b", bgColor: "#ffd166", bgOpacity: 1, y: 560, textShadow: 0 },
-          { name: "Button", clip: { keyframes: { scale: [{ t: 0, v: 0 }, { t: 0.25, v: 1.12, ease: "ease-out" }, { t: 0.4, v: 1 }] }, transitionOut: fade(0.6) } }),
+          { name: "Button", clip: { keyframes: { scale: [{ t: 0, v: 0.001 }, { t: 0.25, v: 1.12, ease: "ease-out" }, { t: 0.4, v: 1 }] }, transitionOut: fade(0.6) } }),
       ],
       fields: [
         { key: "headline", label: "Headline", type: "text", targets: ["headline:props.text"] },
@@ -554,7 +554,7 @@
     { id: "social-quote", name: "Post — Quote (1:1)", group: "Social", width: 1080, height: 1080, duration: 6, hold: 5.4, background: "#0f172a", tracks: TRACKS3,
       clips: [
         text("mark", "V1", 0, 6, { text: "“", font: "Playfair Display", fontSize: 360, color: "#ffd166", x: -340, y: -260, textShadow: 0 },
-          { name: "Quote mark", clip: { keyframes: { scale: [{ t: 0, v: 0 }, { t: 0.3, v: 1.1, ease: "ease-out" }, { t: 0.45, v: 1 }] }, transitionOut: fade(0.6) } }),
+          { name: "Quote mark", clip: { keyframes: { scale: [{ t: 0, v: 0.001 }, { t: 0.3, v: 1.1, ease: "ease-out" }, { t: 0.45, v: 1 }] }, transitionOut: fade(0.6) } }),
         text("quote", "V2", 0.35, 5.65, { text: "The best way to predict the future is to make it.", font: "Playfair Display", fontSize: 64, bold: false, color: "#ffffff", boxW: 840, boxH: 480, y: 10, lineHeight: 1.25, textShadow: 0, textAnim: "word-slide", wordRate: 0.1 },
           { name: "Quote", clip: { transitionOut: fade(0.6) } }),
         text("author", "V3", 1.8, 4.2, { text: "— A. Writer", font: "DM Sans", fontSize: 38, bold: false, color: "#94a3b8", y: 300, letterSpacing: 2, textShadow: 0, textAnim: "rise-mask" },
@@ -571,7 +571,7 @@
         text("heading", "V1", 0, 6, { text: "Thanks for watching", font: "Montserrat", fontSize: 96, weight: 800, color: "#ffffff", y: -110, textShadow: 0, textAnim: "rise-mask" },
           { name: "Heading", clip: { transitionOut: fade(0.6) } }),
         shape("pill", "V2", 0.6, 5.4, { y: 90, shapes: [{ type: "rect", name: "Pill", w: 520, h: 110, radius: 55, fill: "#ff4d6d" }] },
-          { name: "Pill", clip: { keyframes: { scale: [{ t: 0, v: 0 }, { t: 0.3, v: 1.1, ease: "ease-out" }, { t: 0.45, v: 1 }] }, transitionOut: fade(0.6) } }),
+          { name: "Pill", clip: { keyframes: { scale: [{ t: 0, v: 0.001 }, { t: 0.3, v: 1.1, ease: "ease-out" }, { t: 0.45, v: 1 }] }, transitionOut: fade(0.6) } }),
         text("button", "V3", 0.75, 5.25, { text: "Follow for more", font: "Poppins", fontSize: 44, weight: 700, color: "#ffffff", y: 90, textShadow: 0 },
           { name: "Button", clip: { keyframes: { opacity: [{ t: 0, v: 0 }, { t: 0.25, v: 1 }] }, transitionOut: fade(0.6) } }),
       ],
