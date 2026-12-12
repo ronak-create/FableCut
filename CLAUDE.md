@@ -232,9 +232,50 @@ Rules:
 - New media entries may omit `duration` — the browser probes it and writes it back.
   If you need the duration yourself, re-read `project.json` after a second or two,
   or probe with ffprobe.
-- The user may be editing while you write. An edit that isn't saved yet is merged with
-  your change, property by property (a clip's track, start, duration and in count as
-  one); where both changed the same thing, the user's is kept. While they drag or type, your change waits until their hands are free.
+- The user may be editing while you write: see "Editing at the same time" below.
+
+### Editing at the same time
+
+The user and an agent can edit one timeline at once; nothing is locked while
+either works. What happens when their changes meet:
+
+- **In the editor**, an edit the user hasn't saved yet (a drag in progress, a
+  title being typed, anything from the last moment) is merged with your change,
+  property by property. A clip's place in time (its track, start, duration and
+  in) counts as one value, since half of one move and half of another would be a
+  move nobody made. Where you both changed the same thing, the user's is kept.
+  Markers have no id, so they are matched by their time: a marker the user moved
+  while you changed it counts as removed and added, so their moved marker stays
+  and your change to it is lost; if you both moved it, both new markers stay.
+  While two markers share a time, the whole list counts as one value, so where
+  you both changed it the user's list is kept.
+- **While they drag, or keep typing**, your change waits until their hands are
+  free; a pause of about 0.7 s in their typing counts, and the cursor stays in
+  the field they were typing in.
+- **What of yours reaches the open timeline** (its clips, markers, compositions)
+  **is one undo step of its own** there: Ctrl+Z takes it back first, then their
+  own edits. Changes that land in the same sync share that step: several patches
+  sent while the user drags, or while they keep typing, land together when they
+  let go or pause, and one Ctrl+Z takes them all back. A typing pause of about
+  0.7 s lets a sync through while the field still has the cursor, so a patch
+  that arrives after they start typing again is a step of its own. Where the merge kept the user's value on one clip and yours landed on
+  another, the step holds what landed. There is no step while a composition is
+  open, when your change opened another sequence, or when it went to a sequence
+  that isn't open (`inSequence`); none for project settings (canvas, name,
+  background, the mix), which undo doesn't cover; and none when the open
+  timeline comes out of the merge unchanged (then Ctrl+Z goes straight to their
+  own edits).
+- **On your side**, `fablecut_patch_project` applies its ops to the latest
+  document, so the user's other changes stay. A property your patch sets
+  replaces what is there, including a value the user saved after you looked:
+  pass `baseRevision` when that matters, and the patch is refused as a CONFLICT
+  if the project moved past it. `fablecut_set_project` refuses a full rewrite
+  when the project changed since your last read through the tools in this
+  session (`fablecut_get_project`, or a patch); it can't know about a file you
+  read yourself, or an older copy kept from before a later patch, so read with
+  `fablecut_get_project` right before a rewrite. REST `PUT` refuses a document
+  whose `revision` isn't newer than the file's. On a CONFLICT re-read and retry;
+  pass `force` only when the user asks.
 
 ## The asset library (`./library/`) — default media
 
