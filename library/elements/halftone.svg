@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a halftone dot pattern fading across the frame (blend:multiply or overlay) · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <defs><pattern id="d" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="6" fill="#000"/></pattern><linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="m"><rect width="1920" height="1080" fill="url(#f)"/></mask></defs>
+  <rect width="1920" height="1080" fill="url(#d)" mask="url(#m)"/>
+</svg>

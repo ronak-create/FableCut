@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- FableCut animated SVG · a thumbs-up that pops and nods -->
+  <style>
+    .t { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .n { transform-origin: 120px 300px; animation: nod 1.4s ease-in-out infinite; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes nod { 0%,100% { transform: rotate(0) } 50% { transform: rotate(-8deg) } }
+  </style>
+  <g class="t"><g class="n" fill="#ffd166" stroke="#111" stroke-width="10" stroke-linejoin="round"><rect x="50" y="170" width="70" height="150" rx="14"/><path d="M120 180 L170 70 Q185 40 210 60 Q228 76 220 110 L208 160 H290 Q318 160 316 190 L300 290 Q295 320 265 320 H120 Z"/></g></g>
+</svg>

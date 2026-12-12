@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="200" viewBox="0 0 520 200">
+  <!-- FableCut animated SVG · a comment prompt -->
+  <style>
+    .p { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .q { transform-box: fill-box; transform-origin: center; animation: press 0.5s ease-in-out both; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes press { 0%,100% { transform: scale(1) } 50% { transform: scale(0.9) } }
+  </style>
+  <g class="p"><g class="z" style="--d:1.4s"><rect x="20" y="40" width="480" height="120" rx="60" fill="#22d3ee"/><path d="M80 70 H150 Q165 70 165 85 V120 Q165 135 150 135 H110 L90 152 L95 135 H80 Q65 135 65 120 V85 Q65 70 80 70 Z" fill="#ffffff"/><text x="322" y="118" text-anchor="middle" font-size="44" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900" fill="#ffffff">Comment</text></g></g>
+</svg>

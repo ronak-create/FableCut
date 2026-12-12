@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="380" viewBox="0 0 300 380">
+  <!-- FableCut animated SVG · loops · a flickering flame -->
+  <style>
+    .o { transform-origin: 150px 360px; animation: fl 0.5s ease-in-out infinite alternate; } .i { transform-origin: 150px 360px; animation: fl 0.4s ease-in-out infinite alternate-reverse; }
+    @keyframes fl { from { transform: scale(1, 1) skewX(-2deg) } to { transform: scale(0.94, 1.06) skewX(3deg) } }
+  </style>
+  <path class="o" d="M150 20 C 210 110, 270 160, 260 250 C 252 320, 205 360, 150 360 C 95 360, 45 320, 40 250 C 35 180, 90 150, 100 80 C 125 120, 130 150, 150 160 C 160 110, 150 70, 150 20 Z" fill="#ff6b1a"/>
+  <path class="i" d="M150 170 C 185 220, 215 250, 210 295 C 206 335, 180 356, 150 356 C 120 356, 92 335, 90 295 C 88 255, 120 235, 125 200 C 138 225, 142 240, 150 245 Z" fill="#ffd166"/>
+</svg>

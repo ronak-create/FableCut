@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a camera viewfinder: corner marks, REC and a timecode (static, no blinking) · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="square"><path d="M80 200 V80 H200 M1720 80 H1840 V200 M1840 880 V1000 H1720 M200 1000 H80 V880"/><path d="M930 540 H990 M960 510 V570" stroke-width="4"/></g>
+  <circle cx="140" cy="140" r="16" fill="#ff4d4d"/><text x="170" y="154" font-size="40" style="font-family:Arial,sans-serif;font-weight:700" fill="#ffffff">REC</text>
+  <text x="1780" y="154" text-anchor="end" font-size="40" style="font-family:Courier New,monospace;font-weight:700" fill="#ffffff">00:00:00:00</text>
+</svg>

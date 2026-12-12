@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="140" viewBox="0 0 600 140">
+  <!-- FableCut animated SVG · one-shot · a highlighter swipe behind a word (put it under the title) -->
+  <style>
+    .h { transform-origin: 0 50%; animation: wipe 0.6s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes wipe { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+  </style>
+  <path class="h" d="M14 40 Q 300 22 588 34 L 584 104 Q 300 118 18 108 Z" fill="#ffd166" fill-opacity="0.75"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="320" viewBox="0 0 520 320">
+  <!-- FableCut animated SVG · one-shot · a quick double scribble loop -->
+  <style>
+    .p { stroke-dasharray: 2000; --len: 2000; animation: draw 1.1s ease-out both; }
+    @keyframes draw { from { stroke-dashoffset: var(--len) } to { stroke-dashoffset: 0 } }
+  </style>
+  <path class="p" d="M300 60 C 440 50, 490 140, 450 200 C 400 270, 200 290, 110 240 C 30 190, 60 90, 200 60 C 330 35, 470 90, 460 170 C 450 240, 330 280, 230 272" fill="none" stroke="#ffd166" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

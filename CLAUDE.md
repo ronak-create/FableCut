@@ -355,6 +355,24 @@ Skeleton:
 Examples in `library/svg/`: `sparkles.svg` (loop), `lower-third.svg`,
 `confetti-burst.svg`, `underline-swoosh.svg` (draw-on via stroke-dashoffset).
 
+**What ships.** `library/svg/` has 60 animated stickers: arrows and callouts
+(`curved-arrow`, `double-arrow`, `cursor-click`, `circle-around`, `scribble-circle`,
+`highlighter-swipe` — put it under a title —, `box-outline`, `number-marker`),
+badges (`sale-badge`, `top10-badge`, `4k-badge`, `best-badge`, `limited-badge`,
+`free-badge`), reactions (`react-laugh`, `react-wow`, `react-fire`, `react-100`,
+`react-thumbs-up`, `react-party`), social prompts without any platform's logo
+(`button-like`, `button-comment`, `button-share`, `button-follow`, `button-link`),
+accents (`twinkle-stars`, `underline-wave`, `brush-stroke`, `star-burst`,
+`doodle-stars`, `motion-lines`) and info (`timer-ring`, `quote-marks`, `checklist`,
+`route-line`), plus the earlier ones. `library/elements/` has full-canvas frames
+(`frame-polaroid`, `frame-film-strip`, `frame-rounded`, `frame-torn-paper`,
+`frame-phone`, `frame-laptop`, `frame-viewfinder`, `frame-vhs`, `frame-comic`,
+`frame-gradient`, `frame-tape`, `frame-postcard`), which go on a track above the
+footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
+`light-leak-gold`, `bokeh-warm`, `lens-flare` with `blend:"screen"`; `paper-texture`,
+`halftone` with `blend:"multiply"` at a lower `opacity`). The text on a sticker
+(`number-marker`'s digit, a badge's word) is plain SVG text: edit the file to change it.
+
 ## project.json schema
 
 ```jsonc

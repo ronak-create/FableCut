@@ -368,8 +368,12 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 
 - `library/` folders surface as tabs in the UI: **Elements** (overlay art),
   **Sound FX**, **SVG** — drop files in, the open editor refreshes live. It ships
-  30 sound effects (whooshes, impacts, risers, pops, clicks, a shutter, a typewriter,
-  glitches and more), made for FableCut and free to use in any video
+  60 animated SVG stickers (arrows and callouts, badges, reactions, like / follow /
+  share prompts, accents, a timer and a checklist) and 24 frames and overlays
+  (polaroid, film strip, phone, laptop, viewfinder, VHS, comic, torn paper, light
+  leaks, bokeh, lens flare, dust, paper and halftone textures), plus 30 sound effects
+  (whooshes, impacts, risers, pops, clicks, a shutter, a typewriter, glitches and more),
+  all made for FableCut and free to use in any video
 
 **Export**
 
