@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="260" viewBox="0 0 360 260">
+  <!-- FableCut animated SVG · one-shot · big quotation marks popping in -->
+  <style>
+    .q { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+  </style>
+  <text class="q" x="90" y="250" text-anchor="middle" font-size="320" style="font-family:Georgia,serif" fill="#ffd166">&#8220;</text>
+  <text class="q" style="--d:0.15s" x="270" y="250" text-anchor="middle" font-size="320" fill="#ffd166" font-family="Georgia,serif">&#8221;</text>
+</svg>

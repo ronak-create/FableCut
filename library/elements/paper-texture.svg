@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a paper grain texture (blend:multiply, lower opacity) · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <defs><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0.92  0 0 0 0 0.88  0 0 0 0 0.8  0 0 0 0.55 0"/></filter></defs>
+  <rect width="1920" height="1080" fill="#f3ead8"/><rect width="1920" height="1080" filter="url(#n)"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="200" viewBox="0 0 480 200">
+  <!-- FableCut animated SVG · loops · two arrows nudging toward the middle -->
+  <style>
+    .l { animation: inL 1.2s ease-in-out infinite; } .r { animation: inR 1.2s ease-in-out infinite; }
+    @keyframes inL { 0%,100% { transform: translateX(0) } 50% { transform: translateX(24px) } }
+    @keyframes inR { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-24px) } }
+  </style>
+  <g fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path class="l" d="M30 100 H170 M120 50 L170 100 L120 150"/>
+    <path class="r" d="M450 100 H310 M360 50 L310 100 L360 150"/></g>
+</svg>

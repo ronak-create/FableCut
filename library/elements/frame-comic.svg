@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a comic-panel border with halftone corners · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="5" fill="#111"/></pattern></defs>
+  <path fill-rule="evenodd" d="M0 0 H1920 V1080 H0 Z M40 40 H1880 Q1880 40 1880 40 V1040 Q1880 1040 1880 1040 H40 Q40 1040 40 1040 V40 Q40 40 40 40 Z" fill="#fff"/>
+  <rect x="40" y="40" width="1840" height="1000" fill="none" stroke="#111" stroke-width="16"/>
+  <path d="M48 48 H360 L48 300 Z M1872 1032 H1560 L1872 780 Z" fill="url(#dots)" opacity="0.6"/>
+</svg>

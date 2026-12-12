@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a laptop: the screen is the window · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <path fill-rule="evenodd" d="M330 120 H1590 Q1620 120 1620 150 V890 Q1620 920 1590 920 H330 Q300 920 300 890 V150 Q300 120 330 120 Z M338 150 H1582 Q1590 150 1590 158 V882 Q1590 890 1582 890 H338 Q330 890 330 882 V158 Q330 150 338 150 Z" fill="#1f2937"/>
+  <path d="M180 920 H1740 L1690 980 H230 Z" fill="#9ca3af"/><rect x="860" y="920" width="200" height="16" rx="8" fill="#6b7280"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a pink light leak drifting (blend:screen) · fit:"stretch" -->
+  <style>
+    .d { animation: drift 6s ease-in-out infinite alternate; }
+    @keyframes drift { from { transform: translateX(-80px); opacity: 0.8 } to { transform: translateX(80px); opacity: 1 } }
+  </style>
+  <defs><radialGradient id="l" cx="0.1" cy="0.2" r="0.7"><stop offset="0" stop-color="#ff8ac2" stop-opacity="0.9"/><stop offset="0.45" stop-color="#ff3d7f" stop-opacity="0.45"/><stop offset="1" stop-color="#ff3d7f" stop-opacity="0"/></radialGradient></defs>
+  <rect class="d" width="1920" height="1080" fill="url(#l)"/>
+</svg>

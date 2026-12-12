@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- FableCut animated SVG · pops in then wobbles · a free starburst -->
+  <style>
+    .b { transform-box: fill-box; transform-origin: center; animation: pop 0.5s cubic-bezier(.34,1.56,.64,1) both; } .w { transform-box: fill-box; transform-origin: center; animation: wob 2.4s ease-in-out infinite; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes wob { 0%,100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+  </style>
+  <g class="b"><g class="w"><polygon points="180.0,15.0 216.2,44.8 262.5,37.1 279.0,81.0 322.9,97.5 315.2,143.8 345.0,180.0 315.2,216.2 322.9,262.5 279.0,279.0 262.5,322.9 216.2,315.2 180.0,345.0 143.8,315.2 97.5,322.9 81.0,279.0 37.1,262.5 44.8,216.2 15.0,180.0 44.8,143.8 37.1,97.5 81.0,81.0 97.5,37.1 143.8,44.8" fill="#16a34a"/><text x="180" y="196" text-anchor="middle" font-size="64" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900" fill="#ffffff">FREE</text></g></g>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+  <!-- FableCut animated SVG · one-shot · a ring that runs down over 5 s (stretch the clip to change the pace) -->
+  <style>
+    .r { stroke-dasharray: 754; animation: run 5s linear both; transform: rotate(-90deg); transform-origin: 150px 150px; }
+    @keyframes run { from { stroke-dashoffset: 0 } to { stroke-dashoffset: 754 } }
+  </style>
+  <circle cx="150" cy="150" r="120" fill="#000" fill-opacity="0.45" stroke="#ffffff33" stroke-width="20"/>
+  <circle class="r" cx="150" cy="150" r="120" fill="none" stroke="#22d3ee" stroke-width="20" stroke-linecap="round"/>
+  <path d="M150 80 V150 L195 175" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+</svg>

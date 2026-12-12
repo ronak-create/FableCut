@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300" viewBox="0 0 420 300">
+  <!-- FableCut animated SVG · a big 100 with two underlines -->
+  <style>
+    .t { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .u { stroke-dasharray: 400; --len: 400; animation: draw 0.4s ease-out both; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes draw { from { stroke-dashoffset: var(--len) } to { stroke-dashoffset: 0 } }
+  </style>
+  <text class="t" x="210" y="190" text-anchor="middle" font-size="180" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900;font-style:italic" fill="#ff4d4d">100</text>
+  <path class="u" style="--d:0.35s" d="M70 220 L350 210" stroke="#ff4d4d" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <path class="u" style="--d:0.5s" d="M90 255 L330 246" stroke="#ff4d4d" stroke-width="16" stroke-linecap="round" fill="none"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360">
+  <!-- FableCut animated SVG · one-shot · a dashed route drawn to a pin -->
+  <style>
+    .r { stroke-dasharray: 1200; --len: 1200; animation: draw 1.6s ease-in-out both; }
+    .pin { transform-box: fill-box; transform-origin: center; animation: pop 0.4s cubic-bezier(.34,1.56,.64,1) both; }
+    @keyframes draw { from { stroke-dashoffset: var(--len) } to { stroke-dashoffset: 0 } }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+  </style>
+  <path class="r" d="M40 320 C 140 260, 120 140, 260 160 S 420 300, 520 120" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <path class="pin" style="--d:1.5s" d="M520 120 C 520 120, 480 70, 480 50 A 40 40 0 0 1 560 50 C 560 70, 520 120, 520 120 Z" fill="#ff4d4d" stroke="#111" stroke-width="6"/>
+</svg>

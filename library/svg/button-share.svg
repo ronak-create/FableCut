@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="200" viewBox="0 0 520 200">
+  <!-- FableCut animated SVG · a share prompt -->
+  <style>
+    .p { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .q { transform-box: fill-box; transform-origin: center; animation: press 0.5s ease-in-out both; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes press { 0%,100% { transform: scale(1) } 50% { transform: scale(0.9) } }
+  </style>
+  <g class="p"><g class="q" style="--d:1.4s"><rect x="20" y="40" width="480" height="120" rx="60" fill="#7b6cff"/><path d="M75 135 V95 Q75 85 85 85 H100 M135 135 V150 H75 V135" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/><path d="M110 115 L150 75 M125 72 H153 V100" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><text x="300" y="120" text-anchor="middle" font-size="54" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900" fill="#ffffff">Share</text></g></g>
+</svg>
