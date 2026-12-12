@@ -285,7 +285,7 @@ SVG, Shapes, Templates); a group remembers the tab last open in it.
 
 | Folder      | Editor tab   | Purpose |
 | ----------- | ------------ | ------- |
-| `library/sfx/`      | **SFX** | whooshes, impacts, risers, UI clicks (the tab also searches sound effects online — see "Music") |
+| `library/sfx/`      | **SFX** | 30 sound effects in `starter/` that ship with FableCut, plus the user's own (the tab also searches sound effects online — see "Music") |
 | `library/elements/` | **Elements** | overlay art: alpha PNGs, light leaks, textures, stickers |
 | `library/svg/`      | **SVG**      | animated vector graphics **you author** (convention below) |
 | `library/fonts/`    | font editor  | `.ttf/.otf/.woff/.woff2`, auto-registered, family name = file name; a variable font draws every `weight` |
@@ -295,8 +295,26 @@ SVG, Shapes, Templates); a group remembers the tab last open in it.
 
 - List via `GET /api/library?dir=sfx|elements|svg|fonts|presets|templates|workflows` (recursive; subfolders OK).
 - To use one in the timeline, add a media entry whose `src` is its library path,
-  e.g. `{ "id":"m_x", "name":"whoosh.mp3", "kind":"audio", "src":"/library/sfx/whoosh.mp3" }`
+  e.g. `{ "id":"m_x", "name":"whoosh-short.mp3", "kind":"audio", "src":"/library/sfx/starter/whoosh-short.mp3" }`
   — then reference it from clips like any other media.
+
+**Sound effects that ship** (`library/sfx/starter/`, all mp3, peaking at about −1 dBFS (−1.4 … −0.95), free to use
+in any video with no credit — made from scratch by `scripts/make-sfx.js`):
+
+| file | length | use |
+|---|---|---|
+| `whoosh-short` · `whoosh-long` · `whoosh-low` · `whoosh-high` · `whoosh-double` | 0.45 · 1.2 · 0.8 · 0.5 · 0.57 s | a cut, a slide, text flying in; loudest in the middle, so start it about half its length before the cut |
+| `swoosh-fast` · `swoosh-airy` · `swipe` | 0.25 · 0.6 · 0.22 s | quick, light passes: UI moves, fast transitions |
+| `impact-boom` · `impact-hit` · `impact-punch` · `impact-thud` | 2 · 1.25 · 0.35 · 0.5 s | hits; they start at once, so put the start on the hit |
+| `riser-short` · `riser-long` · `riser-tension` | 1.6 · 3.5 · 2.5 s | build-ups; end it on the drop or reveal |
+| `downlifter` · `downlifter-boom` | 2 · 2.5 s | the fall after a drop; the boom lands 1.1 s in |
+| `pop-low` · `pop-mid` · `pop-high` | 0.16 s | stickers, captions, words popping in |
+| `click-soft` · `click-tick` · `click-button` | 0.07 · 0.05 · 0.14 s | UI clicks and taps (a cursor click in a screen recording) |
+| `ding` · `chime-two-tone` | 1.4 · 1.56 s | a bell; a two-note notification |
+| `camera-shutter` · `typewriter` · `glitch-short` · `glitch-stutter` · `heartbeat` | 0.12 · 0.69 · 0.4 · 0.7 · 1.32 s | a photo, typing on, a glitch cut, tension |
+
+Set each one's level with `volume` or `gain`: they are mastered loud, and under speech
+about −12 dB (`gain:-12`) usually sits right.
 - Dropping files into these folders live-refreshes the open UI.
 
 ## Authoring animated SVGs (the `svg` clip kind)
@@ -2724,7 +2742,7 @@ Remember the source window is `duration × speed`.
 
 **Impact hit**: adjustment layer, 0.25–0.4 s at the hit:
 `{kind:"adjust", track:"V3", props:{shake:20, rgbSplit:8}}` + `impact-hit.mp3`
-from `library/sfx` on A2.
+from `library/sfx/starter/` on A2, starting on the hit.
 
 **VHS / glitch look**: `props: {rgbSplit:4, grain:35, saturation:120}` +
 `library/elements/vhs-scanlines.svg` on V3 with `blend:"soft-light", fit:"stretch"`.
@@ -2777,7 +2795,8 @@ register `{kind:"svg", src:"/library/svg/foo.svg"}`, clip on V2/V3. Scale/move/
 rotate with normal props & keyframes; the SVG's own CSS animation plays on top,
 frame-accurately.
 
-**Whoosh on a cut**: 0.4 s sfx clip from `library/sfx` on A2 aligned to the cut.
+**Whoosh on a cut**: `whoosh-short.mp3` (0.45 s) from `library/sfx/starter/` on A2, starting
+0.22 s before the cut so it peaks on it.
 
 **Ken Burns** (slow push on a photo):
 `keyframes: { scale:[{t:0,v:1},{t:D,v:1.2,ease:"linear"}], x:[{t:0,v:0},{t:D,v:-40,ease:"linear"}] }`.
