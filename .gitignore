@@ -6,11 +6,13 @@ media/*
 exports/*
 !exports/.gitkeep
 
-# Sound FX are local-only (their source licenses may not allow redistribution).
+# Sound FX: the starter set (library/sfx/starter/, made by scripts/make-sfx.js) ships with the repo; anything
+# else in library/sfx/ is the user's own (sound-effect sites rarely allow redistributing their files).
 # fonts/ (Google Fonts, OFL) and elements/ (self-authored SVGs) ship with the repo.
 library/sfx/*
 !library/sfx/.gitkeep
 !library/sfx/README.md
+!library/sfx/starter/
 
 # Local scratch / notes
 out/

@@ -102,7 +102,8 @@ change to the timeline is one undo step of its own.
 - Music: search openly licensed music and sound effects (Openverse), every
   result labelled with its licence (free to use, credit, non-commercial, share
   alike, no edits); an imported track keeps its licence, and the export lists
-  the credits for the video's description. Agents use `fablecut_music`.
+  the credits for the video's description. Agents use `fablecut_music`. 30 sound
+  effects (whooshes, impacts, risers, pops, clicks and more) ship with it, free to use.
 - Workflows: save a routine you want repeated (a podcast clean-up, the weekly
   reel) as steps plus the tool calls that did them; an agent lists them and
   follows one on the next project. Agents use `fablecut_workflows`.
