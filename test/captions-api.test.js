@@ -82,7 +82,7 @@ test("captions from the transcript, on a new lane above the title, timed word by
 
 test("refusals: a bad style, a locked caption, a missing file", async (t) => {
   const { dir, mcp } = await boot(t);
-  const bad = await mcp.callTool("fablecut_captions", { style: "comic" });
+  const bad = await mcp.callTool("fablecut_captions", { style: "fancy" });
   assert.equal(bad.isError, true);
   assert.match(bad.text, /style must be subtitle, karaoke, highlight, pop/);
   assert.match((await mcp.callTool("fablecut_captions", { import: path.join(dir, "nope.srt") })).text, /no such subtitle file/);

@@ -616,16 +616,19 @@ test("syncInspectorOffClip: a locked clip's fields and ◆ buttons are read-only
    tested against the compositor itself, type by type. */
 const BACKOUT = lift(/const backOut = (\(u\) => \{[^\n]*\});/);
 const TRANS = slice("function evalProps(", "/* Rebase clip-local keyframe times by -offset");
+const TRANSITION_TYPES = eval(/const TRANSITIONS = (\[[\s\S]*?\]);/.exec(SRC)[1]).filter((t) => t !== "none");
+const SHAPE_TRANSITIONS = eval(/const SHAPE_TRANSITIONS = (new Set\(\[[\s\S]*?\]\));/.exec(SRC)[1]);
 
 function makeTransSandbox({ W = 1280, H = 720 } = {}) {
   return new Function(
-    "DEFAULT_PROPS", "EASE", "FILTER_PRESETS", "backOut", "clamp", "els", "applyMotionPath",
+    "DEFAULT_PROPS", "EASE", "FILTER_PRESETS", "backOut", "clamp", "els", "applyMotionPath", "SHAPE_TRANSITIONS",
     `${TRANS}\nreturn { evalProps, applyTransition, transOffsetAt };`
   )(
     DEFAULT_PROPS, EASE, { none: {} }, BACKOUT,
     (v, a, b) => Math.min(b, Math.max(a, v)), // clamp, as in app.js
     { preview: { width: W, height: H } },
     () => {}, // applyMotionPath — motion paths have their own tests (motion.test.js)
+    SHAPE_TRANSITIONS,
   );
 }
 
@@ -658,9 +661,8 @@ test("transOffsetAt: no transitions, or outside their windows, is zero", () => {
 
 test("transOffsetAt: mirrors the compositor envelope for every transition type", () => {
   const { evalProps, transOffsetAt } = makeTransSandbox();
-  const types = ["fade", "slide-left", "slide-right", "slide-up", "slide-down",
-    "zoom", "wipe", "wipe-right", "wipe-up", "wipe-down", "iris", "spin",
-    "blur", "whip", "glitch", "pop"];
+  const types = TRANSITION_TYPES;
+  assert.ok(types.length >= 39, "every transition type is checked");
   const base = transClip();
   for (const type of types) {
     for (const side of ["In", "Out"]) {
@@ -675,6 +677,37 @@ test("transOffsetAt: mirrors the compositor envelope for every transition type",
       }
     }
   }
+});
+
+test("every transition type changes the clip half-way in and out, and is gone outside its window", () => {
+  const { evalProps } = makeTransSandbox();
+  const base = transClip();
+  const changed = (a, b) => Object.keys({ ...a, ...b }).some((k) => typeof a[k] === "number" ? Math.abs(a[k] - (+b[k] || 0)) > 1e-6 : a[k] !== b[k]);
+  for (const type of TRANSITION_TYPES) {
+    for (const side of ["In", "Out"]) {
+      const c = transClip({ ["transition" + side]: { type, duration: 0.8 } });
+      const t = side === "In" ? 10.4 : 14.6;
+      assert.ok(changed(evalProps(c, t), evalProps(base, t)), `${type} ${side}: nothing changes half-way`);
+      assert.ok(!changed(evalProps(c, 12.5), evalProps(base, 12.5)), `${type} ${side}: leaks outside its window`);
+    }
+  }
+  const shaped = transClip({ transitionOut: { type: "heart", duration: 1 } });
+  const p = evalProps(shaped, 14.5);
+  assert.equal(p._shapes.length, 1);
+  assert.equal(p._shapes[0][0], "heart", "shape transitions hand their shape to the compositor");
+  assert.ok(p._shapes[0][1] > 0 && p._shapes[0][1] < 1, "with how far it has gone");
+});
+
+test("transitions whose windows overlap combine instead of the exit replacing the entrance", () => {
+  const { evalProps } = makeTransSandbox();
+  const p = evalProps(transClip({ transitionIn: { type: "heart", duration: 4.5 }, transitionOut: { type: "diamond", duration: 4.5 } }), 12.5);
+  assert.deepEqual(p._shapes.map((s) => s[0]), ["heart", "diamond"], "both cuts reach the compositor");
+  const f = evalProps(transClip({ transitionIn: { type: "flip-x", duration: 4.5 }, transitionOut: { type: "flip-x", duration: 4.5 } }), 12.5);
+  const one = evalProps(transClip({ transitionIn: { type: "flip-x", duration: 4.5 } }), 12.5);
+  assert.ok(f._sx < one._sx, "the exit scales on top of the entrance");
+  const black = evalProps(transClip({ props: { brightness: 0 }, transitionIn: { type: "dip-black", duration: 2 } }), 10.5);
+  assert.equal(black.brightness, 0, "an explicit zero brightness stays zero");
+  assert.ok(evalProps(transClip({ transitionIn: { type: "dip-white", duration: 2 } }), 10.2)._whiteMix > 0, "dip-white mixes toward white");
 });
 
 test("box drag during a transition: the box lands where the pointer left it", () => {

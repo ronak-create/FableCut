@@ -228,7 +228,8 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 
 **Look**
 
-- 14 one-click filter presets (cinematic, teal-orange, noir, vintage, cyberpunk, sunset, midnight…)
+- 41 one-click filter presets (cinematic, teal-orange, noir, vintage, golden, 90s-cam, polaroid, moody, neon-night, bw-film…)
+- 24 **Looks**: ready-made colour grades (warm film, bleach bypass, day for night, teal & orange, sepia, night city…) with a strength slider, editable afterwards like any grade
 - **Adjustment layers** — one clip grades everything below it, Premiere-style
 - **Color workspace** (top bar → **Color**): live **waveform, RGB parade,
   vectorscope and histogram** beside the program monitor, and a **Color** tab
@@ -269,7 +270,7 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   blends like a picture, while its video and audio play and export as usual.
   Open one to edit it on the timeline, or precompose a selection. Agents use
   the `addComp`, `inComp` and `precompose` patch ops
-- **Animation presets and templates** — 33 ready-made entrances, exits,
+- **Animation presets and templates** — 53 ready-made entrances, exits,
   emphases and loops that fit any clip where it sits, and 30 templates (lower
   thirds, titles and a countdown, logo animations, callouts, 9:16 / 4:5 / 1:1 /
   16:9 social layouts) whose text, colours and logo you fill in, each placed as its own comp. Save your own
@@ -305,13 +306,14 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 - **Speed ramps** — keyframe `speed` and the engine time-remaps video *and* the
   export audio mix (the fast-into-slow-mo reel move)
 - **Camera shake** and **RGB-split/chromatic aberration**, both animatable
-- 17 transitions: fades, slides, wipes (4 directions), zoom, iris, spin, blur,
-  whip-pan, **glitch**, **pop**
+- 40 transitions: fades, dips to black or white, flash, slides, wipes (4 directions and
+  diagonal), barn doors, clock, blinds, heart / star / diamond irises, zoom, cross-zoom,
+  spin, flips, squeeze, blur, whip-pans, drop, shake, **glitch**, **pop**
 
 **Text**
 
-- **Title styles** — twenty one-tap cohesive looks (Impact, Elegant, Kinetic cut, Neon,
-  Luxury, Comic, Typewriter, Sticker, Cinematic, and more); new titles vary the font,
+- **Title styles** — thirty-six one-tap cohesive looks (Impact, Elegant, Kinetic cut, Neon,
+  Luxury, Comic, Typewriter, Sticker, Cinematic, Stencil, Tech, Newspaper, Signature, and more); new titles vary the font,
   placement and animation automatically instead of defaulting to one flat style. The
   font picker groups about sixty Google fonts by look, and any other loads by name
 - Kinetic captions: typewriter, word-pop, word-slide, karaoke, **letter-pop**,

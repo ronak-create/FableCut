@@ -29,8 +29,13 @@ test("options: defaults, and every bad argument refused with a reason", () => {
   assert.throws(() => C.options({ clips: [{ from: 0, to: 200 }] }, talk({ clips: [{ id: "c", mediaId: "m", kind: "video", track: "V1", start: 0, in: 0, duration: 400 }] })), /at most 180 s/);
   bad({ clips: Array.from({ length: 11 }, () => ({ from: 0, to: 5 })) }, /up to 10/);
   bad({ clips: [{ from: 0, to: 5 }], aspect: "7:3" }, /aspect must be one of/);
-  bad({ clips: [{ from: 0, to: 5 }], captions: "neon" }, /captions must be one of/);
+  bad({ clips: [{ from: 0, to: 5 }], captions: "sparkly" }, /captions must be one of/);
   assert.throws(() => C.options({ clips: [{ from: 0, to: 5 }] }, talk({ clips: [] })), /timeline is empty/);
+});
+
+test("options: every caption style the captions module offers is accepted", () => {
+  const Cap = require("../captions.js");
+  for (const style of Object.keys(Cap.STYLES)) assert.equal(C.options({ clips: [{ from: 0, to: 5 }], captions: style }, talk()).captions, style, style);
 });
 
 test("options: locked material is refused before anything changes (an extract can't cut it, so the copy would keep it whole)", () => {

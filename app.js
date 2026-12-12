@@ -93,7 +93,14 @@ const ANIMATABLE = ["x", "y", "scale", "rotation", "opacity", "volume", "pan", "
   "fontSize", "letterSpacing", "glow", "anchorX", "anchorY", "trimStart", "trimEnd", "trimOffset", "pathOffset"];
 const TRANSITIONS = ["none", "fade", "slide-left", "slide-right", "slide-up", "slide-down",
   "zoom", "wipe", "wipe-right", "wipe-up", "wipe-down", "iris", "spin", "blur", "whip",
-  "glitch", "pop"];
+  "glitch", "pop",
+  "dip-black", "dip-white", "flash", "cross-zoom", "zoom-spin", "whip-up", "whip-down", "drop",
+  "flip-x", "flip-y", "squeeze", "rotate", "shake",
+  "wipe-diagonal", "wipe-diagonal-reverse", "barn-door", "barn-door-vertical", "clock",
+  "blinds", "blinds-vertical", "heart", "star", "diamond"];
+/* Transitions that cut the picture to a shape (clipTransitionShape draws them) */
+const SHAPE_TRANSITIONS = new Set(["wipe-diagonal", "wipe-diagonal-reverse", "barn-door", "barn-door-vertical", "clock",
+  "blinds", "blinds-vertical", "heart", "star", "diamond"]);
 const TEXT_ANIMS = ["none", "typewriter", "word-pop", "word-slide", "karaoke", "highlight",
   "letter-pop", "wave", "bounce", "shake",
   "clip-reveal", "zoom-in", "font-cut", "rise-mask"];
@@ -115,6 +122,39 @@ const FILTER_PRESETS = {
   cyberpunk: { saturation: 140, hue: 12, contrast: 118, temperature: -15, vignette: 25 },
   sunset: { temperature: 24, tint: 6, brightness: 105, saturation: 116, contrast: 104, vignette: 20 },
   midnight: { temperature: -24, brightness: 88, contrast: 122, saturation: 94, vignette: 38 },
+  // everyday
+  fresh: { brightness: 104, saturation: 112, contrast: 104, temperature: -4 },
+  "soft-skin": { brightness: 105, contrast: 92, saturation: 96, temperature: 6, blur: 0.3 },
+  "bright-day": { brightness: 110, contrast: 106, saturation: 110 },
+  clean: { contrast: 108, saturation: 102, brightness: 102 },
+  // food
+  tasty: { saturation: 126, contrast: 108, temperature: 12, brightness: 103 },
+  golden: { temperature: 34, tint: 4, saturation: 112, brightness: 104, vignette: 12 },
+  crisp: { contrast: 122, saturation: 108, brightness: 101 },
+  // places
+  "vivid-sky": { saturation: 128, temperature: -14, contrast: 110 },
+  "lush-green": { saturation: 122, tint: 14, hue: 6, contrast: 104 },
+  desert: { temperature: 30, saturation: 92, contrast: 106, sepia: 10 },
+  ocean: { temperature: -22, tint: -6, saturation: 118, hue: -4 },
+  // retro
+  "70s": { sepia: 28, saturation: 112, temperature: 18, contrast: 94, vignette: 24 },
+  "80s": { saturation: 136, hue: -10, contrast: 112, tint: -8 },
+  "90s-cam": { saturation: 88, contrast: 90, brightness: 106, temperature: 8, blur: 0.4, vignette: 18 },
+  polaroid: { contrast: 88, brightness: 108, saturation: 90, temperature: 10, tint: -4, sepia: 12 },
+  "sepia-tone": { sepia: 80, contrast: 104, brightness: 102 },
+  // mood
+  moody: { brightness: 90, contrast: 118, saturation: 82, temperature: -8, vignette: 34 },
+  dusk: { temperature: 16, tint: 10, brightness: 94, saturation: 108, vignette: 28 },
+  rainy: { temperature: -18, saturation: 78, contrast: 94, brightness: 96 },
+  "neon-night": { saturation: 150, contrast: 120, hue: 18, temperature: -20, brightness: 94 },
+  pastel: { saturation: 74, brightness: 112, contrast: 86, tint: -4 },
+  matte: { contrast: 82, brightness: 106, saturation: 92 },
+  // black and white, and toned
+  "bw-high": { grayscale: 100, contrast: 145 },
+  "bw-film": { grayscale: 100, contrast: 116, sepia: 8, vignette: 26 },
+  silver: { grayscale: 100, contrast: 100, brightness: 112 },
+  cyanotype: { saturation: 30, temperature: -90, tint: 8, contrast: 112, brightness: 104 },   // blue print: a cold shift, mostly desaturated
+  "faded-film": { contrast: 84, saturation: 80, brightness: 108, sepia: 14, vignette: 20 },
 };
 const SYSTEM_FONTS = ["Segoe UI", "Arial", "Georgia", "Impact", "Courier New",
   "Trebuchet MS", "Verdana", "Times New Roman", "Comic Sans MS", "Consolas"];
@@ -139,7 +179,7 @@ const FONT_CUT_DEFAULT = ["Anton", "Bebas Neue", "Archivo Black", "Oswald", "Imp
 const STYLE_RESET = {   // decorative props a style owns; reset before applying
   color2: "", glow: 0, glowColor: "", strokeWidth: 0, bgColor: "#000000", bgOpacity: 0,
   rotation: 0, letterSpacing: 0, uppercase: false, italic: false, textShadow: 12,
-  fontCutSet: undefined, align: "center", weight: 0, strokeColor: "#000000", highlightColor: "#ffd166",
+  fontCutSet: undefined, align: "center", weight: 0, strokeColor: "#000000", highlightColor: "#ffd166", bgShape: "lines",
 };
 const TITLE_STYLES = {
   plain: { label: "Plain", place: "center", props: { font: "Segoe UI", fontSize: 72, bold: true, color: "#ffffff", textAnim: "none" } },
@@ -163,9 +203,26 @@ const TITLE_STYLES = {
   sticker: { label: "Sticker", place: "lower", props: { font: "Fredoka", fontSize: 80, bold: false, weight: 700, color: "#ffffff", bgColor: "#7b6cff", bgOpacity: 1, rotation: -2, textShadow: 0, textAnim: "word-pop" } },
   glitch: { label: "Glitch", place: "center", props: { font: "Russo One", fontSize: 100, bold: false, uppercase: true, color: "#e8f9ff", glow: 30, glowColor: "#ff2e63", letterSpacing: 2, textAnim: "shake" } },
   cinematic: { label: "Cinematic", place: "center", props: { font: "Cormorant Garamond", fontSize: 84, bold: false, weight: 500, uppercase: true, color: "#f2efe9", letterSpacing: 14, textShadow: 8, textAnim: "rise-mask" } },
+  stencil: { label: "Stencil", place: "center", props: { font: "Saira Stencil One", fontSize: 104, bold: false, uppercase: true, color: "#f2c94c", letterSpacing: 4, textShadow: 10, textAnim: "clip-reveal" } },
+  gradientPop: { label: "Gradient pop", place: "center", props: { font: "Poppins", fontSize: 104, bold: false, weight: 800, color: "#ff6ec7", color2: "#7b6cff", textShadow: 14, textAnim: "word-pop" } },
+  chalk: { label: "Chalk", place: "center", props: { font: "Cabin Sketch", fontSize: 104, bold: false, color: "#f5f5f0", textShadow: 4, textAnim: "letter-pop" } },
+  marker: { label: "Marker", place: "lower-left", props: { font: "Permanent Marker", fontSize: 88, bold: false, color: "#ffffff", rotation: -2, textShadow: 12, textAnim: "word-slide" } },
+  newspaper: { label: "Newspaper", place: "lower", props: { font: "Playfair Display", fontSize: 64, bold: false, weight: 900, color: "#111111", bgColor: "#f4f1ea", bgOpacity: 1, bgShape: "box", textShadow: 0, textAnim: "clip-reveal" } },
+  tech: { label: "Tech", place: "center", props: { font: "Orbitron", fontSize: 84, bold: false, weight: 700, uppercase: true, color: "#e6fdff", glow: 25, glowColor: "#00e5ff", letterSpacing: 6, textAnim: "typewriter" } },
+  softGlow: { label: "Soft glow", place: "center", props: { font: "Quicksand", fontSize: 92, bold: false, weight: 600, color: "#fff7e6", glow: 35, glowColor: "#ffcf8a", textAnim: "zoom-in" } },
+  slab: { label: "Slab", place: "lower", props: { font: "Alfa Slab One", fontSize: 92, bold: false, color: "#ffffff", strokeWidth: 4, strokeColor: "#222222", textShadow: 16, textAnim: "rise-mask" } },
+  editorial: { label: "Editorial", place: "lower-left", props: { font: "DM Serif Display", fontSize: 88, bold: false, italic: true, color: "#ffffff", textShadow: 10, textAnim: "clip-reveal" } },
+  bubble: { label: "Bubble", place: "center", props: { font: "Baloo 2", fontSize: 104, bold: false, weight: 800, color: "#ffffff", strokeWidth: 10, strokeColor: "#ff5fa2", textShadow: 0, textAnim: "bounce" } },
+  retroGame: { label: "Retro game", place: "center", props: { font: "Press Start 2P", fontSize: 56, bold: false, color: "#ffe66d", strokeWidth: 4, strokeColor: "#1b1b3a", textShadow: 0, textAnim: "typewriter" } },
+  signature: { label: "Signature", place: "lower-left", props: { font: "Allura", fontSize: 120, bold: false, color: "#ffffff", textShadow: 8, textAnim: "clip-reveal" } },
+  rounded: { label: "Rounded tag", place: "lower", props: { font: "Nunito", fontSize: 68, bold: false, weight: 900, color: "#111111", bgColor: "#ffd166", bgOpacity: 1, textShadow: 0, textAnim: "word-pop" } },
+  bigCaps: { label: "Big caps", place: "center", props: { font: "Oswald", fontSize: 140, bold: false, weight: 700, uppercase: true, color: "#ffffff", letterSpacing: 1, textShadow: 20, textAnim: "zoom-in" } },
+  sunsetGradient: { label: "Sunset gradient", place: "center", props: { font: "Archivo Black", fontSize: 100, bold: false, uppercase: true, color: "#ffd166", color2: "#ff4d6d", textShadow: 14, textAnim: "word-slide" } },
+  lowerBar: { label: "Lower bar", place: "lower-left", props: { font: "Lato", fontSize: 60, bold: false, weight: 700, color: "#ffffff", bgColor: "#e63946", bgOpacity: 1, bgShape: "box", textShadow: 0, textAnim: "rise-mask" } },
 };
 const STYLE_CYCLE = ["impact", "elegant", "kinetic", "neon", "handwritten", "serifDrop", "boldRise", "luxury",
-  "popOutline", "boxed", "comic", "typewriter", "script", "sticker", "cinematic"];
+  "popOutline", "boxed", "comic", "typewriter", "script", "sticker", "cinematic",
+  "slab", "editorial", "bigCaps", "softGlow", "marker", "gradientPop", "lowerBar"];
 const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|aac|flac|mpeg)$/i;
 const VIDEO_EXT = /\.(mp4|webm|mov|mkv|m4v)$/i;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
@@ -9699,7 +9756,7 @@ function buildTranscriptPage() {
       </div>
       <div class="tr-row">
         <span class="tr-lbl">Captions</span>
-        <select data-tr-cap-style title="The look: subtitle on a dark bar, karaoke (words light up as said), highlight (the word being said in colour), word pop (a few big words at a time)">${Object.entries(FableCutCaptions.STYLES).map(([k, st]) =>
+        <select data-tr-cap-style title="The captions' look: subtitle, karaoke (words light up as said), highlight (the word being said in colour), word pop, boxed, neon, minimal, comic, typed or bold yellow">${Object.entries(FableCutCaptions.STYLES).map(([k, st]) =>
           `<option value="${k}" ${k === (set.captionStyle || FableCutCaptions.DEFAULT_STYLE) ? "selected" : ""}>${st.label}</option>`).join("")}</select>
         <button type="button" class="btn tiny" data-tr-cap-add title="Make captions from these words, timed word by word, on a video lane above the edit (replaces the captions there; one undo step)">Add captions</button>
         <button type="button" class="btn tiny" data-tr-cap-file="srt" title="Download the timeline's captions as a SubRip file">SRT</button>
@@ -10016,7 +10073,9 @@ function placeCaptions(list, styleKey, from) {
   project.clips = project.clips.filter((c) => !oldIds.has(c.id));
   for (const id of oldIds) state.selIds.delete(id);
   if (oldIds.has(state.selId)) state.selId = null;
-  for (const cue of list) project.clips.push({ ...C.clip(cue, { style: styleKey, width: project.width, height: project.height, track }), id: "c_" + uid() });
+  const placed = list.map((cue) => ({ ...C.clip(cue, { style: styleKey, width: project.width, height: project.height, track }), id: "c_" + uid() }));
+  for (const pc of placed) project.clips.push(pc);   // not push(...placed): a long import must not become an argument limit
+  for (const fam of new Set(placed.map((c) => c.props && c.props.font).filter(Boolean))) ensureFont(String(fam));   // the preview needs the style's face now, not after the next reload
   pushUndo(snap);
   pruneSelection();
   state.dirtyTimeline = true;
@@ -11661,7 +11720,83 @@ function applyTransition(p, type, k, W, H, dir, audioG = null) {
       p.scale = (+p.scale || 1) * Math.max(0.001, backOut(1 - k));
       p.opacity *= Math.min(1, (1 - k) * 2.5);
       break;
+    case "dip-black": // the picture goes to black (not transparent), so it dips through black over whatever is under it
+      p.brightness = (p.brightness == null || isNaN(+p.brightness) ? 100 : +p.brightness) * (1 - k); p.volume *= audioG ?? 1 - k; break;
+    case "dip-white": // the picture goes to white: buildFilter mixes it toward white (a brightness gain can't lift black)
+      p._whiteMix = Math.min(1, (p._whiteMix || 0) + k);
+      p.volume *= audioG ?? 1 - k; break;
+    case "flash":
+      p.brightness = (p.brightness == null || isNaN(+p.brightness) ? 100 : +p.brightness) * (1 + 3 * k); p.opacity *= 1 - k * k; break;
+    case "cross-zoom":
+      p.scale = (+p.scale || 1) * (1 + 1.5 * k); p.blur = (+p.blur || 0) + k * 20;
+      p.opacity *= 1 - k * k; p.volume *= audioG ?? 1 - k; break;
+    case "zoom-spin":
+      p.scale = (+p.scale || 1) * (1 + 1.2 * k); p.rotation = (+p.rotation || 0) + dir * k * 90; p.opacity *= 1 - k; break;
+    case "whip-up":
+      p.y = (+p.y || 0) - dir * EASE["ease-in"](k) * H * 1.4; p.blur = (+p.blur || 0) + k * 16; break;
+    case "whip-down":
+      p.y = (+p.y || 0) + dir * EASE["ease-in"](k) * H * 1.4; p.blur = (+p.blur || 0) + k * 16; break;
+    case "drop": // falls out of the bottom (in: drops in from the top)
+      p.y = (+p.y || 0) + dir * EASE["ease-in"](k) * H; p.opacity *= 1 - k * k; break;
+    case "flip-x": p._sx = (p._sx ?? 1) * Math.cos(k * Math.PI / 2); break;   // turns edge-on, like a card (an entrance and an exit overlapping multiply)
+    case "flip-y": p._sy = (p._sy ?? 1) * Math.cos(k * Math.PI / 2); break;
+    case "squeeze": p._sx = (p._sx ?? 1) * (1 - k); p.opacity *= 1 - k * k; break;
+    case "rotate":
+      p.rotation = (+p.rotation || 0) + dir * k * 45; p.scale = (+p.scale || 1) * (1 - 0.2 * k); p.opacity *= 1 - k; break;
+    case "shake": // deterministic jitter that grows as it goes
+      p.x = (+p.x || 0) + Math.sin(k * 90) * k * W * 0.03;
+      p.y = (+p.y || 0) + Math.cos(k * 70) * k * H * 0.02;
+      p.opacity *= 1 - k * k; break;
+    default:
+      if (SHAPE_TRANSITIONS.has(type)) (p._shapes || (p._shapes = [])).push([type, k]);   // an entrance and an exit overlapping both cut
   }
+}
+/* The part of the canvas a clip still shows during a shape transition at k (0 = all of it, 1 = none):
+   a clip path set on ctx2d, in canvas space, before the clip's own transform (like wipe and iris). */
+function clipTransitionShape(type, k, W, H) {
+  const c = ctx2d, cx = W / 2, cy = H / 2;
+  c.beginPath();
+  if (type === "wipe-diagonal" || type === "wipe-diagonal-reverse") {
+    // keep where u + v >= 2k, u and v the position across and down (0…1); reverse runs from the top right
+    const d = 2 * k, X = (u) => (type === "wipe-diagonal-reverse" ? 1 - u : u) * W, Y = (v) => v * H;
+    const pts = d <= 1 ? [[d, 0], [1, 0], [1, 1], [0, 1], [0, d]] : [[1, d - 1], [1, 1], [d - 1, 1]];
+    pts.forEach(([u, v], i) => (i ? c.lineTo(X(u), Y(v)) : c.moveTo(X(u), Y(v))));
+    c.closePath();
+  } else if (type === "barn-door") {
+    const w = (W / 2) * (1 - k);
+    c.rect(0, 0, w, H); c.rect(W - w, 0, w, H);
+  } else if (type === "barn-door-vertical") {
+    const h = (H / 2) * (1 - k);
+    c.rect(0, 0, W, h); c.rect(0, H - h, W, h);
+  } else if (type === "clock") {
+    if (k < 1) { c.moveTo(cx, cy); c.arc(cx, cy, Math.hypot(W, H), -Math.PI / 2 + k * Math.PI * 2, Math.PI * 1.5); c.closePath(); }
+  } else if (type === "blinds" || type === "blinds-vertical") {
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      if (type === "blinds") { const h = H / n; c.rect(0, i * h + k * h, W, h * (1 - k)); }
+      else { const w = W / n; c.rect(i * w + k * w, 0, w * (1 - k), H); }
+    }
+  } else {   // heart, star, diamond: an iris in that shape, closing on the centre
+    // the heart's notch dips 5/17 of r below its top: open, it must still clear the frame's top edge, or the
+    // top centre pops in when the shape is removed at k = 0
+    const open = type === "heart" ? Math.max(Math.hypot(W, H) * 0.7, 3.6 * cy) : Math.hypot(W, H) * (type === "star" ? 1.05 : 0.75);
+    const r = (k >= 1 ? 0 : Math.max(0.01, 1 - k)) * open;   // closed all the way at k = 1: nothing of the picture shows
+    if (type === "diamond") {
+      c.moveTo(cx, cy - r); c.lineTo(cx + r, cy); c.lineTo(cx, cy + r); c.lineTo(cx - r, cy);
+    } else if (type === "star") {
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+        i ? c.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)) : c.moveTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a));
+      }
+    } else {   // the classic heart curve, 64 points
+      for (let i = 0; i < 64; i++) {
+        const t = i / 64 * Math.PI * 2, x = 16 * Math.sin(t) ** 3, y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        i ? c.lineTo(cx + x * r / 17, cy + y * r / 17) : c.moveTo(cx + x * r / 17, cy + y * r / 17);
+      }
+    }
+    c.closePath();
+  }
+  c.clip();
 }
 /* Translation the in/out transition envelopes add on top of the keyframed
    props at timeline time t — probed through applyTransition itself, so it can
@@ -12342,6 +12477,7 @@ function buildFilter(p) {
   if (p.grayscale) parts.push(`grayscale(${p.grayscale}%)`);
   if (p.sepia) parts.push(`sepia(${p.sepia}%)`);
   if (p.invert) parts.push(`invert(${p.invert}%)`);
+  if (p._whiteMix > 0) parts.push("invert(100%)", `brightness(${Math.max(0, 1 - p._whiteMix) * 100}%)`, "invert(100%)");   // c → 1 − (1 − c)(1 − k): toward white, alpha kept
   return parts.length ? parts.join(" ") : "none";
 }
 /** Active, enabled clips across enabled video tracks at time `t`, in compositing order
@@ -12401,8 +12537,8 @@ function anchorScreenPt(c, p, W, H, t = state.time) {
    handle to rotate. Maps gestures straight onto props.x/y/scale/rotation. */
 function clipBounds(c, p, W, H, t = state.time) {
   const box = layerBox(c, p, W, H, t), m = layerScreenMatrix(c, p, W, H, t);
-  const o = m.transformPoint(new DOMPoint(box.ox, box.oy)), k = Math.hypot(m.a, m.b) || 1;
-  return { cx: o.x, cy: o.y, hw: box.hw * k, hh: box.hh * k, rot: Math.atan2(m.b, m.a) };
+  const o = m.transformPoint(new DOMPoint(box.ox, box.oy)), k = Math.hypot(m.a, m.b) || 1, kh = Math.hypot(m.c, m.d) || 1;   // a flip / squeeze scales one axis only
+  return { cx: o.x, cy: o.y, hw: box.hw * k, hh: box.hh * kh, rot: Math.atan2(m.b, m.a) };
 }
 /** The picture's box in its drawn space (content scale applied): centre offset and half size. */
 const NULL_HALF = 40;
@@ -12444,7 +12580,10 @@ function parentScreenMatrix(c, W, H, t) {
 /** Canvas px of the clip's drawn space, before its content scale (shake left out). */
 function layerScreenMatrix(c, p, W, H, t) {
   const as = Motion.contentScale(c, p);
-  return parentScreenMatrix(c, W, H, t).translate(+p.x || 0, +p.y || 0).rotate(+p.rotation || 0)
+  const m = parentScreenMatrix(c, W, H, t).translate(+p.x || 0, +p.y || 0).rotate(+p.rotation || 0);
+  // a flip / squeeze transition scales the drawn clip, so its handles and drags must follow
+  if (p._sx != null || p._sy != null) m.scaleSelf(Math.max(0.001, p._sx ?? 1), Math.max(0.001, p._sy ?? 1));
+  return m
     .translate(-(+p.anchorX || 0) * as, -(+p.anchorY || 0) * as);
 }
 /** How much the clip's parents scale it (1 without a parent). */
@@ -13567,6 +13706,7 @@ function drawClipPicture(c, W, H, t, layered) {
     else ctx2d.rect(0, 0, W * (1 - k), H);
     ctx2d.clip();
   }
+  if (p._shapes) for (const [type, k] of p._shapes) clipTransitionShape(type, k, W, H);   // each clip() intersects with the last
   if (p._iris != null) {
     ctx2d.beginPath();
     ctx2d.arc(W / 2, H / 2, Math.max(0.01, (1 - p._iris)) * Math.hypot(W, H) * 0.55, 0, Math.PI * 2);
@@ -13581,6 +13721,7 @@ function drawClipPicture(c, W, H, t, layered) {
   if (pm) ctx2d.transform(pm[0], pm[1], pm[2], pm[3], pm[4], pm[5]);
   ctx2d.translate(+p.x || 0, +p.y || 0);
   ctx2d.rotate((p.rotation || 0) * Math.PI / 180);
+  if (p._sx != null || p._sy != null) ctx2d.scale(Math.max(0.001, p._sx ?? 1), Math.max(0.001, p._sy ?? 1));   // flip / squeeze transitions
   if (p.shake > 0) { // deterministic multi-sine handheld/impact shake
     const a = +p.shake, tt = t * clamp(+p.shakeSpeed || 8, 0.5, 40) * Math.PI * 2;
     ctx2d.translate(
@@ -20758,7 +20899,7 @@ const WHEEL_RIM = { lift: 0.25, gamma: 0.5, gain: 0.5, offset: 0.25 };    // Cb/
 const WHEEL_MASTER = { lift: 0.5, gamma: 1, gain: 1, offset: 0.5 };       // master slider range ±
 const colorState = { open: false, ws: "edit", pick: false, sig: "", drag: null, clipboard: null, disc: null,
   curveTab: "curves", curveCh: "y", curvePick: false, curveMark: null, cdrag: null,
-  layer: -1, layerClip: null, qualPick: false, mdrag: false };
+  layer: -1, layerClip: null, qualPick: false, mdrag: false, look: null, lookStrength: 100, lookSig: "" };
 const scopes = { slots: ["waveform", "vectorscope"], last: 0, built: false, els: [], vecColor: null,
   src: document.createElement("canvas"), tmp: document.createElement("canvas") };
 scopes.srcCtx = scopes.src.getContext("2d", { willReadFrequently: true });
@@ -20808,6 +20949,9 @@ function renderColorPage(force = false) {
     if (runtime.matte) setMatte(null, false);
     if (colorState.qualPick) setQualPick(false);
   }
+  // the Look menu shows a look only while this clip's grade is still the one it made: another clip, an edit, an
+  // undo or a reset makes it an ordinary grade, which the strength slider must not overwrite
+  if (colorState.look && (!c || colorState.lookSig !== `${c.id}|${JSON.stringify(c.props.grade || null)}`)) colorState.look = null;
   if (colorState.layer >= gradeLayers(c).length) colorState.layer = gradeLayers(c).length - 1;
   const sig = colorPageSig(c);
   if (!force && sig === colorState.sig) return;
@@ -20834,6 +20978,14 @@ function renderColorPage(force = false) {
       <button type="button" class="btn tiny" data-gact="copy" title="Copy this clip's grade">Copy</button>
       <button type="button" class="btn tiny" data-gact="paste" ${colorState.clipboard ? "" : "disabled"} title="Paste the copied grade onto the selected clips">Paste${nSel > 1 ? ` → ${nSel}` : ""}</button>
       <button type="button" class="btn tiny" data-gact="reset" title="Reset the whole grade, layers included">Reset all</button>
+    </div>
+    <div class="cp-head cp-tools cp-looks">
+      <select data-look title="A look: a ready-made primary grade (your layers stay). Fine-tune it afterwards like any grade.">
+        <option value="">Look…</option>${Object.entries(Color.LOOKS).map(([k, L]) =>
+          `<option value="${k}" ${k === colorState.look ? "selected" : ""}>${escapeHtml(L.label)}</option>`).join("")}
+      </select>
+      <input type="range" data-look-strength min="0" max="100" step="1" value="${colorState.lookStrength}" ${colorState.look ? "" : "disabled"} title="How strong the look is">
+      <span class="cp-look-pct" data-look-pct>${colorState.lookStrength}%</span>
     </div>
     ${layersStripHtml(c)}
     ${layerSectionsHtml(c)}
@@ -20973,6 +21125,42 @@ function bindColorPage(c) {
       const vals = [0, 0, 0, cur[3]];
       pushUndo(); writeGrade(c, { [w]: vals }); drawWheel(w, vals);
     });
+  }
+  /* Looks: the chosen look at the strength set replaces the primary grade; layers stay */
+  const applyLook = () => {
+    if (!colorState.look) return;
+    const g = Color.lookGrade(colorState.look, colorState.lookStrength / 100), layers = c.props.grade && c.props.grade.layers;
+    const next = Color.normalizeGrade({ ...(g || {}), ...(layers ? { layers } : {}) });
+    if (next) c.props.grade = next; else delete c.props.grade;
+    colorState.layer = -1;   // the primary: a layer's matte or colour pick no longer applies
+    if (runtime.matte) setMatte(null, false);
+    if (colorState.qualPick) setQualPick(false);
+    colorState.lookSig = `${c.id}|${JSON.stringify(c.props.grade || null)}`;
+    colorState.sig = colorPageSig(c);
+    scheduleSave();
+  };
+  const lookSel = root.querySelector("[data-look]"), lookStr = root.querySelector("[data-look-strength]");
+  if (lookSel) lookSel.addEventListener("change", () => {
+    if (!guard()) { renderColorPage(true); return; }
+    colorState.look = lookSel.value || null;
+    if (colorState.look) { pushUndo(); applyLook(); }
+    renderColorPage(true);
+  });
+  if (lookStr) {
+    let undone = false;   // one undo step per drag or per key press, never two
+    lookStr.addEventListener("pointerdown", () => { if (colorState.look && guard()) { pushUndo(); undone = true; } });
+    // the slider's own keys adjust it; they must not reach the window's playhead shortcuts
+    lookStr.addEventListener("keydown", (e) => { if (/^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/.test(e.key)) e.stopPropagation(); });
+    lookStr.addEventListener("input", () => {
+      if (isGroupLocked(c)) return;
+      // a manual grade edit since the look was applied makes it an ordinary grade: the slider must not overwrite it
+      if (colorState.look && colorState.lookSig !== `${c.id}|${JSON.stringify(c.props.grade || null)}`) { colorState.look = null; renderColorPage(true); return; }
+      if (!undone) { pushUndo(); undone = true; }
+      colorState.lookStrength = +lookStr.value;
+      root.querySelector("[data-look-pct]").textContent = lookStr.value + "%";
+      applyLook();
+    });
+    lookStr.addEventListener("change", () => { undone = false; renderColorPage(true); });
   }
   for (const b of root.querySelectorAll("[data-gact]")) b.addEventListener("click", () => {
     const a = b.dataset.gact;

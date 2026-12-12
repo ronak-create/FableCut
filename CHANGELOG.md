@@ -14,6 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stamp), two logo animations (glitch, light sweep), five social layouts (question card,
   4:5 carousel cover, end screen with two video frames, link in bio, price tag) and four
   callouts (arrow and label, circle highlight, numbered steps, before / after).
+- **Looks.** 24 ready-made colour grades in the Color tab's **Look…** menu (warm and cool
+  film, bleach bypass, cross process, day for night, teal & orange, matte, golden hour,
+  sepia, black and white and more), with a strength slider. A look replaces the primary
+  grade and keeps your layers; afterwards it is an ordinary grade you can fine-tune.
+  Agents: `setGrade {look, strength}`.
+- **More to choose from:** 27 new filter presets (41 in all), 16 new title styles (36),
+  6 new caption styles (boxed, neon, minimal, comic, typed, bold yellow) and 20 new
+  animation presets (swing, elastic, focus, glitch, roll, letter tracking, heartbeat,
+  jello, rubber band, ta-da, nod, pendulum, drift, glow pulse).
+- **23 new transitions (40 in all):** dip to black or white, flash, cross-zoom, zoom-spin,
+  whip up and down, drop, flip (horizontal and vertical), squeeze, rotate, shake, and shape
+  transitions: diagonal wipes, barn doors, clock, blinds, and heart, star and diamond irises.
+  They run in the same compositor as the rest, so exports match the preview.
 - **30 sound effects ship with FableCut** (`library/sfx/starter/`, in the **SFX** tab):
   whooshes, swooshes, impacts, risers, downlifters, pops, clicks, a ding and a chime, a
   camera shutter, a typewriter, glitches, a swipe and a heartbeat. Made from scratch for

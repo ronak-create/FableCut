@@ -67,6 +67,12 @@
     { id: "whip-in", name: "Whip in", length: 0.45, keys: { x: [k(0, -1400), k(0.45, 0, "ease-out")] }, props: { motionBlur: 180 } },
     { id: "rise-blur", name: "Rise and focus", length: 0.8, keys: { y: [k(0, 40), k(0.8, 0, "ease-out")], blur: [k(0, 16), k(0.8, 0, "ease-out")], opacity: [k(0, 0), k(0.5, 1)] } },
     { id: "draw-on", name: "Draw on (shapes)", length: 1, keys: { trimEnd: [k(0, -100), k(1, 0, "ease-out")] } },
+    { id: "swing-in", name: "Swing in", length: 0.7, keys: { rotation: [k(0, -30), k(0.4, 8, "ease-out"), k(0.55, -3), k(0.7, 0)], opacity: [k(0, 0), k(0.2, 1)] } },
+    { id: "elastic-in", name: "Elastic in", length: 0.8, keys: { scale: [k(0, 0), k(0.3, 1.25, "ease-out"), k(0.45, 0.9), k(0.6, 1.05), k(0.8, 1)], opacity: [k(0, 0), k(0.1, 1)] } },
+    { id: "focus-in", name: "Focus in", length: 0.6, keys: { blur: [k(0, 24), k(0.6, 0, "ease-out")], scale: [k(0, 1.08), k(0.6, 1, "ease-out")], opacity: [k(0, 0), k(0.3, 1)] } },
+    { id: "glitch-in", name: "Glitch in", length: 0.5, keys: { rgbSplit: [k(0, 22), k(0.5, 0, "ease-out")], x: [k(0, 30), k(0.08, -24), k(0.16, 16), k(0.26, -8), k(0.36, 4), k(0.5, 0)], opacity: [k(0, 0), k(0.06, 1)] } },
+    { id: "roll-in", name: "Roll in", length: 0.8, keys: { x: [k(0, -500), k(0.8, 0, "ease-out")], rotation: [k(0, -360), k(0.8, 0, "ease-out")], opacity: [k(0, 0), k(0.2, 1)] } },
+    { id: "track-in", name: "Letters close in (titles)", length: 0.8, keys: { letterSpacing: [k(0, 40), k(0.8, 0, "ease-out")], opacity: [k(0, 0), k(0.4, 1)] } },
   ].map((p) => ({ ...p, group: "In", anchor: "in" }));
   const OUT = [
     mirror(IN[0], "fade-out", "Fade out"),
@@ -80,6 +86,12 @@
     { ...mirror(IN[9], "whip-out", "Whip out"), keys: { x: [k(0, 0), k(0.45, 1400, "ease-in")] } },
     mirror(IN[10], "sink-blur", "Sink and blur"),
     mirror(IN[11], "draw-off", "Draw off (shapes)"),
+    mirror(IN[12], "swing-out", "Swing out"),
+    mirror(IN[13], "elastic-out", "Elastic out"),
+    mirror(IN[14], "focus-out", "Blur out"),
+    mirror(IN[15], "glitch-out", "Glitch out"),
+    { ...mirror(IN[16], "roll-out", "Roll out"), keys: { x: [k(0, 0), k(0.8, 500, "ease-in")], rotation: [k(0, 0), k(0.8, 360, "ease-in")], opacity: [k(0, 1), k(0.6, 1), k(0.8, 0)] } },
+    mirror(IN[17], "track-out", "Letters spread out (titles)"),
   ];
   const AT = [
     { id: "pulse", name: "Pulse", length: 0.4, keys: { scale: [k(0, 1), k(0.15, 1.12, "ease-out"), k(0.4, 1)] } },
@@ -87,6 +99,11 @@
     { id: "wobble", name: "Wobble", length: 0.5, keys: { rotation: [k(0, 0), k(0.12, -8, "ease-out"), k(0.3, 6), k(0.5, 0)] } },
     { id: "bounce", name: "Bounce", length: 0.65, keys: { y: [k(0, 0), k(0.2, -60, "ease-out"), k(0.4, 0, "ease-in"), k(0.52, -18, "ease-out"), k(0.65, 0, "ease-in")] } },
     { id: "flash", name: "Flash", length: 0.4, keys: { brightness: [k(0, 0), k(0.06, 80), k(0.4, 0, "ease-out")] } },
+    { id: "heartbeat", name: "Heartbeat", length: 0.8, keys: { scale: [k(0, 1), k(0.12, 1.15, "ease-out"), k(0.26, 1), k(0.38, 1.1, "ease-out"), k(0.8, 1)] } },
+    { id: "jello", name: "Jello", length: 0.7, keys: { rotation: [k(0, 0), k(0.12, -6), k(0.24, 5), k(0.36, -3), k(0.48, 2), k(0.7, 0)], scale: [k(0, 1), k(0.12, 1.05), k(0.3, 0.97), k(0.7, 1)] } },
+    { id: "rubber-band", name: "Rubber band", length: 0.7, keys: { scale: [k(0, 1), k(0.15, 1.2, "ease-out"), k(0.3, 0.88), k(0.45, 1.08), k(0.58, 0.96), k(0.7, 1)] } },
+    { id: "tada", name: "Ta-da", length: 0.9, keys: { scale: [k(0, 1), k(0.1, 0.9), k(0.25, 1.1), k(0.75, 1.1), k(0.9, 1)], rotation: [k(0, 0), k(0.1, -3), k(0.25, 3), k(0.35, -3), k(0.45, 3), k(0.55, -3), k(0.65, 3), k(0.75, -2), k(0.9, 0)] } },
+    { id: "nod", name: "Nod", length: 0.6, keys: { y: [k(0, 0), k(0.15, 14, "ease-out"), k(0.3, 0), k(0.45, 8, "ease-out"), k(0.6, 0)] } },
   ].map((p) => ({ ...p, group: "Emphasis", anchor: "at" }));
   /* Loops are generated for the clip's length, a whole number of cycles. */
   const cycles = (dur, period) => Math.max(1, Math.round(dur / period));
@@ -101,6 +118,9 @@
     { id: "breathe", name: "Breathe", gen: (dur) => ({ scale: cycle(dur, 1.2, [1, 1.06]) }) },
     { id: "sway", name: "Sway", gen: (dur) => ({ rotation: cycle(dur, 2.4, [0, -6, 0, 6]) }) },
     { id: "spin", name: "Spin", gen: (dur) => ({ rotation: [k(0, 0), k(r4(dur), 360 * cycles(dur, 4), "linear")] }) },
+    { id: "pendulum", name: "Pendulum", gen: (dur) => ({ rotation: cycle(dur, 2, [-10, 10]) }) },
+    { id: "drift", name: "Drift", gen: (dur) => ({ x: cycle(dur, 3, [0, 10, 0, -10]), y: cycle(dur, 1.5, [0, -8]) }) },
+    { id: "glow-pulse", name: "Glow pulse (titles)", gen: (dur) => ({ glow: cycle(dur, 1.6, [0, 40]) }) },
     { id: "wiggle", name: "Wiggle", gen: (dur) => {
       // a fixed pseudo-random walk, so the same clip wiggles the same way every time
       let s = 7;

@@ -19,7 +19,7 @@
   "use strict";
 
   const ASPECTS = { "9:16": [9, 16], "1:1": [1, 1], "4:5": [4, 5], "16:9": [16, 9] };
-  const CAPTION_STYLES = ["pop", "highlight", "karaoke", "subtitle"];
+  const CAPTION_STYLES = ["pop", "highlight", "karaoke", "subtitle", "boxed", "neon", "minimal", "comic", "typed", "yellow"];
   const MAX_CLIPS = 10, MIN_LEN = 3, MAX_LEN = 180, TITLE_SECS = 3;
   // each clip's export gets this long (3 min, or 6 s per second of the clip): one stuck past it is stopped
   // and reported, so it can't hold up the clips after it
