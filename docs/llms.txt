@@ -120,8 +120,8 @@ change to the timeline is one undo step of its own.
   selection. Agents use the `addComp`, `updateComp`, `inComp` and `precompose`
   patch ops.
 - Animation presets and templates: 53 named entrances, exits, emphases and
-  loops keyed relative to the clip, and templates (lower thirds, logo
-  animations, social layouts at 9:16, 1:1 and 16:9) with text, colour and logo
+  loops keyed relative to the clip, and 30 templates (lower thirds, titles,
+  logo animations, callouts, social layouts at 9:16, 4:5, 1:1 and 16:9) with text, colour and logo
   fields, each placed as its own comp and retimed by its hold point. Saved
   ones live in library/presets and library/templates. Agents use the
   `applyPreset`, `addTemplate`, `setTemplate`, `savePreset` and

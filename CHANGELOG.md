@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **21 new motion templates (30 in all)**, in the **Templates** tab with fields to fill
+  in: five lower thirds (minimal line, gradient tag, split box, rounded pill, two-line
+  news), five titles (big intro, chapter card, a 3-2-1 countdown, location card, date
+  stamp), two logo animations (glitch, light sweep), five social layouts (question card,
+  4:5 carousel cover, end screen with two video frames, link in bio, price tag) and four
+  callouts (arrow and label, circle highlight, numbered steps, before / after).
 - **Looks.** 24 ready-made colour grades in the Color tab's **Look…** menu (warm and cool
   film, bleach bypass, cross process, day for night, teal & orange, matte, golden hour,
   sepia, black and white and more), with a strength slider. A look replaces the primary
