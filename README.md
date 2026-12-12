@@ -368,7 +368,11 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 **Asset library**
 
 - `library/` folders surface as tabs in the UI: **Elements** (overlay art),
-  **Sound FX**, **SVG** — drop files in, the open editor refreshes live
+  **Sound FX**, **SVG** — drop files in, the open editor refreshes live. It ships
+  60 animated SVG stickers (arrows and callouts, badges, reactions, like / follow /
+  share prompts, accents, a timer and a checklist) and 24 frames and overlays
+  (polaroid, film strip, phone, laptop, viewfinder, VHS, comic, torn paper, light
+  leaks, bokeh, lens flare, dust, paper and halftone textures), all made for FableCut
 
 **Export**
 

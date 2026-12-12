@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · washi tape across the four corners · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <rect x="-20" y="40" width="260" height="70" rx="6" fill="#f6d365" fill-opacity="0.85" transform="rotate(-35 110 75)"/><rect x="1680" y="40" width="260" height="70" rx="6" fill="#f6d365" fill-opacity="0.85" transform="rotate(35 1810 75)"/><rect x="-20" y="970" width="260" height="70" rx="6" fill="#f6d365" fill-opacity="0.85" transform="rotate(35 110 1005)"/><rect x="1680" y="970" width="260" height="70" rx="6" fill="#f6d365" fill-opacity="0.85" transform="rotate(-35 1810 1005)"/>
+</svg>

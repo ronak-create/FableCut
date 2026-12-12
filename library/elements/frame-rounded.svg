@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- FableCut element · a thick dark border with rounded corners · fit:"stretch" -->
+  <style>
+    /* static */
+  </style>
+  <path fill-rule="evenodd" d="M0 0 H1920 V1080 H0 Z M108 48 H1812 Q1872 48 1872 108 V972 Q1872 1032 1812 1032 H108 Q48 1032 48 972 V108 Q48 48 108 48 Z" fill="#0b0b0f"/>
+</svg>

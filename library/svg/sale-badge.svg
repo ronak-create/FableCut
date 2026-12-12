@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <!-- FableCut animated SVG · pops in then wobbles · a starburst sale badge -->
+  <style>
+    .b { transform-box: fill-box; transform-origin: center; animation: pop 0.5s cubic-bezier(.34,1.56,.64,1) both; } .w { transform-box: fill-box; transform-origin: center; animation: wob 2.4s ease-in-out infinite; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes wob { 0%,100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+  </style>
+  <g class="b"><g class="w"><polygon points="180.0,10.0 206.3,47.6 245.1,22.9 255.0,67.8 300.2,59.8 292.2,105.0 337.1,114.9 312.4,153.7 350.0,180.0 312.4,206.3 337.1,245.1 292.2,255.0 300.2,300.2 255.0,292.2 245.1,337.1 206.3,312.4 180.0,350.0 153.7,312.4 114.9,337.1 105.0,292.2 59.8,300.2 67.8,255.0 22.9,245.1 47.6,206.3 10.0,180.0 47.6,153.7 22.9,114.9 67.8,105.0 59.8,59.8 105.0,67.8 114.9,22.9 153.7,47.6" fill="#ff4d4d"/><text x="180" y="196" text-anchor="middle" font-size="64" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900" fill="#ffffff">SALE</text></g></g>
+</svg>

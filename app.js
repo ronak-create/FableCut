@@ -11728,7 +11728,7 @@ function clipTransitionShape(type, k, W, H) {
     // the heart's notch dips 5/17 of r below its top: open, it must still clear the frame's top edge, or the
     // top centre pops in when the shape is removed at k = 0
     const open = type === "heart" ? Math.max(Math.hypot(W, H) * 0.7, 3.6 * cy) : Math.hypot(W, H) * (type === "star" ? 1.05 : 0.75);
-    const r = Math.max(0.01, 1 - k) * open;
+    const r = (k >= 1 ? 0 : Math.max(0.01, 1 - k)) * open;   // closed all the way at k = 1: nothing of the picture shows
     if (type === "diamond") {
       c.moveTo(cx, cy - r); c.lineTo(cx + r, cy); c.lineTo(cx, cy + r); c.lineTo(cx - r, cy);
     } else if (type === "star") {
@@ -12485,8 +12485,8 @@ function anchorScreenPt(c, p, W, H, t = state.time) {
    handle to rotate. Maps gestures straight onto props.x/y/scale/rotation. */
 function clipBounds(c, p, W, H, t = state.time) {
   const box = layerBox(c, p, W, H, t), m = layerScreenMatrix(c, p, W, H, t);
-  const o = m.transformPoint(new DOMPoint(box.ox, box.oy)), k = Math.hypot(m.a, m.b) || 1;
-  return { cx: o.x, cy: o.y, hw: box.hw * k, hh: box.hh * k, rot: Math.atan2(m.b, m.a) };
+  const o = m.transformPoint(new DOMPoint(box.ox, box.oy)), k = Math.hypot(m.a, m.b) || 1, kh = Math.hypot(m.c, m.d) || 1;   // a flip / squeeze scales one axis only
+  return { cx: o.x, cy: o.y, hw: box.hw * k, hh: box.hh * kh, rot: Math.atan2(m.b, m.a) };
 }
 /** The picture's box in its drawn space (content scale applied): centre offset and half size. */
 const NULL_HALF = 40;

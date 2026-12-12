@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whip up and down, drop, flip (horizontal and vertical), squeeze, rotate, shake, and shape
   transitions: diagonal wipes, barn doors, clock, blinds, and heart, star and diamond irises.
   They run in the same compositor as the rest, so exports match the preview.
+- **35 new animated stickers (60 in all):** arrows and callouts, badges (sale, top 10, 4K,
+  best, limited, free), reactions, like / comment / share / follow / link prompts (no
+  platform logos), accents, a timer ring, quote marks, a checklist and a route line.
+- **19 new frames and overlays:** polaroid, film strip, rounded, torn paper, phone, laptop,
+  viewfinder, VHS, comic, gradient, tape and postcard frames; dust, two light leaks, bokeh,
+  lens flare, paper texture and halftone overlays.
 
 ## [1.23.3] - 2026-12-10
 

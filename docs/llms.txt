@@ -34,7 +34,8 @@ change to the timeline is one undo step of its own.
 - Editing: multi-track video and audio (up to 16 per kind), per-clip volume,
   stereo pan, speed ramps, keyframes, 40 transitions, titles with kinetic text
   animation and twenty one-tap title styles, about sixty Google fonts grouped
-  by look (any other loads by name), SVG library, chroma key, AI background removal.
+  by look (any other loads by name), 60 animated SVG stickers (arrows, badges, reactions,
+  social prompts, accents), 24 frames and overlays, chroma key, AI background removal.
 - Audio: a mixer with track faders, pan, mute / solo and meters; submix buses;
   clip gain; effect chains (EQ, filters, compressor, limiter, gate, delay,
   reverb, distortion, stereo width, pitch shift) with presets and keyframed

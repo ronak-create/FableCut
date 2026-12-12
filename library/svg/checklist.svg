@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="360" viewBox="0 0 420 360">
+  <!-- FableCut animated SVG · one-shot · three boxes ticked one after another -->
+  <style>
+    .k { stroke-dasharray: 120; --len: 120; animation: draw 0.35s ease-out both; }
+    @keyframes draw { from { stroke-dashoffset: var(--len) } to { stroke-dashoffset: 0 } }
+  </style>
+  <rect x="40" y="40" width="80" height="80" rx="14" fill="none" stroke="#ffffff" stroke-width="10"/><path class="k" style="--d:0.20s" d="M58 82 L76 100 L108 60" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><rect x="150" y="68" width="220" height="24" rx="12" fill="#ffffff" fill-opacity="0.85"/>
+  <rect x="40" y="150" width="80" height="80" rx="14" fill="none" stroke="#ffffff" stroke-width="10"/><path class="k" style="--d:0.65s" d="M58 192 L76 210 L108 170" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><rect x="150" y="178" width="180" height="24" rx="12" fill="#ffffff" fill-opacity="0.85"/>
+  <rect x="40" y="260" width="80" height="80" rx="14" fill="none" stroke="#ffffff" stroke-width="10"/><path class="k" style="--d:1.10s" d="M58 302 L76 320 L108 280" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><rect x="150" y="288" width="140" height="24" rx="12" fill="#ffffff" fill-opacity="0.85"/>
+</svg>

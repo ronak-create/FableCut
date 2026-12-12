@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="200" viewBox="0 0 520 200">
+  <!-- FableCut animated SVG · a like button that pops, then gets pressed -->
+  <style>
+    .p { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.34,1.56,.64,1) both; } .q { transform-box: fill-box; transform-origin: center; animation: press 0.5s ease-in-out both; }
+    @keyframes pop { 0% { transform: scale(0); opacity: 0 } 70% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
+    @keyframes press { 0%,100% { transform: scale(1) } 50% { transform: scale(0.9) } }
+  </style>
+  <g class="p"><g class="q" style="--d:1.4s"><rect x="20" y="40" width="480" height="120" rx="60" fill="#ff4d4d"/><path d="M110 88.4 C 110 64.4, 76.4 64.4, 76.4 86.0 C 76.4 107.6, 110 122.0, 110 129.2 C 110 122.0, 143.6 107.6, 143.6 86.0 C 143.6 64.4, 110 64.4, 110 88.4 Z" fill="#ffffff"/><text x="300" y="120" text-anchor="middle" font-size="54" style="font-family:Arial Black,Arial,Helvetica,sans-serif;font-weight:900" fill="#ffffff">Like</text></g></g>
+</svg>
