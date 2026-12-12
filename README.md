@@ -228,7 +228,7 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 
 **Look**
 
-- 40 one-click filter presets (cinematic, teal-orange, noir, vintage, golden, 90s-cam, polaroid, moody, neon-night, bw-film…)
+- 41 one-click filter presets (cinematic, teal-orange, noir, vintage, golden, 90s-cam, polaroid, moody, neon-night, bw-film…)
 - 24 **Looks**: ready-made colour grades (warm film, bleach bypass, day for night, teal & orange, sepia, night city…) with a strength slider, editable afterwards like any grade
 - **Adjustment layers** — one clip grades everything below it, Premiere-style
 - **Color workspace** (top bar → **Color**): live **waveform, RGB parade,

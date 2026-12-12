@@ -33,6 +33,11 @@ test("options: defaults, and every bad argument refused with a reason", () => {
   assert.throws(() => C.options({ clips: [{ from: 0, to: 5 }] }, talk({ clips: [] })), /timeline is empty/);
 });
 
+test("options: every caption style the captions module offers is accepted", () => {
+  const Cap = require("../captions.js");
+  for (const style of Object.keys(Cap.STYLES)) assert.equal(C.options({ clips: [{ from: 0, to: 5 }], captions: style }, talk()).captions, style, style);
+});
+
 test("options: locked material is refused before anything changes (an extract can't cut it, so the copy would keep it whole)", () => {
   const one = { clips: [{ from: 10, to: 40 }] };
   const lockedClip = talk(); lockedClip.clips.push({ id: "bed", mediaId: "m", kind: "audio", track: "A1", start: 0, in: 0, duration: 120, locked: true });

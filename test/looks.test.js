@@ -46,6 +46,7 @@ test("setGrade applies a look: it replaces the primary grade, keeps the layers, 
   assert.equal(g.exposure, 0.2, "the grade on top (the old exposure is gone)");
   assert.equal(g.layers[0].name, "Skin", "layers stay");
   assert.throws(() => Ops.applyPatch(proj, [{ op: "setGrade", id: "c", look: "nope" }]), /look must be one of/);
+  for (const strength of [-0.1, 1.5, "0.5", NaN]) assert.throws(() => Ops.applyPatch(proj, [{ op: "setGrade", id: "c", look: "sepia", strength }]), /strength must be a number from 0 to 1/);
   assert.throws(() => Ops.applyPatch(proj, [{ op: "setGrade", id: "c" }]), /needs grade/);
 });
 

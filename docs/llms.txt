@@ -33,7 +33,7 @@ change to the timeline is one undo step of its own.
   direct edits to `project.json` with live reload over server-sent events.
 - Editing: multi-track video and audio (up to 16 per kind), per-clip volume,
   stereo pan, speed ramps, keyframes, transitions, titles with kinetic text
-  animation and thirty-six one-tap title styles, 40 filter presets, about sixty Google fonts grouped
+  animation and thirty-six one-tap title styles, 41 filter presets, about sixty Google fonts grouped
   by look (any other loads by name), SVG library, chroma key, AI background removal.
 - Audio: a mixer with track faders, pan, mute / solo and meters; submix buses;
   clip gain; effect chains (EQ, filters, compressor, limiter, gate, delay,

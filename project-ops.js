@@ -544,6 +544,7 @@
           const ids = Array.isArray(op.ids) ? op.ids : op.id != null ? [op.id] : [];
           if (!ids.length) throw new Error("setGrade needs id or ids");
           // a look replaces the primary grade (the clip keeps its layers); grade, if given too, merges on top
+          if (op.strength != null && (typeof op.strength !== "number" || !(op.strength >= 0 && op.strength <= 1))) throw new Error("setGrade strength must be a number from 0 to 1");
           const look = op.look != null ? Color.lookGrade(String(op.look), op.strength ?? 1) : undefined;
           if (op.grade === undefined && look === undefined) throw new Error("setGrade needs grade:{…}, grade:null or look");
           if (op.grade != null && (typeof op.grade !== "object" || Array.isArray(op.grade)))

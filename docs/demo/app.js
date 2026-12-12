@@ -10066,7 +10066,9 @@ function placeCaptions(list, styleKey, from) {
   project.clips = project.clips.filter((c) => !oldIds.has(c.id));
   for (const id of oldIds) state.selIds.delete(id);
   if (oldIds.has(state.selId)) state.selId = null;
-  for (const cue of list) project.clips.push({ ...C.clip(cue, { style: styleKey, width: project.width, height: project.height, track }), id: "c_" + uid() });
+  const placed = list.map((cue) => ({ ...C.clip(cue, { style: styleKey, width: project.width, height: project.height, track }), id: "c_" + uid() }));
+  project.clips.push(...placed);
+  for (const fam of new Set(placed.map((c) => c.props && c.props.font).filter(Boolean))) ensureFont(String(fam));   // the preview needs the style's face now, not after the next reload
   pushUndo(snap);
   pruneSelection();
   state.dirtyTimeline = true;
@@ -21054,14 +21056,20 @@ function bindColorPage(c) {
     renderColorPage(true);
   });
   if (lookStr) {
-    lookStr.addEventListener("pointerdown", () => { if (colorState.look && guard()) pushUndo(); });   // one undo step per drag
+    let undone = false;   // one undo step per drag or per key press, never two
+    lookStr.addEventListener("pointerdown", () => { if (colorState.look && guard()) { pushUndo(); undone = true; } });
+    // the slider's own keys adjust it; they must not reach the window's playhead shortcuts
+    lookStr.addEventListener("keydown", (e) => { if (/^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/.test(e.key)) e.stopPropagation(); });
     lookStr.addEventListener("input", () => {
       if (isGroupLocked(c)) return;
+      // a manual grade edit since the look was applied makes it an ordinary grade: the slider must not overwrite it
+      if (colorState.look && colorState.lookSig !== `${c.id}|${JSON.stringify(c.props.grade || null)}`) { colorState.look = null; renderColorPage(true); return; }
+      if (!undone) { pushUndo(); undone = true; }
       colorState.lookStrength = +lookStr.value;
       root.querySelector("[data-look-pct]").textContent = lookStr.value + "%";
       applyLook();
     });
-    lookStr.addEventListener("change", () => renderColorPage(true));
+    lookStr.addEventListener("change", () => { undone = false; renderColorPage(true); });
   }
   for (const b of root.querySelectorAll("[data-gact]")) b.addEventListener("click", () => {
     const a = b.dataset.gact;
