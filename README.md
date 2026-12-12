@@ -42,9 +42,20 @@ can edit video, and the open browser UI hot-reloads within ~150 ms via
 server-sent events. A human and an agent can work on the same timeline at the
 same time.
 
-**Taking back what the agent did.** Every agent edit is one undo step of its
-own: Ctrl+Z takes back the agent's last change first (and says so), then
-goes on to yours, so the two never get mixed. For bigger rollbacks there are
+**Editing together.** Nothing is locked while the agent works. When its change
+arrives in the middle of your edit, both are kept: they are merged property by
+property (a clip's place in time, its track, start, length and In point, counts
+as one), and where you both changed the same thing, yours stays. While you drag,
+or keep typing, the agent's change waits until you let go or pause. On the agent's side,
+`fablecut_patch_project` applies its edits to the latest project, so your other
+changes stay, and a full rewrite is refused when the project changed since the
+agent last read it through FableCut's tools.
+
+**Taking back what the agent did.** What the agent changes on the open
+timeline is one undo step of its own: Ctrl+Z takes back the agent's last change
+first (and says so), then goes on to yours, so the two never get mixed. Changes
+that arrive while you drag, or while you keep typing, land together when you let
+go or pause, so one Ctrl+Z takes back all of them. For bigger rollbacks there are
 **Versions**: one is kept when an agent starts editing (again at most every
 10 minutes while it works), before it rewrites the whole project, before every
 big operation (cutting silences, snapping to the beat, reframing), and every
@@ -539,12 +550,18 @@ as export would. So footage gets chosen by looking at it rather than guessing
 from a number, and a grade gets checked against the real picture.
 
 **Conflict-safe concurrent editing**: the UI, the MCP tools, and direct
-`project.json` writes all agree on a `revision` counter. If you edit a clip in
-the UI while an agent is mid-task, the agent's next write is rejected (409 from
-the REST API / a conflict error from `fablecut_set_project`) instead of
-silently overwriting your change. The UI similarly detects when an agent write
-supersedes a not-yet-saved local tweak and tells you with a toast instead of
-dropping it silently.
+`project.json` writes all agree on a `revision` counter. `fablecut_patch_project`
+applies its ops to the latest document (pass `baseRevision` to have it refused
+if the project moved past the revision the agent planned from), and a full
+rewrite is rejected (409 from the REST API when its `revision` isn't newer than
+the file's; a conflict error from `fablecut_set_project` when the project changed
+since the agent's last read through the tools) instead of silently overwriting
+your change.
+In the editor, an edit you haven't saved yet is merged with the incoming
+change, property by property, and yours wins where you both changed the same
+thing; a change from outside waits while you drag or keep typing, and a change to the
+open timeline (clips, markers, compositions) is one undo step of its own. The exact
+rules and their limits are under "Editing at the same time" in [CLAUDE.md](CLAUDE.md).
 
 ## Project layout
 

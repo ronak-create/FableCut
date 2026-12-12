@@ -26,7 +26,7 @@ const PAGES = [
   {
     slug: "", nav: "Overview", title: "FableCut docs", group: "Start",
     lede: "The manual for FableCut, built from `CLAUDE.md` in the repo: the same text your agent reads through the `fablecut_docs` tool, so what you read here is what it knows.",
-    parts: [["Run"], ["How Claude Code edits a video"]],
+    parts: [["Run"], ["How Claude Code edits a video", "*"]],
   },
   {
     slug: "studio", nav: "Studio (no install)", title: "FableCut Studio", group: "Start",
