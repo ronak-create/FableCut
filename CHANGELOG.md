@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-12
+
 ### Added
 - **21 new motion templates (30 in all)**, in the **Templates** tab with fields to fill
   in: five lower thirds (minimal line, gradient tag, split box, rounded pill, two-line
@@ -1247,7 +1249,8 @@ the report in [#1](https://github.com/ronak-create/FableCut/issues/1) — thanks
 - Three control surfaces for AI agents: **MCP server**, direct `project.json`
   editing, and a **REST API** with live-reload over server-sent events.
 
-[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.23.3...HEAD
+[Unreleased]: https://github.com/ronak-create/FableCut/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/ronak-create/FableCut/compare/v1.23.3...v1.24.0
 [1.23.3]: https://github.com/ronak-create/FableCut/compare/v1.23.2...v1.23.3
 [1.23.2]: https://github.com/ronak-create/FableCut/compare/v1.23.1...v1.23.2
 [1.23.1]: https://github.com/ronak-create/FableCut/compare/v1.23.0...v1.23.1
