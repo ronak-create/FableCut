@@ -16,6 +16,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 "use strict";
 const http = require("http");
+const zlib = require("zlib");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
@@ -35,6 +36,7 @@ const {
 } = require("./encode-profiles");
 const { downloadImportUrl, maybeFaststart } = require("./import-url");
 const { pruneCache } = require("./frame-cache");
+const { createPeaksCache } = require("./peaks");
 const { createExportJobs } = require("./export-jobs");
 const { denoiseFile, AMOUNT_IDS: DENOISE_AMOUNTS } = require("./denoise");
 
@@ -128,6 +130,7 @@ function broadcast(event = "change", data = event) {
 }
 const proxies = createProxies({ dir: PROXIES_DIR, resolveSrc, probe: probeFile, broadcast: (ev, data) => broadcast(ev, data) });
 /* Word transcripts, one per version of a file (fablecut_transcribe, the Transcript tab). */
+const peaksCache = createPeaksCache({ dir: path.join(ANALYSIS_DIR, "peaks"), probe: probeFile });
 const transcripts = createTranscripts({ dir: path.join(ANALYSIS_DIR, "transcripts"), resolveSrc });
 const mediaFiles = createMediaFiles({ mediaDir: MEDIA_DIR });
 /* A /media/… src → its absolute path (whether or not the file is there now). */
@@ -686,36 +689,75 @@ const exportJobs = createExportJobs({
   editors: () => sseClients.size,
 });
 
-/* Static file with HTTP Range support (required for <video> seeking) */
+/* Static file with HTTP Range support (required for <video> seeking).
+
+   Every response carries a validator (ETag from size + mtime, and Last-Modified)
+   with Cache-Control: no-cache, so the browser keeps what it fetched and asks
+   again each time: an unchanged file costs a 304 and no body, a file that was
+   overwritten (a new take, noise reduction, a relink) is picked up at once.
+   Without validators every reload downloaded every clip again from scratch. */
+const GZIP_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".md", ".map"]);
+const gzipCache = new Map();   // file -> {etag, buf}; app files only, so it stays small
+const fileEtag = (st) => `W/"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}"`;
+/** True when the request's conditional headers say the client's copy is current. */
+function notModified(req, etag, mtimeMs) {
+  const inm = req.headers["if-none-match"];
+  if (inm) return inm.split(",").some((t) => { t = t.trim(); return t === "*" || t.replace(/^W\//, "") === etag.replace(/^W\//, ""); });
+  const ims = req.headers["if-modified-since"];
+  if (ims) { const t = Date.parse(ims); return Number.isFinite(t) && Math.floor(mtimeMs / 1000) <= Math.floor(t / 1000); }
+  return false;
+}
 function serveFile(req, res, filePath) {
   fs.stat(filePath, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end("Not found"); return; }
     const ext = path.extname(filePath).toLowerCase();
     const type = MIME[ext] || "application/octet-stream";
-    const extra = {};
+    const etag = fileEtag(st);
+    const extra = { "ETag": etag, "Last-Modified": new Date(st.mtimeMs).toUTCString(), "Cache-Control": "no-cache" };
     if (ext === ".svg") {
       extra["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'";
       extra["X-Content-Type-Options"] = "nosniff";
     }
-    const range = req.headers.range;
-    if (range) {
-      const m = /bytes=(\d*)-(\d*)/.exec(range);
-      let start = m && m[1] ? parseInt(m[1]) : 0;
-      let end = m && m[2] ? parseInt(m[2]) : st.size - 1;
-      start = Math.min(start, st.size - 1); end = Math.min(end, st.size - 1);
+    const compressible = GZIP_EXT.has(ext) && st.size > 1024 && st.size < 16 << 20;
+    if (compressible) extra["Vary"] = "Accept-Encoding";
+    if (notModified(req, etag, st.mtimeMs)) { res.writeHead(304, extra); res.end(); return; }
+    let range = req.headers.range;
+    /* If-Range: the client holds part of an older copy; a stale validator means send it all. */
+    const ifRange = req.headers["if-range"];
+    if (range && ifRange && ifRange.replace(/^W\//, "") !== etag.replace(/^W\//, "") && ifRange !== extra["Last-Modified"]) range = null;
+    const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    if (m && (m[1] || m[2]) && st.size > 0) {
+      let start, end;
+      if (!m[1]) { start = Math.max(0, st.size - parseInt(m[2])); end = st.size - 1; }   // bytes=-N: the last N
+      else { start = parseInt(m[1]); end = m[2] ? Math.min(parseInt(m[2]), st.size - 1) : st.size - 1; }
+      if (start >= st.size || start > end) {
+        res.writeHead(416, { "Content-Range": `bytes */${st.size}`, ...extra }); res.end(); return;
+      }
       res.writeHead(206, {
         "Content-Type": type, "Accept-Ranges": "bytes",
         "Content-Range": `bytes ${start}-${end}/${st.size}`,
         "Content-Length": end - start + 1, ...extra,
       });
+      if (req.method === "HEAD") { res.end(); return; }
       fs.createReadStream(filePath, { start, end }).pipe(res);
-    } else {
-      res.writeHead(200, {
-        "Content-Type": type, "Content-Length": st.size,
-        "Accept-Ranges": "bytes", "Cache-Control": "no-cache", ...extra,
-      });
-      fs.createReadStream(filePath).pipe(res);
+      return;
     }
+    if (compressible && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+      let hit = gzipCache.get(filePath);
+      if (!hit || hit.etag !== etag) {
+        try { hit = { etag, buf: zlib.gzipSync(fs.readFileSync(filePath), { level: 6 }) }; }
+        catch { hit = null; }
+        if (hit) gzipCache.set(filePath, hit);
+      }
+      if (hit) {
+        res.writeHead(200, { "Content-Type": type, "Content-Encoding": "gzip", "Content-Length": hit.buf.length, ...extra });
+        res.end(req.method === "HEAD" ? undefined : hit.buf);
+        return;
+      }
+    }
+    res.writeHead(200, { "Content-Type": type, "Content-Length": st.size, "Accept-Ranges": "bytes", ...extra });
+    if (req.method === "HEAD") { res.end(); return; }
+    fs.createReadStream(filePath).pipe(res);
   });
 }
 
@@ -1548,6 +1590,31 @@ const server = http.createServer(async (req, res) => {
      file answers "did the source change underneath this?". The cache is capped
      (500 files / 128 MB, oldest mtime first — see frame-cache.js), so no
      combination of arguments can fill the disk. */
+  /* API: waveform peaks — GET /api/peaks?src=/media/… → the file's peak envelope
+     (see peaks.js for the format), computed once with ffmpeg and cached on disk.
+     The editor draws waveforms from this instead of downloading and decoding
+     every file in the tab. */
+  if (p === "/api/peaks" && (req.method === "GET" || req.method === "HEAD")) {
+    const src = url.searchParams.get("src") || "";
+    const file = resolveSrc(src);
+    if (!file) { sendJSON(res, 404, { error: "src must name an existing file under /media/ or /library/" }); return; }
+    if (!HAS_FFMPEG) { sendJSON(res, 400, { error: "ffmpeg not found on PATH — waveform peaks need it" }); return; }
+    try {
+      const etag = await peaksCache.etagFor(file);
+      if (req.headers["if-none-match"] && notModified(req, etag, 0)) {
+        res.writeHead(304, { "ETag": etag, "Cache-Control": "no-cache" }); res.end(); return;
+      }
+      const r = await peaksCache.get(file);
+      res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": r.buf.length,
+        "Cache-Control": "no-cache", "ETag": r.etag });
+      res.end(req.method === "HEAD" ? undefined : r.buf);
+    } catch (e) {
+      const msg = e && e.message ? e.message : String(e);
+      sendJSON(res, /no audio/.test(msg) ? 422 : 500, { error: msg });
+    }
+    return;
+  }
+
   if (p === "/api/frame" && req.method === "GET") {
     const pathArg = url.searchParams.get("path");
     /* `path=` reads any file on this machine, so it is only answered for the
@@ -1626,10 +1693,17 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       }
+      /* The key already names the source's size + mtime and the arguments: an
+         unchanged file asked the same way is a 304 (bin thumbnails on reload). */
+      const frameTag = `"fr-${key.slice(0, 20)}"`;
+      if (notModified(req, frameTag, 0) && req.headers["if-none-match"]) {
+        res.writeHead(304, { "ETag": frameTag, "Cache-Control": "no-cache" }); res.end(); return;
+      }
       res.writeHead(200, {
         "Content-Type": "image/jpeg",
         "Content-Length": fs.statSync(cache).size,
         "Cache-Control": "no-cache",
+        "ETag": frameTag,
         "X-FableCut-Frame-Times": (meta.times || []).join(","),
         "X-FableCut-Frame-Source": encodeURI(meta.source || src),
       });

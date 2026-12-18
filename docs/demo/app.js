@@ -2030,6 +2030,9 @@ async function loadMediaMetadata(m) {
 /* Fill in duration/size for media entries added externally without metadata */
 async function probeMissingMeta() {
   let changed = false;
+  /* Waveforms only for files the edit places (any sequence or comp); the rest get one when placed. */
+  let used = null;
+  try { used = MediaLib.usageCounts(usageDoc()); } catch { }
   for (const m of project.media) {
     if (m.kind === "svg") {
       if (!runtime.mediaAux.get(m.id)?.svgText) { try { await loadMediaMetadata(m); changed = true; } catch { } }
@@ -2044,7 +2047,7 @@ async function probeMissingMeta() {
     if (m.kind === "video" && !runtime.mediaAux.get(m.id)?.thumb) {
       grabThumb(m).catch(() => { });
     }
-    ensureWave(m);
+    if (!used || used.get(m.id)) ensureWave(m);
   }
   if (changed) { renderBin(); scheduleSave(); }
   state.dirtyTimeline = true;
@@ -2074,7 +2077,34 @@ function loadImage(src) {
     i.src = src;
   });
 }
+/* Does the editor server render frames and peaks (ffmpeg on its PATH)? Asked once.
+   A static host (the docs demo) answers no, and the editor does the work in the tab. */
+let serverMediaToolsP = null;
+function serverMediaTools() {
+  return serverMediaToolsP || (serverMediaToolsP = fetch("/api/export/ffmpeg", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => !!(j && j.available)).catch(() => false));
+}
+/* A thumbnail is the server's cached 160 px frame (an <img> URL, so the browser
+   caches it and a reload costs a 304), not the whole file pulled into a <video>
+   in the tab on every load. */
 async function grabThumb(m) {
+  if (m.src && m.src.startsWith("/") && !isCrossOriginSrc(m.src) && await serverMediaTools()) {
+    const t = m.duration > 0 ? Math.min(0.5, m.duration / 2) : 0;
+    const url = `/api/frame?src=${encodeURIComponent(m.src)}&t=${+t.toFixed(3)}&w=160&q=6`;   // q: ffmpeg -q:v, 1 (best) – 31
+    if (runtime.mediaAux.get(m.id)?.thumb === url) return;
+    runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: url });
+    scheduleThumbRender();
+    return;
+  }
+  return grabThumbInTab(m);
+}
+let thumbRenderQueued = false;
+function scheduleThumbRender() {
+  if (thumbRenderQueued) return;
+  thumbRenderQueued = true;
+  requestAnimationFrame(() => { thumbRenderQueued = false; renderBin(); state.dirtyTimeline = true; });
+}
+async function grabThumbInTab(m) {
   const gen = runtime.projectGen;
   const v = document.createElement("video");
   v.muted = true; v.preload = "auto";
@@ -2111,36 +2141,92 @@ function getAudioBuffer(m) {
 function ensureWave(m) {
   // Also decode peaks from video files when their audio is placed on an A track
   if (m.kind !== "audio" && m.kind !== "video") return;
+  if (m.audioChannels === 0) return;   // probed: the file has no sound
   const have = runtime.wavePeaks.get(m.id), src = m.src;
   if (have && (have instanceof Float32Array || have.src === src)) return;
   runtime.wavePeaks.set(m.id, { src, pending: true });
-  getAudioBuffer(m).then((buf) => {
-    if (runtime.wavePeaks.get(m.id)?.src !== src) return;   // the entry points at another file now (relink, another project)
-    const n = Math.max(1, Math.ceil(buf.duration * WAVE_PEAKS_PER_SEC));
-    const step = buf.length / n;
-    const channels = [];
-    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-      const data = buf.getChannelData(ch);
-      const peaks = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        let mx = 0;
-        const i0 = Math.floor(i * step), i1 = Math.min(data.length, Math.floor((i + 1) * step));
-        for (let j = i0; j < i1; j += 8) { const a = Math.abs(data[j]); if (a > mx) mx = a; }
-        peaks[i] = mx;
-      }
-      channels.push(peaks);
+  waveQueue.push(() => loadWave(m, src));
+  pumpWaves();
+}
+/* A few at a time: a project opening with hundreds of sounds must not start hundreds of requests at once. */
+const WAVE_PARALLEL = 4;
+const waveQueue = [];
+let waveActive = 0;
+function pumpWaves() {
+  while (waveActive < WAVE_PARALLEL && waveQueue.length) {
+    const job = waveQueue.shift();
+    waveActive++;
+    job().finally(() => { waveActive--; pumpWaves(); });
+  }
+}
+async function loadWave(m, src) {
+  const stale = () => runtime.wavePeaks.get(m.id)?.src !== src;   // the entry points at another file now (relink, another project)
+  if (stale()) return;
+  try {
+    let w = await fetchServerPeaks(src);
+    if (w === undefined) {
+      /* No server peaks (static host, no ffmpeg, a blob: file): decode in the tab, as before,
+         but let the decoded audio go afterwards — it is many times the file's size in memory. */
+      const held = runtime.audioBufs.has(src);
+      const buf = await getAudioBuffer(m);
+      w = peaksFromBuffer(buf);
+      if (!held) runtime.audioBufs.delete(src);
     }
-    // Combined max envelope for clips that play full stereo
-    const max = new Float32Array(n);
+    if (stale()) return;
+    if (!w) { runtime.wavePeaks.set(m.id, { src, none: true }); return; }   // no sound to draw
+    runtime.wavePeaks.set(m.id, { src, channels: w.channels, max: w.max });
+    if (m.channels == null) m.channels = w.channels.length;
+    state.dirtyTimeline = true;
+  } catch { if (!stale()) runtime.wavePeaks.set(m.id, { src, none: true }); }   // not again until the file changes (reloadMediaSource clears it)
+}
+let serverPeaksOff = false;
+/** The server's peaks for a file: {channels, max} · null (it has no sound) · undefined (ask the tab). */
+async function fetchServerPeaks(src) {
+  if (serverPeaksOff || !src || !src.startsWith("/") || isCrossOriginSrc(src)) return undefined;
+  if (!await serverMediaTools()) { serverPeaksOff = true; return undefined; }
+  const r = await fetch("/api/peaks?src=" + encodeURIComponent(src));
+  if (r.status === 422) return null;
+  if (!r.ok) { if (r.status === 400) serverPeaksOff = true; return undefined; }
+  const buf = await r.arrayBuffer();
+  const dv = new DataView(buf);
+  const hl = dv.getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+  const n = head.n, base = 4 + hl;
+  const channels = [];
+  for (let ch = 0; ch < head.channels; ch++) {
+    const u = new Uint16Array(buf, base + ch * n * 2, n);
+    const f = new Float32Array(n);
+    for (let i = 0; i < n; i++) f[i] = u[i] / 65535;
+    channels.push(f);
+  }
+  return { channels, max: maxEnvelope(channels, n) };
+}
+function maxEnvelope(channels, n) {
+  // Combined max envelope for clips that play full stereo
+  const max = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let mx = 0;
+    for (const p of channels) if (p[i] > mx) mx = p[i];
+    max[i] = mx;
+  }
+  return max;
+}
+function peaksFromBuffer(buf) {
+  const n = Math.max(1, Math.ceil(buf.duration * WAVE_PEAKS_PER_SEC));
+  const step = buf.length / n;
+  const channels = [];
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const data = buf.getChannelData(ch);
+    const peaks = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       let mx = 0;
-      for (const p of channels) if (p[i] > mx) mx = p[i];
-      max[i] = mx;
+      const i0 = Math.floor(i * step), i1 = Math.min(data.length, Math.floor((i + 1) * step));
+      for (let j = i0; j < i1; j += 8) { const a = Math.abs(data[j]); if (a > mx) mx = a; }
+      peaks[i] = mx;
     }
-    runtime.wavePeaks.set(m.id, { src, channels, max });
-    if (m.channels == null) m.channels = buf.numberOfChannels;
-    state.dirtyTimeline = true;
-  }).catch(() => { if (runtime.wavePeaks.get(m.id)?.src === src) runtime.wavePeaks.delete(m.id); });
+    channels.push(peaks);
+  }
+  return { channels, max: maxEnvelope(channels, n) };
 }
 function wavePeaksFor(c) {
   const w = runtime.wavePeaks.get(c.mediaId);
@@ -2298,7 +2384,24 @@ async function importFromUrl(url) {
   }
 }
 
+/* Bin thumbnails load when they scroll into view, so a bin of hundreds of files
+   asks only for the few on screen. */
+let thumbObserver = null;
+function lazyThumb(el, url) {
+  const css = `url(${JSON.stringify(url)})`;
+  if (!url.startsWith("/api/") || typeof IntersectionObserver !== "function") { el.style.backgroundImage = css; return; }
+  el.dataset.thumb = css;
+  thumbObserver = thumbObserver || new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.style.backgroundImage = e.target.dataset.thumb;
+      thumbObserver.unobserve(e.target);
+    }
+  }, { rootMargin: "200px" });
+  thumbObserver.observe(el);
+}
 function renderBin() {
+  if (thumbObserver) thumbObserver.disconnect();   // the items it watched are about to be replaced
   els.binList.querySelectorAll(".bin-item, .bin-folder, .bin-drop-root, .comp-item, .bin-filterbar, .bin-colhead, .bin-noresult").forEach((n) => n.remove());
   syncBinTools();
   const comps = project.comps || [];
@@ -2409,7 +2512,7 @@ function renderBin() {
         <span class="bin-del" title="Remove (and its clips)">✕</span>`;
     }
     const thumbEl = item.querySelector(".bin-thumb");
-    if (thumbSrc) thumbEl.style.backgroundImage = `url(${JSON.stringify(thumbSrc)})`;
+    if (thumbSrc) lazyThumb(thumbEl, thumbSrc);
     else thumbEl.innerHTML = icon;
     const nameEl = item.querySelector(".bin-name");
     nameEl.textContent = m.name;
@@ -4757,6 +4860,7 @@ function applySourceWindowToClip(c, win) {
    does. Shares the getAudioBuffer() cache, so this never decodes twice. */
 async function detectChannelCount(m) {
   if (m.channels != null) return m.channels;
+  if (m.audioChannels > 0) return (m.channels = m.audioChannels);   // the server's ffprobe already knows
   try {
     const buf = await getAudioBuffer(m);
     if (m.channels == null) m.channels = buf.numberOfChannels;
@@ -5574,6 +5678,7 @@ function rebuildClips() {
       const thumb = runtime.mediaAux.get(c.mediaId)?.thumb;
       if (thumb) body += `<div class="thumbs" style="background-image:url('${thumb}')"></div>`;
     }
+    if (c.kind === "audio" && c.mediaId && !runtime.wavePeaks.has(c.mediaId)) { const wm = getMedia(c.mediaId); if (wm) ensureWave(wm); }
     const hasWave = c.kind === "audio" && !!wavePeaksFor(c);
     if (hasWave) body += `<canvas class="wave"></canvas>`;
     const badge = (isMediaOffline(c.mediaId) ? "⚠ Offline · " : "") + (c.keyframes && Object.keys(c.keyframes).length ? "◆ " : "") +

@@ -16,18 +16,18 @@ const path = require("path");
 
 /* Generous enough that a real editing session never notices: a few hundred
    grabs at ~100 KB each is tens of megabytes. */
-const DEFAULT_MAX_FILES = 500;
+const DEFAULT_MAX_FILES = 2000;   // bin thumbnails come through here too: one small JPEG per video
 const DEFAULT_MAX_BYTES = 128 * 1024 * 1024;
 
 /** Delete oldest entries until dir holds ≤ maxFiles JPEGs and ≤ maxBytes.
  *  Returns {files, bytes, pruned}. Never throws — a prune failure must not
  *  fail the request that triggered it. */
-function pruneCache(dir, { maxFiles = DEFAULT_MAX_FILES, maxBytes = DEFAULT_MAX_BYTES } = {}) {
+function pruneCache(dir, { maxFiles = DEFAULT_MAX_FILES, maxBytes = DEFAULT_MAX_BYTES, ext = ".jpg" } = {}) {
   let names;
   try { names = fs.readdirSync(dir); } catch { return { files: 0, bytes: 0, pruned: 0 }; }
   const entries = [];
   for (const name of names) {
-    if (!name.endsWith(".jpg")) continue;
+    if (!name.endsWith(ext)) continue;
     try {
       const st = fs.statSync(path.join(dir, name));
       if (st.isFile()) entries.push({ name, size: st.size, mtime: st.mtimeMs });
@@ -41,7 +41,7 @@ function pruneCache(dir, { maxFiles = DEFAULT_MAX_FILES, maxBytes = DEFAULT_MAX_
     bytes -= victim.size;
     pruned++;
     try { fs.rmSync(path.join(dir, victim.name)); } catch {}
-    try { fs.rmSync(path.join(dir, victim.name.replace(/\.jpg$/, ".json"))); } catch {}
+    if (ext === ".jpg") try { fs.rmSync(path.join(dir, victim.name.replace(/\.jpg$/, ".json"))); } catch {}
   }
   return { files: entries.length, bytes, pruned };
 }
