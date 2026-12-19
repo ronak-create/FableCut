@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Opening and reloading the editor no longer downloads the project's media again.** Every
+  file the server sends (media, library, the app itself) now has an `ETag` and
+  `Last-Modified`, so an unchanged file costs a 304 and a changed one is fetched at once;
+  Range requests honour `If-Range`, and the app's own files are gzipped (app.js 1.1 MB →
+  ~330 KB). On a project with ~500 files a reload went from ~2 GB over the wire to under 1 MB.
+- **Waveforms are made on the server** (`GET /api/peaks`): ffmpeg reads a file's audio once
+  into a small 16-bit peak envelope, cached in `analysis/peaks/`, instead of the tab
+  downloading and decoding every file and keeping the decoded audio in memory. Only media
+  the edit uses get one at load, a few at a time. Without ffmpeg (or in the static demo)
+  the tab decodes as before, and lets go of the audio afterwards.
+- **Bin thumbnails are 160 px frames from `/api/frame`** (cached, and a 304 on reload),
+  loaded as they scroll into view, instead of opening every video in the tab. The frame
+  cache holds 2000 files.
+
 ## [1.24.0] - 2026-12-12
 
 ### Added

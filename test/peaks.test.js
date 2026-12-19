@@ -1,0 +1,219 @@
+/* Fast reloads: HTTP validators on every served file, and waveform peaks made on
+   the server (peaks.js, GET /api/peaks).
+
+   The editor used to download and decode every clip on each page load, because
+   nothing it fetched could be revalidated. These tests pin down the pieces that
+   fixed that: ETag / 304 / If-Range / gzip on static and media files, the peaks
+   format, and the peaks cache (an unchanged file is never decoded twice, a
+   changed one always is). The ffmpeg parts self-skip without ffmpeg. */
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const zlib = require("node:zlib");
+const { makeDataDir, startServer } = require("./helpers");
+const { encodePeaks, decodePeaks, computePeaks, createPeaksCache, PEAKS_PER_SEC } = require("../peaks");
+const { pruneCache } = require("../frame-cache");
+
+const NO_WATCH = { FABLECUT_NO_FS_WATCH: "1" };
+const hasFfmpeg = () => {
+  try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; }
+  catch { return false; }
+};
+/* 2 s of stereo: a loud tone on the left, a quiet one on the right. */
+function tone(file, seconds = 2) {
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `sine=frequency=440:duration=${seconds}:sample_rate=48000`,
+    "-f", "lavfi", "-i", `sine=frequency=660:duration=${seconds}:sample_rate=48000`,
+    "-filter_complex", "[0:a]volume=0.8[l];[1:a]volume=0.05[r];[l][r]join=inputs=2:channel_layout=stereo[a]",
+    "-map", "[a]", "-c:a", "pcm_s16le", file], { stdio: "ignore" });
+}
+
+test("encodePeaks / decodePeaks round-trip, 16-bit, samples 2-byte aligned", () => {
+  for (const name of ["a", "ab"]) {   // two header lengths: one needs the pad byte
+    const data = [Uint16Array.from([0, 1, 65535]), Uint16Array.from([7, 8, 9])];
+    const buf = encodePeaks({ channels: 2, rate: PEAKS_PER_SEC, duration: 0.06, data, name });
+    const hl = buf.readUInt32LE(0);
+    assert.equal((4 + hl) % 2, 0);
+    JSON.parse(buf.subarray(4, 4 + hl).toString());   // the pad keeps the header valid JSON
+    const back = decodePeaks(buf);
+    assert.equal(back.channels, 2);
+    assert.equal(back.n, 3);
+    assert.deepEqual([...back.data[0]], [0, 1, 65535]);
+    assert.deepEqual([...back.data[1]], [7, 8, 9]);
+  }
+});
+
+test("pruneCache prunes another extension and leaves .jpg sidecars alone", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-prune-"));
+  for (let i = 0; i < 5; i++) {
+    const f = path.join(dir, `k${i}.pk`);
+    fs.writeFileSync(f, "x".repeat(10));
+    fs.utimesSync(f, new Date(1000 * i), new Date(1000 * i));
+  }
+  fs.writeFileSync(path.join(dir, "keep.json"), "{}");
+  const r = pruneCache(dir, { maxFiles: 2, maxBytes: 1 << 20, ext: ".pk" });
+  assert.equal(r.pruned, 3);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["k3.pk", "k4.pk", "keep.json"]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("computePeaks: one bucket per 1/50 s per channel, loudest sample in each", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-"));
+  const f = path.join(dir, "tone.wav");
+  tone(f, 2);
+  const r = await computePeaks(f, { channels: 2, sampleRate: 48000 });
+  assert.equal(r.channels, 2);
+  assert.ok(Math.abs(r.duration - 2) < 0.01, `duration ${r.duration}`);
+  assert.ok(Math.abs(r.data[0].length - 2 * PEAKS_PER_SEC) <= 1, `buckets ${r.data[0].length}`);
+  const mid = Math.floor(r.data[0].length / 2);
+  // ffmpeg's sine source has an amplitude of 1/8: 0.8 → 0.1, 0.05 → 0.00625
+  assert.ok(Math.abs(r.data[0][mid] / 65535 - 0.1) < 0.005, `left ${r.data[0][mid] / 65535}`);
+  assert.ok(Math.abs(r.data[1][mid] / 65535 - 0.00625) < 0.001, `right ${r.data[1][mid] / 65535}`);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("peaks cache: an unchanged file is decoded once; an overwritten one again", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-"));
+  const f = path.join(dir, "tone.wav");
+  tone(f, 1);
+  let probes = 0;
+  const cache = createPeaksCache({ dir: path.join(dir, "peaks"), probe: async () => { probes++; return { audioChannels: 2, sampleRate: 48000 }; } });
+  const a = await cache.get(f);
+  const b = await cache.get(f);
+  assert.equal(probes, 1);
+  assert.equal(a.etag, b.etag);
+  assert.ok(a.buf.equals(b.buf));
+  tone(f, 2);
+  fs.utimesSync(f, new Date(), new Date(Date.now() + 5000));
+  const c = await cache.get(f);
+  assert.equal(probes, 2);
+  assert.notEqual(c.etag, a.etag);
+  assert.ok(decodePeaks(c.buf).n > decodePeaks(a.buf).n);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for app files", async (t) => {
+  const dir = makeDataDir(t);
+  fs.mkdirSync(path.join(dir, "media"), { recursive: true });
+  const bytes = Buffer.alloc(5000, 7);
+  fs.writeFileSync(path.join(dir, "media", "clip.mp4"), bytes);
+  const { base } = await startServer(t, dir, NO_WATCH);
+
+  const first = await fetch(base + "/media/clip.mp4");
+  assert.equal(first.status, 200);
+  const etag = first.headers.get("etag");
+  assert.ok(etag, "an ETag");
+  assert.ok(first.headers.get("last-modified"));
+  assert.equal(first.headers.get("cache-control"), "no-cache");
+  assert.equal((await first.arrayBuffer()).byteLength, 5000);
+
+  const again = await fetch(base + "/media/clip.mp4", { headers: { "If-None-Match": etag } });
+  assert.equal(again.status, 304);
+
+  const head = await fetch(base + "/media/clip.mp4", { method: "HEAD" });
+  assert.equal(head.headers.get("content-length"), "5000");
+  assert.equal(head.headers.get("etag"), etag);
+
+  // If-Range needs a strong validator: our weak ETag gets the whole file, the date gets the part.
+  const weak = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": etag } });
+  assert.equal(weak.status, 200, "a weak ETag never authorises a partial response");
+  await weak.arrayBuffer();
+  const part = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": first.headers.get("last-modified") } });
+  assert.equal(part.status, 206);
+  assert.equal((await part.arrayBuffer()).byteLength, 10);
+  const stale = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": 'W/"old"' } });
+  assert.equal(stale.status, 200, "a stale If-Range gets the whole file");
+  await stale.arrayBuffer();
+  const tail = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=-100" } });
+  assert.equal(tail.status, 206);
+  assert.equal(tail.headers.get("content-range"), "bytes 4900-4999/5000");
+  await tail.arrayBuffer();
+  const past = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=9000-" } });
+  assert.equal(past.status, 416);
+
+  // A changed file gets a new tag, so the old one no longer matches.
+  fs.writeFileSync(path.join(dir, "media", "clip.mp4"), Buffer.alloc(6000, 1));
+  const changed = await fetch(base + "/media/clip.mp4", { headers: { "If-None-Match": etag } });
+  assert.equal(changed.status, 200);
+  assert.notEqual(changed.headers.get("etag"), etag);
+  await changed.arrayBuffer();
+
+  // App files are gzipped for clients that accept it (fetch decodes it transparently).
+  const http = require("node:http");
+  const raw = await new Promise((resolve, reject) => {
+    http.get(base + "/app.js", { headers: { "Accept-Encoding": "gzip" } }, (res) => {
+      const parts = []; res.on("data", (c) => parts.push(c)); res.on("end", () => resolve({ res, body: Buffer.concat(parts) }));
+    }).on("error", reject);
+  });
+  assert.equal(raw.res.headers["content-encoding"], "gzip");
+  assert.equal(raw.res.headers["vary"], "Accept-Encoding");
+  const plain = fs.readFileSync(path.join(__dirname, "..", "app.js"));
+  assert.ok(zlib.gunzipSync(raw.body).equals(plain));
+  const cond = await fetch(base + "/app.js", { headers: { "If-None-Match": raw.res.headers.etag } });
+  assert.equal(cond.status, 304);
+  // gzip;q=0 refuses gzip.
+  for (const ae of ["identity, gzip;q=0", "gzip; q=0.000", "*;q=0"]) {
+    const refused = await new Promise((resolve, reject) => {
+      http.get(base + "/app.js", { headers: { "Accept-Encoding": ae } }, (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject);
+    });
+    assert.equal(refused.headers["content-encoding"], undefined, ae);
+  }
+
+  // A malformed percent-escape is a 400, not a crash.
+  const bad = await new Promise((resolve, reject) => {
+    http.get(base + "/%", (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject);
+  });
+  assert.equal(bad.statusCode, 400);
+  const alive = await fetch(base + "/app.js", { method: "HEAD" });
+  assert.equal(alive.status, 200, "the server is still up");
+});
+
+test("GET /api/peaks: the envelope, a 304 on reload, 422 for a file with no sound, 404 outside media", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async (t) => {
+  const dir = makeDataDir(t);
+  fs.mkdirSync(path.join(dir, "media"), { recursive: true });
+  tone(path.join(dir, "media", "tone.wav"), 1);
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=64x36:d=1",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(dir, "media", "silent.mp4")], { stdio: "ignore" });
+  const { base } = await startServer(t, dir, NO_WATCH);
+
+  const r = await fetch(base + "/api/peaks?src=" + encodeURIComponent("/media/tone.wav"));
+  assert.equal(r.status, 200);
+  const etag = r.headers.get("etag");
+  const p = decodePeaks(Buffer.from(await r.arrayBuffer()));
+  assert.equal(p.channels, 2);
+  assert.ok(Math.abs(p.n - PEAKS_PER_SEC) <= 1);
+  assert.ok(fs.readdirSync(path.join(dir, "analysis", "peaks")).some((n) => n.endsWith(".pk")), "cached on disk");
+
+  const again = await fetch(base + "/api/peaks?src=" + encodeURIComponent("/media/tone.wav"), { headers: { "If-None-Match": etag } });
+  assert.equal(again.status, 304);
+
+  const silent = await fetch(base + "/api/peaks?src=" + encodeURIComponent("/media/silent.mp4"));
+  assert.equal(silent.status, 422);
+  assert.match((await silent.json()).error, /no audio/);
+
+  const outside = await fetch(base + "/api/peaks?src=" + encodeURIComponent("/media/../server.js"));
+  assert.equal(outside.status, 404);
+  await outside.text();
+
+  const malformed = await fetch(base + "/api/peaks?src=%25");   // src = "%": not a valid escape
+  assert.equal(malformed.status, 404);
+  await malformed.text();
+});
+
+test("GET /api/frame answers a repeat request for the same frame with a 304", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async (t) => {
+  const dir = makeDataDir(t);
+  fs.mkdirSync(path.join(dir, "media"), { recursive: true });
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=64x36:d=1",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(dir, "media", "v.mp4")], { stdio: "ignore" });
+  const { base } = await startServer(t, dir, NO_WATCH);
+  const u = base + "/api/frame?src=" + encodeURIComponent("/media/v.mp4") + "&t=0.5&w=160";
+  const a = await fetch(u);
+  assert.equal(a.status, 200);
+  await a.arrayBuffer();
+  const b = await fetch(u, { headers: { "If-None-Match": a.headers.get("etag") } });
+  assert.equal(b.status, 304);
+});

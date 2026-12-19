@@ -358,6 +358,11 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   `GET /api/frame?src=/media/x.mp4&t=3.2` returns a JPEG of that frame, and
   `&frames=12` returns a 4×3 **contact sheet** across the clip — a cheap survey
   of everything a 3-minute take holds. Grabs are cached under `analysis/frames/`.
+- `GET /api/peaks?src=/media/x.wav` returns a file's **waveform** (the loudest
+  sample of every 1/50 s per channel, 16-bit), decoded once by ffmpeg and cached
+  under `analysis/peaks/`. The editor draws clip waveforms from it instead of
+  decoding whole files in the tab, and media, frames and peaks all carry an
+  `ETag`, so reopening a project costs 304s rather than re-downloading it.
 - The `fablecut_frame` MCP tool wraps it and returns the image inline, so a
   multimodal model can *look*. Pass a `time` instead of a `path` and it renders
   the **composed timeline** through the editor's own compositor — graded, all
