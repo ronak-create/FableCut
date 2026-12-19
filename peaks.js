@@ -72,7 +72,7 @@ function decodePeaks(buf) {
  *  stays at a few buckets no matter how long the file is. */
 function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg" } = {}) {
   return new Promise((resolve, reject) => {
-    const ch = Math.max(1, Math.min(8, Math.round(channels) || 2));
+    const ch = Math.max(1, Math.min(16, Math.round(channels) || 2));
     const rate = Math.round(sampleRate) || 48000;
     const per = rate / PEAKS_PER_SEC;   // samples per bucket (per channel)
     const args = ["-hide_banner", "-loglevel", "error", "-nostdin", "-i", file,

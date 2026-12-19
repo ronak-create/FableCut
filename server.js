@@ -305,7 +305,8 @@ function run(cmd, args) {
  *  Every src-accepting endpoint resolves through here: basename alone is not
  *  enough (library has subfolders) and a bare join is a traversal hole. */
 function resolveSrc(src) {
-  const p = decodeURIComponent(String(src || "").split("?")[0]);
+  let p;
+  try { p = decodeURIComponent(String(src || "").split("?")[0]); } catch { return null; }   // "%" etc.
   const [root, rel] = p.startsWith("/media/") ? [MEDIA_DIR, p.slice(7)]
     : p.startsWith("/library/") ? [LIBRARY_DIR, p.slice(9)] : [null, null];
   if (!root || !rel) return null;
@@ -707,6 +708,26 @@ function notModified(req, etag, mtimeMs) {
   if (ims) { const t = Date.parse(ims); return Number.isFinite(t) && Math.floor(mtimeMs / 1000) <= Math.floor(t / 1000); }
   return false;
 }
+/* If-Range needs a strong match (RFC 9110 §13.1.5): a weak ETag, ours included,
+   never authorises a partial response. The Last-Modified date does. */
+function ifRangeMatches(ifRange, etag, lastModified) {
+  ifRange = ifRange.trim();
+  if (ifRange.startsWith('"')) return !etag.startsWith("W/") && ifRange === etag;
+  if (ifRange.startsWith("W/")) return false;
+  return ifRange === lastModified;
+}
+/* Is gzip acceptable? Honours q-values: "gzip;q=0" (or "*;q=0" with no gzip entry) refuses it. */
+function acceptsGzip(header) {
+  let gzip = null, star = null;
+  for (const part of String(header || "").split(",")) {
+    const [coding, ...params] = part.trim().toLowerCase().split(";");
+    const qp = params.map((x) => x.trim()).find((x) => x.startsWith("q="));
+    const q = qp ? parseFloat(qp.slice(2)) : 1;
+    if (coding === "gzip" || coding === "x-gzip") gzip = Number.isFinite(q) ? q : 0;
+    else if (coding === "*") star = Number.isFinite(q) ? q : 0;
+  }
+  return gzip != null ? gzip > 0 : star != null && star > 0;
+}
 function serveFile(req, res, filePath) {
   fs.stat(filePath, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end("Not found"); return; }
@@ -724,7 +745,7 @@ function serveFile(req, res, filePath) {
     let range = req.headers.range;
     /* If-Range: the client holds part of an older copy; a stale validator means send it all. */
     const ifRange = req.headers["if-range"];
-    if (range && ifRange && ifRange.replace(/^W\//, "") !== etag.replace(/^W\//, "") && ifRange !== extra["Last-Modified"]) range = null;
+    if (range && ifRange && !ifRangeMatches(ifRange, etag, extra["Last-Modified"])) range = null;
     const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
     if (m && (m[1] || m[2]) && st.size > 0) {
       let start, end;
@@ -742,7 +763,7 @@ function serveFile(req, res, filePath) {
       fs.createReadStream(filePath, { start, end }).pipe(res);
       return;
     }
-    if (compressible && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
+    if (compressible && acceptsGzip(req.headers["accept-encoding"])) {
       let hit = gzipCache.get(filePath);
       if (!hit || hit.etag !== etag) {
         try { hit = { etag, buf: zlib.gzipSync(fs.readFileSync(filePath), { level: 6 }) }; }
@@ -768,7 +789,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   const url = new URL(req.url, "http://localhost");
-  const p = decodeURIComponent(url.pathname);
+  let p;
+  try { p = decodeURIComponent(url.pathname); } catch { res.writeHead(400); res.end("Bad path"); return; }
   // never serve dotfiles/dot-directories (.git, .gitignore, …)
   if (p.split(/[\\/]/).some((seg) => seg.startsWith("."))) { res.writeHead(403); res.end(); return; }
 
@@ -1536,7 +1558,8 @@ const server = http.createServer(async (req, res) => {
      POST body {src:"/media/ref.mp4", threshold?, music?} runs the analysis
      (seconds to ~a minute — decode-bound); GET ?src= returns the cached result. */
   if (p === "/api/analyze" && req.method === "GET") {
-    const src = decodeURIComponent(url.searchParams.get("src") || "");
+    let src = "";
+    try { src = decodeURIComponent(url.searchParams.get("src") || ""); } catch { /* malformed: treated as missing */ }
     const f = path.join(ANALYSIS_DIR, path.basename(src, path.extname(src)) + ".json");
     if (!src || !fs.existsSync(f)) { sendJSON(res, 404, { error: "no cached analysis for that src — POST /api/analyze first" }); return; }
     try { sendJSON(res, 200, JSON.parse(fs.readFileSync(f, "utf8"))); }

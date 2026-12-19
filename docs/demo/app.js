@@ -2088,7 +2088,10 @@ function serverMediaTools() {
    caches it and a reload costs a 304), not the whole file pulled into a <video>
    in the tab on every load. */
 async function grabThumb(m) {
-  if (m.src && m.src.startsWith("/") && !isCrossOriginSrc(m.src) && await serverMediaTools()) {
+  const gen = runtime.projectGen;
+  const server = m.src && m.src.startsWith("/") && !isCrossOriginSrc(m.src) && await serverMediaTools();
+  if (gen !== runtime.projectGen) return;   // another project opened while we waited: its media can share ids
+  if (server) {
     const t = m.duration > 0 ? Math.min(0.5, m.duration / 2) : 0;
     const url = `/api/frame?src=${encodeURIComponent(m.src)}&t=${+t.toFixed(3)}&w=160&q=6`;   // q: ffmpeg -q:v, 1 (best) – 31
     if (runtime.mediaAux.get(m.id)?.thumb === url) return;
@@ -2143,10 +2146,15 @@ function ensureWave(m) {
   if (m.kind !== "audio" && m.kind !== "video") return;
   if (m.audioChannels === 0) return;   // probed: the file has no sound
   const have = runtime.wavePeaks.get(m.id), src = m.src;
-  if (have && (have instanceof Float32Array || have.src === src)) return;
-  runtime.wavePeaks.set(m.id, { src, pending: true });
+  if (have && (have instanceof Float32Array || (have.src === src && !waveRetryDue(have)))) return;
+  runtime.wavePeaks.set(m.id, { src, pending: true, tries: have?.src === src ? have.tries : 0 });
   waveQueue.push(() => loadWave(m, src));
   pumpWaves();
+}
+/* A failed load (network, decode) may be retried, backing off 30 s, 1 min, 2 min … up to 10 min,
+   so a file that never decodes is not fetched again on every timeline redraw. */
+function waveRetryDue(w) {
+  return !!w.failedAt && Date.now() - w.failedAt >= Math.min(600e3, 30e3 * 2 ** Math.max(0, (w.tries || 1) - 1));
 }
 /* A few at a time: a project opening with hundreds of sounds must not start hundreds of requests at once. */
 const WAVE_PARALLEL = 4;
@@ -2177,29 +2185,32 @@ async function loadWave(m, src) {
     runtime.wavePeaks.set(m.id, { src, channels: w.channels, max: w.max });
     if (m.channels == null) m.channels = w.channels.length;
     state.dirtyTimeline = true;
-  } catch { if (!stale()) runtime.wavePeaks.set(m.id, { src, none: true }); }   // not again until the file changes (reloadMediaSource clears it)
+  } catch {   // transient or not, try again later (see waveRetryDue); `none` is only for a file confirmed silent
+    if (!stale()) runtime.wavePeaks.set(m.id, { src, failedAt: Date.now(), tries: (runtime.wavePeaks.get(m.id)?.tries || 0) + 1 });
+  }
 }
 let serverPeaksOff = false;
 /** The server's peaks for a file: {channels, max} · null (it has no sound) · undefined (ask the tab). */
 async function fetchServerPeaks(src) {
   if (serverPeaksOff || !src || !src.startsWith("/") || isCrossOriginSrc(src)) return undefined;
   if (!await serverMediaTools()) { serverPeaksOff = true; return undefined; }
-  const r = await fetch("/api/peaks?src=" + encodeURIComponent(src));
-  if (r.status === 422) return null;
-  if (!r.ok) { if (r.status === 400) serverPeaksOff = true; return undefined; }
-  const buf = await r.arrayBuffer();
-  const dv = new DataView(buf);
-  const hl = dv.getUint32(0, true);
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
-  const n = head.n, base = 4 + hl;
-  const channels = [];
-  for (let ch = 0; ch < head.channels; ch++) {
-    const u = new Uint16Array(buf, base + ch * n * 2, n);
-    const f = new Float32Array(n);
-    for (let i = 0; i < n; i++) f[i] = u[i] / 65535;
-    channels.push(f);
-  }
-  return { channels, max: maxEnvelope(channels, n) };
+  try {
+    const r = await fetch("/api/peaks?src=" + encodeURIComponent(src));
+    if (r.status === 422) return null;
+    if (!r.ok) { if (r.status === 400) serverPeaksOff = true; return undefined; }
+    const buf = await r.arrayBuffer();
+    const hl = new DataView(buf).getUint32(0, true);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+    const n = head.n, base = 4 + hl;
+    const channels = [];
+    for (let ch = 0; ch < head.channels; ch++) {
+      const u = new Uint16Array(buf, base + ch * n * 2, n);
+      const f = new Float32Array(n);
+      for (let i = 0; i < n; i++) f[i] = u[i] / 65535;
+      channels.push(f);
+    }
+    return { channels, max: maxEnvelope(channels, n) };
+  } catch { return undefined; }   // the request or its body failed: decode in the tab instead
 }
 function maxEnvelope(channels, n) {
   // Combined max envelope for clips that play full stereo
@@ -5678,7 +5689,7 @@ function rebuildClips() {
       const thumb = runtime.mediaAux.get(c.mediaId)?.thumb;
       if (thumb) body += `<div class="thumbs" style="background-image:url('${thumb}')"></div>`;
     }
-    if (c.kind === "audio" && c.mediaId && !runtime.wavePeaks.has(c.mediaId)) { const wm = getMedia(c.mediaId); if (wm) ensureWave(wm); }
+    if (c.kind === "audio" && c.mediaId && (!runtime.wavePeaks.has(c.mediaId) || runtime.wavePeaks.get(c.mediaId).failedAt)) { const wm = getMedia(c.mediaId); if (wm) ensureWave(wm); }
     const hasWave = c.kind === "audio" && !!wavePeaksFor(c);
     if (hasWave) body += `<canvas class="wave"></canvas>`;
     const badge = (isMediaOffline(c.mediaId) ? "⚠ Offline · " : "") + (c.keyframes && Object.keys(c.keyframes).length ? "◆ " : "") +

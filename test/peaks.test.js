@@ -118,7 +118,11 @@ test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for
   assert.equal(head.headers.get("content-length"), "5000");
   assert.equal(head.headers.get("etag"), etag);
 
-  const part = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": etag } });
+  // If-Range needs a strong validator: our weak ETag gets the whole file, the date gets the part.
+  const weak = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": etag } });
+  assert.equal(weak.status, 200, "a weak ETag never authorises a partial response");
+  await weak.arrayBuffer();
+  const part = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": first.headers.get("last-modified") } });
   assert.equal(part.status, 206);
   assert.equal((await part.arrayBuffer()).byteLength, 10);
   const stale = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": 'W/"old"' } });
@@ -151,6 +155,21 @@ test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for
   assert.ok(zlib.gunzipSync(raw.body).equals(plain));
   const cond = await fetch(base + "/app.js", { headers: { "If-None-Match": raw.res.headers.etag } });
   assert.equal(cond.status, 304);
+  // gzip;q=0 refuses gzip.
+  for (const ae of ["identity, gzip;q=0", "gzip; q=0.000", "*;q=0"]) {
+    const refused = await new Promise((resolve, reject) => {
+      http.get(base + "/app.js", { headers: { "Accept-Encoding": ae } }, (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject);
+    });
+    assert.equal(refused.headers["content-encoding"], undefined, ae);
+  }
+
+  // A malformed percent-escape is a 400, not a crash.
+  const bad = await new Promise((resolve, reject) => {
+    http.get(base + "/%", (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject);
+  });
+  assert.equal(bad.statusCode, 400);
+  const alive = await fetch(base + "/app.js", { method: "HEAD" });
+  assert.equal(alive.status, 200, "the server is still up");
 });
 
 test("GET /api/peaks: the envelope, a 304 on reload, 422 for a file with no sound, 404 outside media", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async (t) => {
@@ -179,6 +198,10 @@ test("GET /api/peaks: the envelope, a 304 on reload, 422 for a file with no soun
   const outside = await fetch(base + "/api/peaks?src=" + encodeURIComponent("/media/../server.js"));
   assert.equal(outside.status, 404);
   await outside.text();
+
+  const malformed = await fetch(base + "/api/peaks?src=%25");   // src = "%": not a valid escape
+  assert.equal(malformed.status, 404);
+  await malformed.text();
 });
 
 test("GET /api/frame answers a repeat request for the same frame with a 304", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async (t) => {

@@ -2673,7 +2673,7 @@ obvious cuts were missed, raise it if motion is being misread as cuts.
   rather than decoding whole files in the tab.
 - **Caching.** Every file under `/media/`, `/library/` and the app itself is sent with an
   `ETag` and `Last-Modified` and `Cache-Control: no-cache`: an unchanged file costs a 304, a
-  changed one is fetched again. Range requests honour `If-Range`; app files are gzipped.
+  changed one is fetched again. Range requests honour `If-Range` (the `Last-Modified` date; the weak ETag never matches it); app files are gzipped.
 - `GET  /api/frame?src=/media/x.mp4&t=3.2` — one JPEG still of a source clip, the
   "eyes" to go with `/api/analyze`'s ears (see "Look at the footage"). Optional
   `w` (pixel width, default 768) and `q` (ffmpeg `-q:v` 1–31, default 4).
