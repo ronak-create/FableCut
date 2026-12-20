@@ -55,7 +55,7 @@ A Studio project is a plain folder with the same layout as a local FableCut data
 
 Clips already in the folder are used where they are, and new files you drop into it show up in the media bin. The same folder opens in the local editor too: `FABLECUT_DATA_DIR=<folder> npx -y fablecut`.
 
-**+ URL** in the editor, and an agent's `fablecut_import_media`, download an `https://` file into `media/`. Your browser does the download, so the site has to let other sites fetch the file. If it doesn't, download the file yourself and drop it into the project folder. Plain `http://` links, local and private addresses and remote SVG files are refused. An agent can't read a path on your computer, but it can add a file you dropped into the project folder by its name.
+**+ URL** in the editor, and an agent's `fablecut_import_media`, download an `https://` file into `media/`. Your browser does the download, so the site has to let other sites fetch the file. If it doesn't, download the file yourself and drop it into the project folder (in Firefox and Safari, which have no project folder on disk, use the editor's Import button or drop it onto the bin). Plain `http://` links, local and private addresses and remote SVG files are refused. An agent can't read a path on your computer, but it can add a file you dropped into the project folder by its name.
 
 ### Map
 
