@@ -55,6 +55,8 @@ A Studio project is a plain folder with the same layout as a local FableCut data
 
 Clips already in the folder are used where they are, and new files you drop into it show up in the media bin. The same folder opens in the local editor too: `FABLECUT_DATA_DIR=<folder> npx -y fablecut`.
 
+**+ URL** in the editor, and an agent's `fablecut_import_media`, download an `https://` file into `media/`. Your browser does the download, so the site has to let other sites fetch the file. If it doesn't, download the file yourself and drop it into the project folder (in Firefox and Safari, which have no project folder on disk, use the editor's Import button or drop it onto the bin). Plain `http://` links, local and private addresses and remote SVG files are refused. An agent can't read a path on your computer, but it can add a file you dropped into the project folder by its name.
+
 ### Map
 
 **Map** in Studio's sidebar shows every project on the Projects page as a tree: folders on your disk, and projects in the browser's own storage (Firefox, Safari, the demo project):
@@ -106,7 +108,7 @@ Studio renders in the browser and encodes an `.mp4` with H.264 video and AAC aud
 | Your media | Stays in the folder you pick (Firefox and Safari: copied into browser storage) | Stays in `~/FableCut` |
 | Agents | Claude Code, claude.ai, Cursor, opencode, ChatGPT and any MCP client, by link | Any MCP client on the same machine |
 | Export | `.mp4` in the browser (H.264, HEVC, VP9, AV1) | Adds ProRes, DNxHR, FFV1 and other ffmpeg profiles |
-| Not in Studio yet | Import from a path or URL, reference analysis, noise reduction | |
+| Not in Studio yet | Reading a file by its path on your computer, reference analysis, noise reduction | |
 
 ### When Chrome pauses access
 
