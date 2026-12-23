@@ -2092,17 +2092,22 @@ function serverMediaTools() {
 /* A thumbnail is the server's cached 160 px frame (an <img> URL, so the browser
    caches it and a reload costs a 304), not the whole file pulled into a <video>
    in the tab on every load. */
+const thumbVersion = new Map();   // src → times its file was reloaded in this tab: a new URL, or the browser reuses the old picture
+/* Is a picture made for `src` no longer wanted? Another project opened (its media can share ids), or the
+   entry points at another file now. Undo and sync replace the entry's object, so look it up by id. */
+const thumbStale = (m, src, gen) => gen !== runtime.projectGen || (getMedia(m.id) || m).src !== src;
 async function grabThumb(m) {
-  const gen = runtime.projectGen;
+  const gen = runtime.projectGen, file = m.src;
   const server = m.src && m.src.startsWith("/") && !isCrossOriginSrc(m.src) && await serverMediaTools();
   /* Length unknown: read it from the file's header, so the frame is the one the tab would pick. */
   const dur = !server || m.duration > 0 ? m.duration : (await probeAV(m.src, m.kind).catch(() => ({}))).duration;
-  if (gen !== runtime.projectGen) return;   // another project opened while we waited: its media can share ids
+  if (thumbStale(m, file, gen)) return;   // while we waited
   if (server) {
     const t = dur > 0 ? Math.min(0.5, dur / 2) : 0;
     /* encodeURIComponent leaves ' alone, and the timeline puts this URL inside url('…') */
     const src = encodeURIComponent(m.src).replace(/'/g, "%27");
-    const url = `/api/frame?src=${src}&t=${+t.toFixed(3)}&w=160&q=6`;   // q: ffmpeg -q:v, 1 (best) – 31
+    const v = thumbVersion.get(m.src);
+    const url = `/api/frame?src=${src}&t=${+t.toFixed(3)}&w=160&q=6${v ? "&v=" + v : ""}`;   // q: ffmpeg -q:v, 1 (best) – 31
     if (runtime.mediaAux.get(m.id)?.thumb === url) return;
     if (runtime.mediaAux.get(m.id)?.thumbFailed === url) return grabThumbInTab(m);
     runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: url });
@@ -2113,14 +2118,14 @@ async function grabThumb(m) {
 }
 /* Load a server thumbnail when it is first shown (never before: that would undo the lazy bin).
    Resolves true once it is there. If the server can't make it, forget the URL and grab the frame
-   in the tab, which may decode what the server's ffmpeg could not. One request per URL. */
+   in the tab, which may decode what the server's ffmpeg could not. One request per URL and project. */
 const thumbLoads = new Map();
 function loadServerThumb(m, url) {
-  let p = thumbLoads.get(url);
+  const gen = runtime.projectGen, key = gen + " " + url;   // per project: a failure is handled for the one that asked
+  let p = thumbLoads.get(key);
   if (p) return p;
-  const gen = runtime.projectGen;
   p = loadImage(url).then(() => true, () => {
-    thumbLoads.delete(url);
+    thumbLoads.delete(key);
     const aux = runtime.mediaAux.get(m.id);
     if (gen !== runtime.projectGen || aux?.thumb !== url) return false;   // another project or file by now
     runtime.mediaAux.set(m.id, { ...aux, thumb: undefined, thumbFailed: url });
@@ -2128,7 +2133,7 @@ function loadServerThumb(m, url) {
     grabThumbInTab(m).catch(() => { });
     return false;
   });
-  thumbLoads.set(url, p);
+  thumbLoads.set(key, p);
   return p;
 }
 let thumbRenderQueued = false;
@@ -2149,7 +2154,7 @@ async function grabThumbInTab(m) {
   const c = document.createElement("canvas");
   c.width = 160; c.height = 90;
   c.getContext("2d").drawImage(v, 0, 0, 160, 90);
-  if (gen !== runtime.projectGen || m.src !== src) { v.src = ""; return; }   // another project, or relinked to another file
+  if (thumbStale(m, src, gen)) { v.src = ""; return; }
   runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: c.toDataURL("image/jpeg", 0.6) });
   v.src = "";
   renderBin(); state.dirtyTimeline = true;
@@ -3105,6 +3110,7 @@ function reloadMediaSource(m, oldSrc) {
   for (const [id, el] of runtime.clipEls)
     if (el._fcSrc === m.src || (oldSrc && el._fcSrc === oldSrc) || (proxySrc && el._fcSrc === proxySrc)) releaseClipEl(id);
   runtime.mediaAux.delete(m.id);
+  thumbVersion.set(m.src, (thumbVersion.get(m.src) || 0) + 1);
   runtime.wavePeaks.delete(m.id);
   if (state.source.mediaId === m.id) { const sm = m; clearSource(); loadSourceFromMedia(sm); }
   seekMediaWhilePaused();   // fresh players start at 0 — park them on the playhead

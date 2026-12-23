@@ -17,6 +17,7 @@
 "use strict";
 const http = require("http");
 const zlib = require("zlib");
+const { pipeline } = require("stream");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
@@ -692,14 +693,15 @@ const exportJobs = createExportJobs({
 
 /* Static file with HTTP Range support (required for <video> seeking).
 
-   Every response carries a validator (ETag from size + mtime, and Last-Modified)
+   Every response carries a validator (ETag from size + mtime + ctime, and Last-Modified)
    with Cache-Control: no-cache, so the browser keeps what it fetched and asks
    again each time: an unchanged file costs a 304 and no body, a file that was
    overwritten (a new take, noise reduction, a relink) is picked up at once.
    Without validators every reload downloaded every clip again from scratch. */
 const GZIP_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".md", ".map"]);
 const gzipCache = new Map();   // file -> {etag, buf}; app files only, so it stays small
-const fileEtag = (st) => `W/"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}-${Math.round(st.ctimeMs).toString(16)}"`;   // ctime: same size and mtime, other bytes
+/* Size + mtime + ctime in ms: a replacement that keeps size and mtime still gets a new ctime. */
+const fileEtag = (st) => `"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}-${Math.round(st.ctimeMs).toString(16)}"`;
 /** True when the request's conditional headers say the client's copy is current. */
 function notModified(req, etag, mtimeMs) {
   const inm = req.headers["if-none-match"];
@@ -712,8 +714,9 @@ function notModified(req, etag, mtimeMs) {
   if (ims) { const t = Date.parse(ims); return Number.isFinite(t) && Math.floor(mtimeMs / 1000) <= Math.floor(t / 1000); }
   return false;
 }
-/* If-Range needs a strong match (RFC 9110 §13.1.5): a weak ETag, ours included,
-   never authorises a partial response. The Last-Modified date does. */
+/* If-Range needs a strong match (RFC 9110 §13.1.5): a weak ETag (the app files', below) never
+   authorises a partial response. A media file's strong one does, or the Last-Modified date:
+   browsers send it to fetch the rest of a video they hold part of. */
 function ifRangeMatches(ifRange, etag, lastModified) {
   ifRange = ifRange.trim();
   if (ifRange.startsWith('"')) return !etag.startsWith("W/") && ifRange === etag;
@@ -739,15 +742,18 @@ function serveFile(req, res, filePath, { gzip = false } = {}) {
     if (err || !st.isFile()) { res.writeHead(404); res.end("Not found"); return; }
     const ext = path.extname(filePath).toLowerCase();
     const type = MIME[ext] || "application/octet-stream";
-    const etag = fileEtag(st);
-    const extra = { "ETag": etag, "Last-Modified": new Date(st.mtimeMs).toUTCString(), "Cache-Control": "no-cache" };
+    const compressible = gzip && GZIP_EXT.has(ext) && st.size > 1024 && st.size < 16 << 20;
+    /* Weak only where one tag names two bodies (plain and gzipped). A weak tag on media would make
+       every seek after a reload download the whole file again, see ifRangeMatches. */
+    const etag = (compressible ? "W/" : "") + fileEtag(st);
+    const changed = Math.max(st.mtimeMs, st.ctimeMs);   // a file put in place with an old mtime is still new here
+    const extra = { "ETag": etag, "Last-Modified": new Date(changed).toUTCString(), "Cache-Control": "no-cache" };
     if (ext === ".svg") {
       extra["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'";
       extra["X-Content-Type-Options"] = "nosniff";
     }
-    const compressible = gzip && GZIP_EXT.has(ext) && st.size > 1024 && st.size < 16 << 20;
     if (compressible) extra["Vary"] = "Accept-Encoding";
-    if (notModified(req, etag, st.mtimeMs)) { res.writeHead(304, extra); res.end(); return; }
+    if (notModified(req, etag, changed)) { res.writeHead(304, extra); res.end(); return; }
     let range = req.headers.range;
     /* If-Range: the client holds part of an older copy; a stale validator means send it all. */
     const ifRange = req.headers["if-range"];
@@ -766,7 +772,7 @@ function serveFile(req, res, filePath, { gzip = false } = {}) {
         "Content-Length": end - start + 1, ...extra,
       });
       if (req.method === "HEAD") { res.end(); return; }
-      fs.createReadStream(filePath, { start, end }).pipe(res);
+      pipeline(fs.createReadStream(filePath, { start, end }), res, () => {});   // a file gone since the stat ends the response, not the server
       return;
     }
     if (compressible && acceptsGzip(req.headers["accept-encoding"])) {
@@ -784,7 +790,7 @@ function serveFile(req, res, filePath, { gzip = false } = {}) {
     }
     res.writeHead(200, { "Content-Type": type, "Content-Length": st.size, "Accept-Ranges": "bytes", ...extra });
     if (req.method === "HEAD") { res.end(); return; }
-    fs.createReadStream(filePath).pipe(res);
+    pipeline(fs.createReadStream(filePath), res, () => {});
   });
 }
 
@@ -1593,32 +1599,6 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  /* API: one frame of a source clip, or an N-up contact sheet across it —
-     the "eyes" to go with /api/analyze's ears, so an agent can look at a
-     moment instead of guessing from an energy number. JPEG in, JPEG out.
-
-       GET /api/frame?src=/media/x.mp4&t=3.2[&w=768][&q=4]
-       GET /api/frame?src=/media/x.mp4&frames=12[&cols=][&from=0][&to=30][&w=320]
-     (cols omitted → the squarest layout: 6 frames give 3×2, 12 give 4×3)
-       GET /api/frame?path=C:\clips\x.mp4&t=3.2
-
-     `src` is a served /media/ or /library/ path. `path` is any readable path on
-     this machine — it does NOT copy the file into media/, because looking at a
-     clip must not change the user's project folder. `path` is answered only
-     with the `X-FableCut-Client: mcp` request header, which only the local MCP
-     client sends: without it a web page could otherwise probe which files
-     exist (`onload` vs `onerror`), make ffmpeg decode them, and fill the cache
-     below with junk. resolveSrc() remains the guard for anything that turns a
-     request string into a path inside a served root.
-
-     &text=1 returns JSON statistics instead of the image, for agents (or
-     models) that cannot see one. Needs ffmpeg on PATH.
-
-     Results are cached under analysis/frames/ by a hash of every argument, so
-     polling the same timestamp costs nothing and the mtime/size of the cached
-     file answers "did the source change underneath this?". The cache is capped
-     (500 files / 128 MB, oldest mtime first — see frame-cache.js), so no
-     combination of arguments can fill the disk. */
   /* API: waveform peaks — GET /api/peaks?src=/media/… → the file's peak envelope
      (see peaks.js for the format), computed once with ffmpeg and cached on disk.
      The editor draws waveforms from this instead of downloading and decoding
@@ -1647,6 +1627,32 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  /* API: one frame of a source clip, or an N-up contact sheet across it —
+     the "eyes" to go with /api/analyze's ears, so an agent can look at a
+     moment instead of guessing from an energy number. JPEG in, JPEG out.
+
+       GET /api/frame?src=/media/x.mp4&t=3.2[&w=768][&q=4]
+       GET /api/frame?src=/media/x.mp4&frames=12[&cols=][&from=0][&to=30][&w=320]
+     (cols omitted → the squarest layout: 6 frames give 3×2, 12 give 4×3)
+       GET /api/frame?path=C:\clips\x.mp4&t=3.2
+
+     `src` is a served /media/ or /library/ path. `path` is any readable path on
+     this machine — it does NOT copy the file into media/, because looking at a
+     clip must not change the user's project folder. `path` is answered only
+     with the `X-FableCut-Client: mcp` request header, which only the local MCP
+     client sends: without it a web page could otherwise probe which files
+     exist (`onload` vs `onerror`), make ffmpeg decode them, and fill the cache
+     below with junk. resolveSrc() remains the guard for anything that turns a
+     request string into a path inside a served root.
+
+     &text=1 returns JSON statistics instead of the image, for agents (or
+     models) that cannot see one. Needs ffmpeg on PATH.
+
+     Results are cached under analysis/frames/ by a hash of every argument, so
+     polling the same timestamp costs nothing and the mtime/size of the cached
+     file answers "did the source change underneath this?". The cache is capped
+     (2000 files / 128 MB, oldest mtime first — see frame-cache.js), so no
+     combination of arguments can fill the disk. */
   if (p === "/api/frame" && req.method === "GET") {
     const pathArg = url.searchParams.get("path");
     /* `path=` reads any file on this machine, so it is only answered for the
@@ -1685,7 +1691,7 @@ const server = http.createServer(async (req, res) => {
       const opts = isSheet
         ? { frames: num("frames"), cols: num("cols", null), from: num("from", 0), to: num("to", undefined), width: num("w", 320), quality: url.searchParams.get("q") }
         : { t: num("t", 0), width: num("w", 768), quality: url.searchParams.get("q") };
-      // Key on the source's identity + size + mtime so an overwritten file
+      // Key on the source's identity + size + mtime + ctime so an overwritten file
       // never serves a stale grab.
       const st = fs.statSync(file);
       const key = crypto.createHash("sha1")
@@ -1725,7 +1731,7 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       }
-      /* The key already names the source's size + mtime and the arguments: an
+      /* The key already names the source's size + mtime + ctime and the arguments: an
          unchanged file asked the same way is a 304 (bin thumbnails on reload). */
       const frameTag = `"fr-${key.slice(0, 20)}"`;
       if (notModified(req, frameTag, 0) && req.headers["if-none-match"]) {

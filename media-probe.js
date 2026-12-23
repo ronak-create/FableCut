@@ -51,7 +51,7 @@ async function probeFile(file) {
   let st;
   try { st = await fs.promises.stat(file); } catch { return null; }
   if (!st.isFile()) return null;
-  const key = st.size + ":" + st.mtimeMs;
+  const key = st.size + ":" + st.mtimeMs + ":" + st.ctimeMs;   // ctime: a replacement can keep size and mtime
   const hit = cache.get(file);
   if (hit && hit.key === key) return { ...hit.info };
   const id = file + "\0" + key;

@@ -9,7 +9,7 @@
    Here ffmpeg streams the file's audio once, we keep the loudest sample of
    every 1/PEAKS_PER_SEC second per channel (the same envelope the editor
    drew), and store it as bytes: a 10-minute stereo file is ~60 KB. The cache
-   key is the file's path + size + mtime, so an overwritten file (a new take,
+   key is the file's path + size + mtime + ctime, so an overwritten file (a new take,
    noise reduction) is measured again and an unchanged one never is.
 
    Wire/disk format (one buffer):

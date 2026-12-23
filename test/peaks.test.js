@@ -33,9 +33,9 @@ function tone(file, seconds = 2) {
 }
 
 test("encodePeaks / decodePeaks round-trip, 16-bit, samples 2-byte aligned", () => {
-  for (const name of ["a", "ab"]) {   // two header lengths: one needs the pad byte
+  for (const duration of [0.06, 0.061]) {   // two header lengths: one needs the pad byte
     const data = [Uint16Array.from([0, 1, 65535]), Uint16Array.from([7, 8, 9])];
-    const buf = encodePeaks({ channels: 2, rate: PEAKS_PER_SEC, duration: 0.06, data, name });
+    const buf = encodePeaks({ channels: 2, rate: PEAKS_PER_SEC, duration, data });
     const hl = buf.readUInt32LE(0);
     assert.equal((4 + hl) % 2, 0);
     JSON.parse(buf.subarray(4, 4 + hl).toString());   // the pad keeps the header valid JSON
@@ -146,10 +146,16 @@ test("peaks cache: a stalled ffmpeg is stopped and frees its slot", { skip: !pos
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-"));
   const f = path.join(dir, "a.wav"), g = path.join(dir, "b.wav");
   fs.writeFileSync(f, "x"); fs.writeFileSync(g, "x");
-  const ffmpeg = fakeFfmpeg(dir, "exec sleep 30");
-  const cache = createPeaksCache({ dir: path.join(dir, "peaks"), ffmpeg, concurrency: 1, stallMs: 150 });
+  const pids = path.join(dir, "pids");
+  const ffmpeg = fakeFfmpeg(dir, `echo $$ >> "${pids}"; exec sleep 30`);
+  const cache = createPeaksCache({ dir: path.join(dir, "peaks"), ffmpeg, concurrency: 1, stallMs: 1000 });
   const r = await Promise.allSettled([cache.get(f), cache.get(g)]);
   for (const x of r) assert.match(String(x.reason), /stopped responding/);
+  const started = fs.readFileSync(pids, "utf8").trim().split("\n").map(Number);
+  assert.equal(started.length, 2);
+  const running = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { if (e.code === "ESRCH") return false; throw e; } };
+  for (let i = 0; i < 100 && started.some(running); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(started.filter(running), [], "the stalled processes are gone");
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -161,6 +167,25 @@ test("a file replaced by one of the same size and mtime gets a new peaks key", {
   const b = write("two");
   assert.deepEqual([a.size, a.mtimeMs], [b.size, b.mtimeMs]);
   assert.notEqual(peaksKey(f, a), peaksKey(f, b));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("a mono file replaced by a stereo one of the same size and mtime gets stereo peaks", { skip: (!posix || !hasFfmpeg()) && "needs ffmpeg, and ctime" }, async () => {
+  const { probeFile } = require("../media-probe");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-")), f = path.join(dir, "a.wav"), when = new Date(1e12);
+  const write = (channels) => {   // a second of 16-bit silence, or half a second when stereo: the same bytes on disk
+    const h = Buffer.alloc(44), n = 96000;
+    h.write("RIFF", 0); h.writeUInt32LE(36 + n, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20);
+    h.writeUInt16LE(channels, 22); h.writeUInt32LE(48000, 24); h.writeUInt32LE(96000 * channels, 28);
+    h.writeUInt16LE(2 * channels, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(n, 40);
+    fs.writeFileSync(f, Buffer.concat([h, Buffer.alloc(n)])); fs.utimesSync(f, when, when);
+  };
+  const cache = createPeaksCache({ dir: path.join(dir, "peaks"), probe: probeFile });
+  write(1);
+  assert.equal(decodePeaks((await cache.get(f)).buf).channels, 1);
+  await new Promise((r) => setTimeout(r, 20));
+  write(2);
+  assert.equal(decodePeaks((await cache.get(f)).buf).channels, 2);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -186,8 +211,15 @@ test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for
   assert.equal(head.headers.get("content-length"), "5000");
   assert.equal(head.headers.get("etag"), etag);
 
-  // If-Range needs a strong validator: our weak ETag gets the whole file, the date gets the part.
-  const weak = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": etag } });
+  // If-Range: media has a strong ETag, so a browser holding part of a video gets just the part it asks for.
+  assert.match(etag, /^"/);
+  const strong = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": etag } });
+  assert.equal(strong.status, 206);
+  assert.equal((await strong.arrayBuffer()).byteLength, 10);
+  // An app file's tag covers its plain and gzipped bodies: weak, and it never authorises a part.
+  const appTag = (await fetch(base + "/app.js", { method: "HEAD" })).headers.get("etag");
+  assert.match(appTag, /^W\//);
+  const weak = await fetch(base + "/app.js", { headers: { Range: "bytes=10-19", "If-Range": appTag } });
   assert.equal(weak.status, 200, "a weak ETag never authorises a partial response");
   await weak.arrayBuffer();
   const part = await fetch(base + "/media/clip.mp4", { headers: { Range: "bytes=10-19", "If-Range": first.headers.get("last-modified") } });
@@ -209,6 +241,17 @@ test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for
   assert.equal(changed.status, 200);
   assert.notEqual(changed.headers.get("etag"), etag);
   await changed.arrayBuffer();
+
+  // A file put in place with an old mtime is still new to a client that only knows the date.
+  if (posix) {
+    const f = path.join(dir, "media", "clip.mp4"), old = new Date(1e12);
+    fs.utimesSync(f, old, old);
+    for (const [headers, status] of [[{ "If-Modified-Since": old.toUTCString() }, 200], [{ Range: "bytes=10-19", "If-Range": old.toUTCString() }, 200]]) {
+      const r = await fetch(base + "/media/clip.mp4", { headers });
+      assert.equal(r.status, status);
+      await r.arrayBuffer();
+    }
+  }
 
   // App files are gzipped for clients that accept it (fetch decodes it transparently).
   const http = require("node:http");
@@ -319,12 +362,12 @@ function loadThumbs(stubs) {
   const env = {
     runtime: { projectGen: 1, mediaAux: new Map() },
     fetch: async () => ({ ok: true, status: 200, json: async () => ({ available: true }) }),
-    isCrossOriginSrc: () => false, scheduleThumbRender: () => {}, loadImage: async () => ({}),
+    getMedia: () => undefined, isCrossOriginSrc: () => false, scheduleThumbRender: () => {}, loadImage: async () => ({}),
     probeAV: async () => { throw new Error("no metadata"); },
     grabThumbInTab: async () => assert.fail("the server makes it"),
     ...stubs,
   };
-  const api = new Function(...Object.keys(env), `${app.slice(start, end)}; return { serverMediaTools, grabThumb, loadServerThumb };`)(...Object.values(env));
+  const api = new Function(...Object.keys(env), `${app.slice(start, end)}; return { serverMediaTools, grabThumb, loadServerThumb, thumbVersion };`)(...Object.values(env));
   return { ...api, aux: (id) => env.runtime.mediaAux.get(id), runtime: env.runtime };
 }
 
@@ -335,6 +378,34 @@ test("a bin thumbnail's URL is safe inside url('…') when the file name has an 
   const url = t.aux("m").thumb;
   assert.ok(!url.includes("'"), url);
   assert.equal(new URL(url, "http://localhost").searchParams.get("src"), src);
+});
+
+test("a thumbnail is dropped if undo or a sync put another file under its media id meanwhile", async () => {
+  let now = "/media/old.mp4", answer;
+  const t = loadThumbs({ getMedia: (id) => ({ id, src: now }), probeAV: () => new Promise((r) => { answer = r; }) });
+  const p = t.grabThumb({ id: "m", kind: "video", src: "/media/old.mp4" });
+  await new Promise((r) => setTimeout(r, 5));
+  now = "/media/new.mp4";
+  answer({ duration: 4 });
+  await p;
+  assert.equal(t.aux("m"), undefined);
+});
+
+test("a file reloaded under the same name gets a new thumbnail URL", async () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const start = app.indexOf("function reloadMediaSource(m, oldSrc) {"), end = app.indexOf("/** Point a media entry", start);
+  assert.ok(start >= 0 && end > start, "reloadMediaSource markers exist");
+  const t = loadThumbs(), m = { id: "m", kind: "video", src: "/media/a.mp4", duration: 4 };
+  await t.grabThumb(m);
+  const before = t.aux("m").thumb;
+  Object.assign(t.runtime, { clipEls: new Map(), wavePeaks: new Map() });
+  const noop = () => {};
+  const env = { runtime: t.runtime, thumbVersion: t.thumbVersion, grabThumb: t.grabThumb, proxyStatus: new Map(), state: { source: {} },
+    releaseClipEl: noop, seekMediaWhilePaused: noop, loadMediaMetadata: async () => {}, ensureWave: noop, renderBin: noop, refreshProxyStatus: noop };
+  new Function(...Object.keys(env), `${app.slice(start, end)}; return reloadMediaSource;`)(...Object.values(env))(m);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(t.aux("m").thumb);
+  assert.notEqual(t.aux("m").thumb, before);
 });
 
 test("a thumbnail of a file with no known length reads the length first", async () => {
@@ -379,31 +450,41 @@ test("a thumbnail the server can't make falls back to the tab, once", async () =
   assert.equal(grabs, 2, "asked again, it goes straight to the tab");
   assert.equal(t.aux("m").thumb, undefined);
   // Another project opened while it loaded: its media is left alone.
-  let fail;
-  const o = loadThumbs({ loadImage: () => new Promise((_, rej) => { fail = rej; }) });
+  let fail, grabsNew = 0;
+  const o = loadThumbs({ loadImage: () => new Promise((_, rej) => { fail = rej; }), grabThumbInTab: async () => { grabsNew++; } });
   await o.grabThumb(m);
   const p = o.loadServerThumb(m, o.aux("m").thumb);
+  const failOld = fail;
   o.runtime.projectGen++;
-  fail(new Error("500"));
+  // The new project shows the same file: its own request, and its own fallback.
+  o.runtime.mediaAux.set("m", { thumb: o.aux("m").thumb });
+  const q = o.loadServerThumb(m, o.aux("m").thumb), failNew = fail;
+  failOld(new Error("500"));
   assert.equal(await p, false);
   assert.ok(o.aux("m").thumb);
+  assert.equal(grabsNew, 0);
+  failNew(new Error("500"));
+  assert.equal(await q, false);
+  assert.equal(grabsNew, 1);
 });
 
 test("a frame grabbed in the tab is dropped if the clip was relinked meanwhile", async () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
   const start = app.indexOf("async function grabThumbInTab(m) {");
+  const stale = /^const thumbStale = .*$/m.exec(app)[0];
   const end = app.indexOf("/* ── Audio decoding", start);
   assert.ok(start >= 0 && end > start, "grabThumbInTab markers exist");
-  for (const relinked of [false, true]) {
+  for (const relinked of ["", "in place", "by undo"]) {
     const runtime = { projectGen: 1, mediaAux: new Map() }, m = { id: "m", src: "/media/old.mp4" };
+    let entry = m;
     const video = {
       duration: 4,
       set onloadeddata(f) { setImmediate(f); },
-      set onseeked(f) { setImmediate(() => { if (relinked) m.src = "/media/new.mp4"; f(); }); },
+      set onseeked(f) { setImmediate(() => { if (relinked === "in place") m.src = "/media/new.mp4"; else if (relinked) entry = { ...m, src: "/media/new.mp4" }; f(); }); },
     };
     const canvas = { getContext: () => ({ drawImage() {} }), toDataURL: () => "data:frame" };
-    const grab = new Function("runtime", "document", "isCrossOriginSrc", "renderBin", "state", `${app.slice(start, end)}; return grabThumbInTab;`)(
-      runtime, { createElement: (t) => (t === "video" ? video : canvas) }, () => false, () => {}, {});
+    const grab = new Function("runtime", "getMedia", "document", "isCrossOriginSrc", "renderBin", "state", `${stale}\n${app.slice(start, end)}; return grabThumbInTab;`)(
+      runtime, () => entry, { createElement: (t) => (t === "video" ? video : canvas) }, () => false, () => {}, {});
     await grab(m);
     assert.equal(runtime.mediaAux.get("m")?.thumb, relinked ? undefined : "data:frame");
     assert.equal(video.src, "", "the video is let go");
