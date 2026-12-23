@@ -2668,7 +2668,7 @@ obvious cuts were missed, raise it if motion is being misread as cuts.
 - `GET  /api/peaks?src=/media/x.wav` — the file's waveform: the loudest sample of every
   1/50 s per channel, as 16-bit values (`u32` header length, a JSON header
   `{v, channels, rate, duration, n}`, then `channels × n` little-endian `u16`). ffmpeg decodes
-  the file once; the result is cached in `analysis/peaks/` by path, size and mtime and sent
+  the file once; the result is cached in `analysis/peaks/` by path, size, mtime and ctime and sent
   with an `ETag`. A file with no sound → 422. The editor draws clip waveforms from this
   rather than decoding whole files in the tab.
 - **Caching.** Every file under `/media/`, `/library/` and the app itself is sent with an
@@ -2684,7 +2684,7 @@ obvious cuts were missed, raise it if motion is being misread as cuts.
   any file on the machine but only with the `X-FableCut-Client: mcp` request
   header, which only the local MCP client sends — without it the request is
   refused (403) before the path is even resolved. Results are cached in
-  `analysis/frames/` keyed by source path, size and mtime; the cache is capped
+  `analysis/frames/` keyed by source path, size, mtime and ctime; the cache is capped
   (2000 files / 128 MB, oldest first; the editor's bin thumbnails are 160 px frames
   from here). It sends an `ETag`, so asking again for the same frame of an unchanged file is a 304. The response carries
   `X-FableCut-Frame-Times` (comma-separated sample times, so a sheet's cells can

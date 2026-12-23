@@ -30,11 +30,27 @@ const FORMAT_VERSION = 2;
 /* Peak files are small (tens of KB), so keep many: every clip in a big project. */
 const MAX_FILES = 5000;
 const MAX_BYTES = 256 * 1024 * 1024;
+/* Decoding shares the machine with editing and exports: a few at a time whoever asks, and an
+   ffmpeg that has produced nothing for a while is stopped (no limit on a long file that moves). */
+const DECODE_CONCURRENCY = 4;
+const STALL_MS = 60e3;
 
-/** Cache key (and ETag) for a file's peaks: changes whenever the file does. */
+function limiter(max) {
+  let active = 0;
+  const waiting = [];
+  return async (job) => {
+    if (active < max) active++;
+    else await new Promise((r) => waiting.push(r));   // the slot is handed over, so `active` stays
+    try { return await job(); }
+    finally { const next = waiting.shift(); if (next) next(); else active--; }
+  };
+}
+
+/** Cache key (and ETag) for a file's peaks: changes whenever the file does. (ctime too: a file
+ *  replaced by one of the same size with its mtime preserved still gets a new one.) */
 function peaksKey(file, st) {
   return crypto.createHash("sha1")
-    .update(JSON.stringify(["peaks", FORMAT_VERSION, PEAKS_PER_SEC, file, st.size, Math.round(st.mtimeMs)]))
+    .update(JSON.stringify(["peaks", FORMAT_VERSION, PEAKS_PER_SEC, file, st.size, Math.round(st.mtimeMs), Math.round(st.ctimeMs)]))
     .digest("hex");
 }
 
@@ -70,7 +86,7 @@ function decodePeaks(buf) {
 /** Decode the file's first audio stream with ffmpeg and reduce it to peaks.
  *  `channels` and `sampleRate` come from ffprobe (probeFile). Streams: memory
  *  stays at a few buckets no matter how long the file is. */
-function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg" } = {}) {
+function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg", stallMs = STALL_MS } = {}) {
   return new Promise((resolve, reject) => {
     const ch = Math.max(1, Math.min(16, Math.round(channels) || 2));
     const rate = Math.round(sampleRate) || 48000;
@@ -85,8 +101,10 @@ function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg" } = {}) {
     let nextEdge = per;               // frame index where the open bucket ends
     let carry = Buffer.alloc(0);
     let err = "";
+    const stall = setTimeout(() => { reject(new Error("ffmpeg stopped responding")); proc.kill("SIGKILL"); }, stallMs);
     proc.stderr.on("data", (d) => { if (err.length < 4000) err += d; });
     proc.stdout.on("data", (chunk) => {
+      stall.refresh();
       const buf = carry.length ? Buffer.concat([carry, chunk]) : chunk;
       const frameBytes = 4 * ch;
       const frames = Math.floor(buf.length / frameBytes);
@@ -104,8 +122,9 @@ function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg" } = {}) {
       }
       carry = buf.subarray(frames * frameBytes);
     });
-    proc.on("error", reject);
+    proc.on("error", (e) => { clearTimeout(stall); reject(e); });
     proc.on("close", (code) => {
+      clearTimeout(stall);
       if (code !== 0) {
         const why = /does not contain any stream|matches no streams|Stream map/i.test(err) ? "the file has no audio" : (err.trim().split("\n").pop() || "ffmpeg exited " + code);
         reject(new Error(why));
@@ -131,7 +150,8 @@ function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg" } = {}) {
  *  A file that changes while it is being decoded is decoded again, so peaks are
  *  never stored or sent under another version's key. */
 const inflight = new Map();
-function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES, maxBytes = MAX_BYTES }) {
+function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES, maxBytes = MAX_BYTES, concurrency = DECODE_CONCURRENCY, stallMs = STALL_MS }) {
+  const limit = limiter(concurrency);
   async function get(file) {
     for (let tries = 0; tries < 3; tries++) {
       const r = await getOnce(file);
@@ -151,9 +171,9 @@ function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES,
       return { buf, etag };
     } catch { /* compute below */ }
     if (!inflight.has(key)) {
-      inflight.set(key, (async () => {
+      inflight.set(key, limit(async () => {
         const info = (probe && await probe(file)) || {};
-        const r = await computePeaks(file, { channels: info.audioChannels, sampleRate: info.sampleRate, ffmpeg });
+        const r = await computePeaks(file, { channels: info.audioChannels, sampleRate: info.sampleRate, ffmpeg, stallMs });
         if (peaksKey(file, await fs.promises.stat(file)) !== key) return null;
         const buf = encodePeaks(r);
         await fs.promises.mkdir(dir, { recursive: true });
@@ -162,7 +182,7 @@ function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES,
         await fs.promises.rename(tmp, cached);   // atomic: never a half-written entry
         try { pruneCache(dir, { maxFiles, maxBytes, ext: ".pk" }); } catch {}
         return buf;
-      })().finally(() => inflight.delete(key)));
+      }).finally(() => inflight.delete(key)));
     }
     const buf = await inflight.get(key);
     return buf && { buf, etag };

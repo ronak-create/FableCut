@@ -120,6 +120,50 @@ test("peaks cache: a file replaced while it is decoded is decoded again, never s
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+/* A stand-in ffmpeg: logs its start and end, and writes 0.1 s of silence. */
+const posix = process.platform !== "win32";
+function fakeFfmpeg(dir, body) {
+  const f = path.join(dir, "ffmpeg.sh");
+  fs.writeFileSync(f, "#!/bin/sh\n" + body + "\n", { mode: 0o755 });
+  return f;
+}
+
+test("peaks cache: only a few files are decoded at once, whoever asks", { skip: !posix && "needs sh" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-")), log = path.join(dir, "log");
+  const ffmpeg = fakeFfmpeg(dir, `echo + >> "${log}"; sleep 0.1; head -c 38400 /dev/zero; echo - >> "${log}"`);
+  const files = [...Array(7).keys()].map((i) => { const f = path.join(dir, i + ".wav"); fs.writeFileSync(f, "x"); return f; });
+  const cache = createPeaksCache({ dir: path.join(dir, "peaks"), ffmpeg, concurrency: 2 });
+  await Promise.all(files.map((f) => cache.get(f)));
+  let now = 0, most = 0;
+  const lines = fs.readFileSync(log, "utf8").trim().split("\n");
+  for (const l of lines) { now += l === "+" ? 1 : -1; most = Math.max(most, now); }
+  assert.equal(lines.length, 14, "every file was decoded");
+  assert.ok(most <= 2, `${most} at once`);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("peaks cache: a stalled ffmpeg is stopped and frees its slot", { skip: !posix && "needs sh" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-"));
+  const f = path.join(dir, "a.wav"), g = path.join(dir, "b.wav");
+  fs.writeFileSync(f, "x"); fs.writeFileSync(g, "x");
+  const ffmpeg = fakeFfmpeg(dir, "exec sleep 30");
+  const cache = createPeaksCache({ dir: path.join(dir, "peaks"), ffmpeg, concurrency: 1, stallMs: 150 });
+  const r = await Promise.allSettled([cache.get(f), cache.get(g)]);
+  for (const x of r) assert.match(String(x.reason), /stopped responding/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("a file replaced by one of the same size and mtime gets a new peaks key", { skip: !posix && "ctime differs" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-")), f = path.join(dir, "a.wav"), when = new Date(1e12);
+  const write = (s) => { fs.writeFileSync(f, s); fs.utimesSync(f, when, when); return fs.statSync(f); };
+  const a = write("one");
+  await new Promise((r) => setTimeout(r, 20));
+  const b = write("two");
+  assert.deepEqual([a.size, a.mtimeMs], [b.size, b.mtimeMs]);
+  assert.notEqual(peaksKey(f, a), peaksKey(f, b));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for app files", async (t) => {
   const dir = makeDataDir(t);
   fs.mkdirSync(path.join(dir, "media"), { recursive: true });
@@ -223,9 +267,14 @@ test("GET /api/peaks: the envelope, a 304 on reload, 422 for a file with no soun
     "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(dir, "media", "silent.mp4")], { stdio: "ignore" });
   const { base } = await startServer(t, dir, NO_WATCH);
 
+  const head = await fetch(base + "/api/peaks?src=" + encodeURIComponent("/media/tone.wav"), { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.ok(!fs.existsSync(path.join(dir, "analysis", "peaks")), "HEAD decodes nothing");
+
   const r = await fetch(base + "/api/peaks?src=" + encodeURIComponent("/media/tone.wav"));
   assert.equal(r.status, 200);
   const etag = r.headers.get("etag");
+  assert.equal(head.headers.get("etag"), etag);
   const p = decodePeaks(Buffer.from(await r.arrayBuffer()));
   assert.equal(p.channels, 2);
   assert.ok(Math.abs(p.n - PEAKS_PER_SEC) <= 1);
@@ -338,4 +387,39 @@ test("a thumbnail the server can't make falls back to the tab, once", async () =
   fail(new Error("500"));
   assert.equal(await p, false);
   assert.ok(o.aux("m").thumb);
+});
+
+test("a frame grabbed in the tab is dropped if the clip was relinked meanwhile", async () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const start = app.indexOf("async function grabThumbInTab(m) {");
+  const end = app.indexOf("/* ── Audio decoding", start);
+  assert.ok(start >= 0 && end > start, "grabThumbInTab markers exist");
+  for (const relinked of [false, true]) {
+    const runtime = { projectGen: 1, mediaAux: new Map() }, m = { id: "m", src: "/media/old.mp4" };
+    const video = {
+      duration: 4,
+      set onloadeddata(f) { setImmediate(f); },
+      set onseeked(f) { setImmediate(() => { if (relinked) m.src = "/media/new.mp4"; f(); }); },
+    };
+    const canvas = { getContext: () => ({ drawImage() {} }), toDataURL: () => "data:frame" };
+    const grab = new Function("runtime", "document", "isCrossOriginSrc", "renderBin", "state", `${app.slice(start, end)}; return grabThumbInTab;`)(
+      runtime, { createElement: (t) => (t === "video" ? video : canvas) }, () => false, () => {}, {});
+    await grab(m);
+    assert.equal(runtime.mediaAux.get("m")?.thumb, relinked ? undefined : "data:frame");
+    assert.equal(video.src, "", "the video is let go");
+  }
+});
+
+test("the static route never serves analysis/ when the data dir is the app folder", async (t) => {
+  /* A copy of the app that is its own data dir, as in a plain checkout. */
+  const root = path.join(__dirname, ".."), dir = makeDataDir(t);
+  for (const n of fs.readdirSync(root)) if (/\.(js|json|html|css)$/.test(n) && n !== "project.json") fs.copyFileSync(path.join(root, n), path.join(dir, n));
+  fs.mkdirSync(path.join(dir, "analysis", "peaks"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "analysis", "peaks", "k.pk"), "secret");
+  fs.mkdirSync(path.join(dir, "test"));
+  fs.copyFileSync(path.join(__dirname, "helpers.js"), path.join(dir, "test", "helpers.js"));   // it starts the server beside it
+  const { base } = await require(path.join(dir, "test", "helpers.js")).startServer(t, dir, NO_WATCH);
+  const app = await fetch(base + "/app.js", { method: "HEAD" });
+  assert.equal(app.status, 200, "app files are still served");
+  for (const p of ["/analysis/peaks/k.pk", "/Analysis/peaks/k.pk"]) assert.equal((await fetch(base + p)).status, 404, p);
 });

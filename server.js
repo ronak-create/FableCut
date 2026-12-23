@@ -699,7 +699,7 @@ const exportJobs = createExportJobs({
    Without validators every reload downloaded every clip again from scratch. */
 const GZIP_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".md", ".map"]);
 const gzipCache = new Map();   // file -> {etag, buf}; app files only, so it stays small
-const fileEtag = (st) => `W/"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}"`;
+const fileEtag = (st) => `W/"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}-${Math.round(st.ctimeMs).toString(16)}"`;   // ctime: same size and mtime, other bytes
 /** True when the request's conditional headers say the client's copy is current. */
 function notModified(req, etag, mtimeMs) {
   const inm = req.headers["if-none-match"];
@@ -1633,10 +1633,13 @@ const server = http.createServer(async (req, res) => {
       if (req.headers["if-none-match"] && notModified(req, etag, 0)) {
         res.writeHead(304, { "ETag": etag, "Cache-Control": "no-cache" }); res.end(); return;
       }
+      if (req.method === "HEAD") {   // the validator only: never worth a decode
+        res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-cache", "ETag": etag }); res.end(); return;
+      }
       const r = await peaksCache.get(file);
       res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": r.buf.length,
         "Cache-Control": "no-cache", "ETag": r.etag });
-      res.end(req.method === "HEAD" ? undefined : r.buf);
+      res.end(r.buf);
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
       sendJSON(res, /no audio/.test(msg) ? 422 : 500, { error: msg });
@@ -1686,7 +1689,7 @@ const server = http.createServer(async (req, res) => {
       // never serves a stale grab.
       const st = fs.statSync(file);
       const key = crypto.createHash("sha1")
-        .update(JSON.stringify([file, st.size, Math.round(st.mtimeMs), opts])).digest("hex");
+        .update(JSON.stringify([file, st.size, Math.round(st.mtimeMs), Math.round(st.ctimeMs), opts])).digest("hex");
       const cache = path.join(FRAMES_DIR, key + ".jpg");
       let meta = null;
       try {
@@ -1811,6 +1814,9 @@ const server = http.createServer(async (req, res) => {
   let file = p === "/" ? "/index.html" : p;
   file = path.normalize(path.join(ROOT, file));
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
+  /* When the data dir is the app folder, analysis/ sits under it. Its caches are read through their
+     own routes, which check the source file still exists. (Lower-cased: some disks ignore case.) */
+  if (file.toLowerCase().startsWith((ANALYSIS_DIR + path.sep).toLowerCase())) { res.writeHead(404); res.end("Not found"); return; }
   serveFile(req, res, file, { gzip: true });
 });
 

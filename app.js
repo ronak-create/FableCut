@@ -2138,7 +2138,7 @@ function scheduleThumbRender() {
   requestAnimationFrame(() => { thumbRenderQueued = false; renderBin(); state.dirtyTimeline = true; });
 }
 async function grabThumbInTab(m) {
-  const gen = runtime.projectGen;
+  const gen = runtime.projectGen, src = m.src;
   const v = document.createElement("video");
   v.muted = true; v.preload = "auto";
   if (isCrossOriginSrc(m.src)) v.crossOrigin = "anonymous";
@@ -2149,7 +2149,7 @@ async function grabThumbInTab(m) {
   const c = document.createElement("canvas");
   c.width = 160; c.height = 90;
   c.getContext("2d").drawImage(v, 0, 0, 160, 90);
-  if (gen !== runtime.projectGen) { v.src = ""; return; }
+  if (gen !== runtime.projectGen || m.src !== src) { v.src = ""; return; }   // another project, or relinked to another file
   runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: c.toDataURL("image/jpeg", 0.6) });
   v.src = "";
   renderBin(); state.dirtyTimeline = true;
