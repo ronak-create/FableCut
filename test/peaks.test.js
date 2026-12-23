@@ -15,7 +15,7 @@ const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const { makeDataDir, startServer } = require("./helpers");
-const { encodePeaks, decodePeaks, computePeaks, createPeaksCache, PEAKS_PER_SEC } = require("../peaks");
+const { encodePeaks, decodePeaks, computePeaks, createPeaksCache, peaksKey, PEAKS_PER_SEC } = require("../peaks");
 const { pruneCache } = require("../frame-cache");
 
 const NO_WATCH = { FABLECUT_NO_FS_WATCH: "1" };
@@ -93,6 +93,30 @@ test("peaks cache: an unchanged file is decoded once; an overwritten one again",
   assert.equal(probes, 2);
   assert.notEqual(c.etag, a.etag);
   assert.ok(decodePeaks(c.buf).n > decodePeaks(a.buf).n);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("peaks cache: a file replaced while it is decoded is decoded again, never stored under the old key", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-"));
+  const f = path.join(dir, "tone.wav"), out = path.join(dir, "peaks");
+  tone(f, 1);
+  const old = peaksKey(f, fs.statSync(f));
+  let probes = 0, always = false;
+  const probe = async () => {   // runs between the first stat and the decode
+    if (++probes === 1 || always) { tone(f, 2); fs.utimesSync(f, new Date(), new Date(Date.now() + 5000 * probes)); }
+    return { audioChannels: 2, sampleRate: 48000 };
+  };
+  const cache = createPeaksCache({ dir: out, probe });
+  const r = await cache.get(f);
+  assert.equal(probes, 2);
+  assert.equal(r.etag, await cache.etagFor(f));
+  assert.ok(Math.abs(decodePeaks(r.buf).n - 2 * PEAKS_PER_SEC) <= 1);
+  assert.deepEqual(fs.readdirSync(out), [peaksKey(f, fs.statSync(f)) + ".pk"]);
+  assert.ok(!fs.existsSync(path.join(out, old + ".pk")));
+  // One that never settles is an error, not an endless loop.
+  always = true;
+  tone(f, 1);
+  await assert.rejects(cache.get(f), /keeps changing/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

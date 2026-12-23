@@ -127,10 +127,20 @@ function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg" } = {}) {
 }
 
 /** Peaks for `file` from the disk cache in `dir`, computing them if missing.
- *  Returns {buf, etag}. Concurrent calls for the same file share one decode. */
+ *  Returns {buf, etag}. Concurrent calls for the same file share one decode.
+ *  A file that changes while it is being decoded is decoded again, so peaks are
+ *  never stored or sent under another version's key. */
 const inflight = new Map();
 function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES, maxBytes = MAX_BYTES }) {
   async function get(file) {
+    for (let tries = 0; tries < 3; tries++) {
+      const r = await getOnce(file);
+      if (r) return r;
+    }
+    throw new Error("the file keeps changing while its waveform is read");
+  }
+  /** One attempt; null when the file changed under it. */
+  async function getOnce(file) {
     const st = await fs.promises.stat(file);
     const key = peaksKey(file, st);
     const etag = `"pk-${key.slice(0, 20)}"`;
@@ -144,6 +154,7 @@ function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES,
       inflight.set(key, (async () => {
         const info = (probe && await probe(file)) || {};
         const r = await computePeaks(file, { channels: info.audioChannels, sampleRate: info.sampleRate, ffmpeg });
+        if (peaksKey(file, await fs.promises.stat(file)) !== key) return null;
         const buf = encodePeaks(r);
         await fs.promises.mkdir(dir, { recursive: true });
         const tmp = cached + "." + process.pid + ".tmp";
@@ -153,7 +164,8 @@ function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES,
         return buf;
       })().finally(() => inflight.delete(key)));
     }
-    return { buf: await inflight.get(key), etag };
+    const buf = await inflight.get(key);
+    return buf && { buf, etag };
   }
   /** The ETag a request would get, without reading or computing anything. */
   async function etagFor(file) {
