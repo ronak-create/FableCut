@@ -703,7 +703,11 @@ const fileEtag = (st) => `W/"${st.size.toString(16)}-${Math.round(st.mtimeMs).to
 /** True when the request's conditional headers say the client's copy is current. */
 function notModified(req, etag, mtimeMs) {
   const inm = req.headers["if-none-match"];
-  if (inm) return inm.split(",").some((t) => { t = t.trim(); return t === "*" || t.replace(/^W\//, "") === etag.replace(/^W\//, ""); });
+  if (inm) {
+    if (inm.trim() === "*") return true;
+    const tags = inm.match(/"[^"]*"/g) || [];   // whole quoted tags (a comma may sit inside one); W/ is ignored: weak comparison
+    return tags.includes(etag.replace(/^W\//, ""));
+  }
   const ims = req.headers["if-modified-since"];
   if (ims) { const t = Date.parse(ims); return Number.isFinite(t) && Math.floor(mtimeMs / 1000) <= Math.floor(t / 1000); }
   return false;
@@ -728,7 +732,9 @@ function acceptsGzip(header) {
   }
   return gzip != null ? gzip > 0 : star != null && star > 0;
 }
-function serveFile(req, res, filePath) {
+/* `gzip` is only for the app's own files (the static route): each compressed copy stays in
+   gzipCache, so media, library, proxies and exports are always sent as they are. */
+function serveFile(req, res, filePath, { gzip = false } = {}) {
   fs.stat(filePath, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); res.end("Not found"); return; }
     const ext = path.extname(filePath).toLowerCase();
@@ -739,7 +745,7 @@ function serveFile(req, res, filePath) {
       extra["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'";
       extra["X-Content-Type-Options"] = "nosniff";
     }
-    const compressible = GZIP_EXT.has(ext) && st.size > 1024 && st.size < 16 << 20;
+    const compressible = gzip && GZIP_EXT.has(ext) && st.size > 1024 && st.size < 16 << 20;
     if (compressible) extra["Vary"] = "Accept-Encoding";
     if (notModified(req, etag, st.mtimeMs)) { res.writeHead(304, extra); res.end(); return; }
     let range = req.headers.range;
@@ -1805,7 +1811,7 @@ const server = http.createServer(async (req, res) => {
   let file = p === "/" ? "/index.html" : p;
   file = path.normalize(path.join(ROOT, file));
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
-  serveFile(req, res, file);
+  serveFile(req, res, file, { gzip: true });
 });
 
 /* Auto-save versions of the open project while it changes (every FABLECUT_AUTO_VERSION_MIN

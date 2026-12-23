@@ -163,6 +163,25 @@ test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for
     assert.equal(refused.headers["content-encoding"], undefined, ae);
   }
 
+  // Media, library and export files are never gzipped (each compressed copy would stay in memory).
+  for (const d of ["media", "library", "exports"]) {
+    fs.mkdirSync(path.join(dir, d), { recursive: true });
+    fs.writeFileSync(path.join(dir, d, "notes.json"), JSON.stringify({ pad: "x".repeat(4000) }));
+    const r = await new Promise((resolve, reject) => {
+      http.get(`${base}/${d}/notes.json`, { headers: { "Accept-Encoding": "gzip" } }, (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject);
+    });
+    assert.equal(r.statusCode, 200, d);
+    assert.equal(r.headers["content-encoding"], undefined, d);
+  }
+
+  // If-None-Match: a list of tags, the * wildcard, and a comma or * inside a quoted tag.
+  const tag = raw.res.headers.etag;
+  for (const [inm, status] of [[`"x", ${tag}`, 304], ["*", 304], ['"a,*,b"', 200]]) {
+    const r = await fetch(base + "/app.js", { headers: { "If-None-Match": inm } });
+    assert.equal(r.status, status, inm);
+    await r.arrayBuffer();
+  }
+
   // A malformed percent-escape is a 400, not a crash.
   const bad = await new Promise((resolve, reject) => {
     http.get(base + "/%", (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject);
@@ -216,4 +235,19 @@ test("GET /api/frame answers a repeat request for the same frame with a 304", { 
   await a.arrayBuffer();
   const b = await fetch(u, { headers: { "If-None-Match": a.headers.get("etag") } });
   assert.equal(b.status, 304);
+});
+
+test("a bin thumbnail's URL is safe inside url('…') when the file name has an apostrophe", async () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const start = app.indexOf("async function grabThumb(m) {");
+  const end = app.indexOf("let thumbRenderQueued", start);
+  assert.ok(start >= 0 && end > start, "grabThumb markers exist");
+  const runtime = { projectGen: 1, mediaAux: new Map() };
+  const grabThumb = new Function("runtime", "isCrossOriginSrc", "serverMediaTools", "scheduleThumbRender", "grabThumbInTab",
+    `${app.slice(start, end)}; return grabThumb;`)(runtime, () => false, async () => true, () => {}, () => assert.fail("the server makes it"));
+  const src = "/media/Ronak's clip.mp4";
+  await grabThumb({ id: "m", src, duration: 4 });
+  const url = runtime.mediaAux.get("m").thumb;
+  assert.ok(!url.includes("'"), url);
+  assert.equal(new URL(url, "http://localhost").searchParams.get("src"), src);
 });

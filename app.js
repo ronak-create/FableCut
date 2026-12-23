@@ -2093,7 +2093,9 @@ async function grabThumb(m) {
   if (gen !== runtime.projectGen) return;   // another project opened while we waited: its media can share ids
   if (server) {
     const t = m.duration > 0 ? Math.min(0.5, m.duration / 2) : 0;
-    const url = `/api/frame?src=${encodeURIComponent(m.src)}&t=${+t.toFixed(3)}&w=160&q=6`;   // q: ffmpeg -q:v, 1 (best) – 31
+    /* encodeURIComponent leaves ' alone, and the timeline puts this URL inside url('…') */
+    const src = encodeURIComponent(m.src).replace(/'/g, "%27");
+    const url = `/api/frame?src=${src}&t=${+t.toFixed(3)}&w=160&q=6`;   // q: ffmpeg -q:v, 1 (best) – 31
     if (runtime.mediaAux.get(m.id)?.thumb === url) return;
     runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: url });
     scheduleThumbRender();
