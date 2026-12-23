@@ -724,8 +724,8 @@ function ifRangeMatches(ifRange, etag, lastModified) {
 function acceptsGzip(header) {
   let gzip = null, star = null;
   for (const part of String(header || "").split(",")) {
-    const [coding, ...params] = part.trim().toLowerCase().split(";");
-    const qp = params.map((x) => x.trim()).find((x) => x.startsWith("q="));
+    const [coding, ...params] = part.toLowerCase().split(";").map((x) => x.trim());   // spaces may surround the ";"
+    const qp = params.find((x) => x.startsWith("q="));
     const q = qp ? parseFloat(qp.slice(2)) : 1;
     if (coding === "gzip" || coding === "x-gzip") gzip = Number.isFinite(q) ? q : 0;
     else if (coding === "*") star = Number.isFinite(q) ? q : 0;

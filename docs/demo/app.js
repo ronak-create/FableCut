@@ -2078,11 +2078,16 @@ function loadImage(src) {
   });
 }
 /* Does the editor server render frames and peaks (ffmpeg on its PATH)? Asked once.
-   A static host (the docs demo) answers no, and the editor does the work in the tab. */
+   A static host (the docs demo, or a 404) answers no, and the editor does the work in the tab.
+   A request that failed is no answer: false for now, and the next caller asks again. */
 let serverMediaToolsP = null;
 function serverMediaTools() {
   return serverMediaToolsP || (serverMediaToolsP = fetch("/api/export/ffmpeg", { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : null)).then((j) => !!(j && j.available)).catch(() => false));
+    .then((r) => {
+      if (r.ok) return r.json();
+      if (r.status === 404) return null;
+      throw new Error("HTTP " + r.status);
+    }).then((j) => !!(j && j.available)).catch(() => { serverMediaToolsP = null; return false; }));
 }
 /* A thumbnail is the server's cached 160 px frame (an <img> URL, so the browser
    caches it and a reload costs a 304), not the whole file pulled into a <video>
@@ -2090,18 +2095,41 @@ function serverMediaTools() {
 async function grabThumb(m) {
   const gen = runtime.projectGen;
   const server = m.src && m.src.startsWith("/") && !isCrossOriginSrc(m.src) && await serverMediaTools();
+  /* Length unknown: read it from the file's header, so the frame is the one the tab would pick. */
+  const dur = !server || m.duration > 0 ? m.duration : (await probeAV(m.src, m.kind).catch(() => ({}))).duration;
   if (gen !== runtime.projectGen) return;   // another project opened while we waited: its media can share ids
   if (server) {
-    const t = m.duration > 0 ? Math.min(0.5, m.duration / 2) : 0;
+    const t = dur > 0 ? Math.min(0.5, dur / 2) : 0;
     /* encodeURIComponent leaves ' alone, and the timeline puts this URL inside url('…') */
     const src = encodeURIComponent(m.src).replace(/'/g, "%27");
     const url = `/api/frame?src=${src}&t=${+t.toFixed(3)}&w=160&q=6`;   // q: ffmpeg -q:v, 1 (best) – 31
     if (runtime.mediaAux.get(m.id)?.thumb === url) return;
+    if (runtime.mediaAux.get(m.id)?.thumbFailed === url) return grabThumbInTab(m);
     runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: url });
     scheduleThumbRender();
     return;
   }
   return grabThumbInTab(m);
+}
+/* Load a server thumbnail when it is first shown (never before: that would undo the lazy bin).
+   Resolves true once it is there. If the server can't make it, forget the URL and grab the frame
+   in the tab, which may decode what the server's ffmpeg could not. One request per URL. */
+const thumbLoads = new Map();
+function loadServerThumb(m, url) {
+  let p = thumbLoads.get(url);
+  if (p) return p;
+  const gen = runtime.projectGen;
+  p = loadImage(url).then(() => true, () => {
+    thumbLoads.delete(url);
+    const aux = runtime.mediaAux.get(m.id);
+    if (gen !== runtime.projectGen || aux?.thumb !== url) return false;   // another project or file by now
+    runtime.mediaAux.set(m.id, { ...aux, thumb: undefined, thumbFailed: url });
+    scheduleThumbRender();   // the kind icon, until (or unless) the tab has a frame
+    grabThumbInTab(m).catch(() => { });
+    return false;
+  });
+  thumbLoads.set(url, p);
+  return p;
 }
 let thumbRenderQueued = false;
 function scheduleThumbRender() {
@@ -2195,7 +2223,7 @@ let serverPeaksOff = false;
 /** The server's peaks for a file: {channels, max} · null (it has no sound) · undefined (ask the tab). */
 async function fetchServerPeaks(src) {
   if (serverPeaksOff || !src || !src.startsWith("/") || isCrossOriginSrc(src)) return undefined;
-  if (!await serverMediaTools()) { serverPeaksOff = true; return undefined; }
+  if (!await serverMediaTools()) return undefined;
   try {
     const r = await fetch("/api/peaks?src=" + encodeURIComponent(src));
     if (r.status === 422) return null;
@@ -2400,14 +2428,14 @@ async function importFromUrl(url) {
 /* Bin thumbnails load when they scroll into view, so a bin of hundreds of files
    asks only for the few on screen. */
 let thumbObserver = null;
-function lazyThumb(el, url) {
+function lazyThumb(el, url, m) {
   const css = `url(${JSON.stringify(url)})`;
   if (!url.startsWith("/api/") || typeof IntersectionObserver !== "function") { el.style.backgroundImage = css; return; }
-  el.dataset.thumb = css;
+  el._loadThumb = () => loadServerThumb(m, url).then((ok) => { if (ok) el.style.backgroundImage = css; });
   thumbObserver = thumbObserver || new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
-      e.target.style.backgroundImage = e.target.dataset.thumb;
+      e.target._loadThumb();
       thumbObserver.unobserve(e.target);
     }
   }, { rootMargin: "200px" });
@@ -2525,7 +2553,7 @@ function renderBin() {
         <span class="bin-del" title="Remove (and its clips)">✕</span>`;
     }
     const thumbEl = item.querySelector(".bin-thumb");
-    if (thumbSrc) lazyThumb(thumbEl, thumbSrc);
+    if (thumbSrc) lazyThumb(thumbEl, thumbSrc, m);
     else thumbEl.innerHTML = icon;
     const nameEl = item.querySelector(".bin-name");
     nameEl.textContent = m.name;
@@ -5689,6 +5717,7 @@ function rebuildClips() {
     let body = "";
     if (c.kind === "video" && trackSizeShowsThumbs()) {
       const thumb = runtime.mediaAux.get(c.mediaId)?.thumb;
+      if (thumb && thumb.startsWith("/api/")) { const tm = getMedia(c.mediaId); if (tm) loadServerThumb(tm, thumb); }
       if (thumb) body += `<div class="thumbs" style="background-image:url('${thumb}')"></div>`;
     }
     if (c.kind === "audio" && c.mediaId && (!runtime.wavePeaks.has(c.mediaId) || runtime.wavePeaks.get(c.mediaId).failedAt)) { const wm = getMedia(c.mediaId); if (wm) ensureWave(wm); }

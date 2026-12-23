@@ -180,7 +180,7 @@ test("static and media files: ETag + 304, If-Range, suffix ranges, 416, gzip for
   const cond = await fetch(base + "/app.js", { headers: { "If-None-Match": raw.res.headers.etag } });
   assert.equal(cond.status, 304);
   // gzip;q=0 refuses gzip.
-  for (const ae of ["identity, gzip;q=0", "gzip; q=0.000", "*;q=0"]) {
+  for (const ae of ["identity, gzip;q=0", "gzip; q=0.000", "gzip ;q=0, *;q=1", "*;q=0"]) {
     const refused = await new Promise((resolve, reject) => {
       http.get(base + "/app.js", { headers: { "Accept-Encoding": ae } }, (res) => { res.resume(); res.on("end", () => resolve(res)); }).on("error", reject);
     });
@@ -261,17 +261,81 @@ test("GET /api/frame answers a repeat request for the same frame with a 304", { 
   assert.equal(b.status, 304);
 });
 
-test("a bin thumbnail's URL is safe inside url('…') when the file name has an apostrophe", async () => {
+/* The thumbnail code from app.js, with the browser and the server stubbed. */
+function loadThumbs(stubs) {
   const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
-  const start = app.indexOf("async function grabThumb(m) {");
+  const start = app.indexOf("let serverMediaToolsP = null;");
   const end = app.indexOf("let thumbRenderQueued", start);
-  assert.ok(start >= 0 && end > start, "grabThumb markers exist");
-  const runtime = { projectGen: 1, mediaAux: new Map() };
-  const grabThumb = new Function("runtime", "isCrossOriginSrc", "serverMediaTools", "scheduleThumbRender", "grabThumbInTab",
-    `${app.slice(start, end)}; return grabThumb;`)(runtime, () => false, async () => true, () => {}, () => assert.fail("the server makes it"));
+  assert.ok(start >= 0 && end > start, "thumbnail code markers exist");
+  const env = {
+    runtime: { projectGen: 1, mediaAux: new Map() },
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ available: true }) }),
+    isCrossOriginSrc: () => false, scheduleThumbRender: () => {}, loadImage: async () => ({}),
+    probeAV: async () => { throw new Error("no metadata"); },
+    grabThumbInTab: async () => assert.fail("the server makes it"),
+    ...stubs,
+  };
+  const api = new Function(...Object.keys(env), `${app.slice(start, end)}; return { serverMediaTools, grabThumb, loadServerThumb };`)(...Object.values(env));
+  return { ...api, aux: (id) => env.runtime.mediaAux.get(id), runtime: env.runtime };
+}
+
+test("a bin thumbnail's URL is safe inside url('…') when the file name has an apostrophe", async () => {
+  const t = loadThumbs();
   const src = "/media/Ronak's clip.mp4";
-  await grabThumb({ id: "m", src, duration: 4 });
-  const url = runtime.mediaAux.get("m").thumb;
+  await t.grabThumb({ id: "m", src, duration: 4 });
+  const url = t.aux("m").thumb;
   assert.ok(!url.includes("'"), url);
   assert.equal(new URL(url, "http://localhost").searchParams.get("src"), src);
+});
+
+test("a thumbnail of a file with no known length reads the length first", async () => {
+  const at = async (stubs) => {
+    const t = loadThumbs(stubs);
+    await t.grabThumb({ id: "m", kind: "video", src: "/media/a.mp4" });
+    return new URL(t.aux("m").thumb, "http://localhost").searchParams.get("t");
+  };
+  assert.equal(await at({ probeAV: async () => ({ duration: 0.4 }) }), "0.2");
+  assert.equal(await at({ probeAV: async () => ({ duration: 9 }) }), "0.5");
+  assert.equal(await at({}), "0");
+});
+
+test("a failed ffmpeg check is asked again; a real answer is kept", async () => {
+  const replies = [() => { throw new Error("offline"); }, () => ({ ok: false, status: 503 }),
+    () => ({ ok: true, status: 200, json: async () => ({ available: true }) })];
+  let asked = 0;
+  const t = loadThumbs({ fetch: async () => replies[asked++]() });
+  assert.deepEqual([await t.serverMediaTools(), await t.serverMediaTools(), await t.serverMediaTools(), await t.serverMediaTools()],
+    [false, false, true, true]);
+  assert.equal(asked, 3);
+  for (const no of [{ ok: true, status: 200, json: async () => ({ available: false }) }, { ok: false, status: 404 }]) {
+    let n = 0;
+    const s = loadThumbs({ fetch: async () => { n++; return no; } });
+    assert.equal(await s.serverMediaTools(), false);
+    assert.equal(await s.serverMediaTools(), false);
+    assert.equal(n, 1, "a definite no is remembered");
+  }
+});
+
+test("a thumbnail the server can't make falls back to the tab, once", async () => {
+  const m = { id: "m", src: "/media/a.mp4", duration: 4 };
+  let loads = 0, grabs = 0;
+  const t = loadThumbs({ loadImage: async () => { loads++; throw new Error("500"); }, grabThumbInTab: async () => { grabs++; } });
+  await t.grabThumb(m);
+  assert.equal(loads, 0, "nothing is requested until it is shown");
+  const url = t.aux("m").thumb;
+  const [a, b] = await Promise.all([t.loadServerThumb(m, url), t.loadServerThumb(m, url)]);
+  assert.deepEqual([a, b, loads, grabs], [false, false, 1, 1]);
+  assert.equal(t.aux("m").thumb, undefined);
+  await t.grabThumb(m);
+  assert.equal(grabs, 2, "asked again, it goes straight to the tab");
+  assert.equal(t.aux("m").thumb, undefined);
+  // Another project opened while it loaded: its media is left alone.
+  let fail;
+  const o = loadThumbs({ loadImage: () => new Promise((_, rej) => { fail = rej; }) });
+  await o.grabThumb(m);
+  const p = o.loadServerThumb(m, o.aux("m").thumb);
+  o.runtime.projectGen++;
+  fail(new Error("500"));
+  assert.equal(await p, false);
+  assert.ok(o.aux("m").thumb);
 });
