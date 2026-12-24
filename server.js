@@ -700,8 +700,8 @@ const exportJobs = createExportJobs({
    Without validators every reload downloaded every clip again from scratch. */
 const GZIP_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".md", ".map"]);
 const gzipCache = new Map();   // file -> {etag, buf}; app files only, so it stays small
-/* Size + mtime + ctime in ms: a replacement that keeps size and mtime still gets a new ctime. */
-const fileEtag = (st) => `"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}-${Math.round(st.ctimeMs).toString(16)}"`;
+/* Size + mtime + ctime, unrounded: a replacement that keeps size and mtime still gets a new ctime. */
+const fileEtag = (st) => `"${st.size.toString(16)}-${st.mtimeMs.toString(16)}-${st.ctimeMs.toString(16)}"`;
 /** True when the request's conditional headers say the client's copy is current. */
 function notModified(req, etag, mtimeMs) {
   const inm = req.headers["if-none-match"];
@@ -1622,7 +1622,7 @@ const server = http.createServer(async (req, res) => {
       res.end(r.buf);
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
-      sendJSON(res, /no audio/.test(msg) ? 422 : 500, { error: msg });
+      sendJSON(res, e && e.code === "NO_AUDIO" ? 422 : 500, { error: msg });
     }
     return;
   }
@@ -1695,7 +1695,7 @@ const server = http.createServer(async (req, res) => {
       // never serves a stale grab.
       const st = fs.statSync(file);
       const key = crypto.createHash("sha1")
-        .update(JSON.stringify([file, st.size, Math.round(st.mtimeMs), Math.round(st.ctimeMs), opts])).digest("hex");
+        .update(JSON.stringify([file, st.size, st.mtimeMs, st.ctimeMs, opts])).digest("hex");
       const cache = path.join(FRAMES_DIR, key + ".jpg");
       let meta = null;
       try {

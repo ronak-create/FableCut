@@ -3112,6 +3112,7 @@ function reloadMediaSource(m, oldSrc) {
   runtime.mediaAux.delete(m.id);
   thumbVersion.set(m.src, (thumbVersion.get(m.src) || 0) + 1);
   runtime.wavePeaks.delete(m.id);
+  runtime.audioBufs.delete(m.src);   // the export mix reads it: it must hear the new file too
   if (state.source.mediaId === m.id) { const sm = m; clearSource(); loadSourceFromMedia(sm); }
   seekMediaWhilePaused();   // fresh players start at 0 — park them on the playhead
   loadMediaMetadata(m).then(() => {

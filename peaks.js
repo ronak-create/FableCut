@@ -50,7 +50,7 @@ function limiter(max) {
  *  replaced by one of the same size with its mtime preserved still gets a new one.) */
 function peaksKey(file, st) {
   return crypto.createHash("sha1")
-    .update(JSON.stringify(["peaks", FORMAT_VERSION, PEAKS_PER_SEC, file, st.size, Math.round(st.mtimeMs), Math.round(st.ctimeMs)]))
+    .update(JSON.stringify(["peaks", FORMAT_VERSION, PEAKS_PER_SEC, file, st.size, st.mtimeMs, st.ctimeMs]))
     .digest("hex");
 }
 
@@ -82,6 +82,9 @@ function decodePeaks(buf) {
   }
   return { ...head, data };
 }
+
+/* Told apart by code: a message can hold the file's name, and that can say anything. */
+const noAudio = () => Object.assign(new Error("the file has no audio"), { code: "NO_AUDIO" });
 
 /** Decode the file's first audio stream with ffmpeg and reduce it to peaks.
  *  `channels` and `sampleRate` come from ffprobe (probeFile). Streams: memory
@@ -126,15 +129,14 @@ function computePeaks(file, { channels, sampleRate, ffmpeg = "ffmpeg", stallMs =
     proc.on("close", (code) => {
       clearTimeout(stall);
       if (code !== 0) {
-        const why = /does not contain any stream|matches no streams|Stream map/i.test(err) ? "the file has no audio" : (err.trim().split("\n").pop() || "ffmpeg exited " + code);
-        reject(new Error(why));
+        reject(/does not contain any stream|matches no streams|Stream map/i.test(err) ? noAudio() : new Error(err.trim().split("\n").pop() || "ffmpeg exited " + code));
         return;
       }
       // Close the last, partial bucket.
       if (frameIdx > 0 && frameIdx < nextEdge && frameIdx > nextEdge - per)
         for (let c = 0; c < ch; c++) buckets[c].push(cur[c]);
       const n = buckets[0].length;
-      if (!n) { reject(new Error("the file has no audio")); return; }
+      if (!n) { reject(noAudio()); return; }
       const data = buckets.map((b) => {
         const u = new Uint16Array(n);
         for (let i = 0; i < n; i++) u[i] = Math.round(Math.min(1, b[i]) * 65535);

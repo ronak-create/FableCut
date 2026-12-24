@@ -159,6 +159,19 @@ test("peaks cache: a stalled ffmpeg is stopped and frees its slot", { skip: !pos
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("a missing or broken file is never taken for one with no audio, whatever its name", { skip: !hasFfmpeg() && "ffmpeg not installed" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-"));
+  const cache = createPeaksCache({ dir: path.join(dir, "peaks") });
+  fs.writeFileSync(path.join(dir, "no audio.mp4"), Buffer.alloc(20000, 7));
+  for (const n of ["no audio.wav", "no audio.mp4"]) await assert.rejects(cache.get(path.join(dir, n)), (e) => e.code !== "NO_AUDIO", n);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("two versions of a file within the same millisecond get different peaks keys", () => {
+  const st = { size: 9, mtimeMs: 1000, ctimeMs: 1000.927 };
+  assert.notEqual(peaksKey("/a.wav", st), peaksKey("/a.wav", { ...st, ctimeMs: 1000.9558 }));
+});
+
 test("a file replaced by one of the same size and mtime gets a new peaks key", { skip: !posix && "ctime differs" }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-peaks-")), f = path.join(dir, "a.wav"), when = new Date(1e12);
   const write = (s) => { fs.writeFileSync(f, s); fs.utimesSync(f, when, when); return fs.statSync(f); };
@@ -398,7 +411,7 @@ test("a file reloaded under the same name gets a new thumbnail URL", async () =>
   const t = loadThumbs(), m = { id: "m", kind: "video", src: "/media/a.mp4", duration: 4 };
   await t.grabThumb(m);
   const before = t.aux("m").thumb;
-  Object.assign(t.runtime, { clipEls: new Map(), wavePeaks: new Map() });
+  Object.assign(t.runtime, { clipEls: new Map(), wavePeaks: new Map(), audioBufs: new Map([[m.src, "old audio"]]) });
   const noop = () => {};
   const env = { runtime: t.runtime, thumbVersion: t.thumbVersion, grabThumb: t.grabThumb, proxyStatus: new Map(), state: { source: {} },
     releaseClipEl: noop, seekMediaWhilePaused: noop, loadMediaMetadata: async () => {}, ensureWave: noop, renderBin: noop, refreshProxyStatus: noop };
@@ -406,6 +419,7 @@ test("a file reloaded under the same name gets a new thumbnail URL", async () =>
   await new Promise((r) => setTimeout(r, 10));
   assert.ok(t.aux("m").thumb);
   assert.notEqual(t.aux("m").thumb, before);
+  assert.equal(t.runtime.audioBufs.size, 0, "the old file's decoded audio is not exported");
 });
 
 test("a thumbnail of a file with no known length reads the length first", async () => {
