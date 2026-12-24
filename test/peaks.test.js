@@ -493,13 +493,14 @@ test("a frame grabbed in the tab is dropped if the clip was relinked meanwhile",
 
 test("the static route never serves analysis/ when the data dir is the app folder", async (t) => {
   /* A copy of the app that is its own data dir, as in a plain checkout. */
-  const root = path.join(__dirname, ".."), dir = makeDataDir(t);
+  const root = path.join(__dirname, ".."), dir = fs.mkdtempSync(path.join(os.tmpdir(), "fablecut-test-"));
   for (const n of fs.readdirSync(root)) if (/\.(js|json|html|css)$/.test(n) && n !== "project.json") fs.copyFileSync(path.join(root, n), path.join(dir, n));
   fs.mkdirSync(path.join(dir, "analysis", "peaks"), { recursive: true });
   fs.writeFileSync(path.join(dir, "analysis", "peaks", "k.pk"), "secret");
   fs.mkdirSync(path.join(dir, "test"));
   fs.copyFileSync(path.join(__dirname, "helpers.js"), path.join(dir, "test", "helpers.js"));   // it starts the server beside it
   const { base } = await require(path.join(dir, "test", "helpers.js")).startServer(t, dir, NO_WATCH);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));   // after the server stops: it runs inside dir, which Windows can't remove while in use
   const app = await fetch(base + "/app.js", { method: "HEAD" });
   assert.equal(app.status, 200, "app files are still served");
   for (const p of ["/analysis/peaks/k.pk", "/Analysis/peaks/k.pk"]) assert.equal((await fetch(base + p)).status, 404, p);
