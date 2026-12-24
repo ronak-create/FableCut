@@ -482,6 +482,42 @@ test("a thumbnail the server can't make falls back to the tab, once", async () =
   assert.equal(grabsNew, 1);
 });
 
+/* loadWave from app.js, with the server and the tab's decoder stubbed. */
+function loadWaveWith(stubs) {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const start = app.indexOf("async function loadWave(m, src) {"), end = app.indexOf("\n}", start) + 2;
+  assert.ok(start >= 0 && end > start, "loadWave markers exist");
+  const env = { runtime: { wavePeaks: new Map(), audioBufs: new Map() }, state: {}, fetchServerPeaks: async () => undefined,
+    getAudioBuffer: async () => assert.fail("the server has the peaks"), peaksFromBuffer: (b) => ({ channels: Array(b.numberOfChannels).fill("tab"), max: "tab" }), ...stubs };
+  return { runtime: env.runtime, loadWave: new Function(...Object.keys(env), `${app.slice(start, end)}; return loadWave;`)(...Object.values(env)) };
+}
+
+test("a file's channel count never comes from the server's peaks, which may be mixed down", async () => {
+  const count = async (m, stubs) => {
+    const t = loadWaveWith(stubs);
+    t.runtime.wavePeaks.set("m", { src: "/media/six.mp4", pending: true });
+    await t.loadWave(Object.assign(m, { id: "m", src: "/media/six.mp4" }), "/media/six.mp4");
+    assert.ok(t.runtime.wavePeaks.get("m").channels, "the waveform is there");
+    return m.channels;
+  };
+  const server = { fetchServerPeaks: async () => ({ channels: ["l", "r"], max: "m" }) };
+  assert.equal(await count({}, server), undefined, "ffprobe couldn't tell: left for detectChannelCount");
+  assert.equal(await count({ audioChannels: 6 }, server), 6, "ffprobe knows");
+  assert.equal(await count({}, { getAudioBuffer: async () => ({ numberOfChannels: 6 }) }), 6, "decoded in the tab");
+});
+
+test("a waveform that arrives after its file was reloaded doesn't replace the new one", async () => {
+  const answers = [], m = { id: "m", src: "/media/a.wav" };
+  const t = loadWaveWith({ fetchServerPeaks: () => new Promise((r) => answers.push(r)) });
+  const ask = () => { t.runtime.wavePeaks.set("m", { src: m.src, pending: true }); return t.loadWave(m, m.src); };
+  const old = ask(), now = ask();   // same id and URL, another file on disk
+  answers[1]({ channels: ["new"], max: "new" });
+  await now;
+  answers[0]({ channels: ["old"], max: "old" });
+  await old;
+  assert.equal(t.runtime.wavePeaks.get("m").max, "new");
+});
+
 test("a frame grabbed in the tab is dropped if the clip was relinked meanwhile", async () => {
   const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
   const start = app.indexOf("async function grabThumbInTab(m) {");

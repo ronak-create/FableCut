@@ -2203,8 +2203,9 @@ function pumpWaves() {
   }
 }
 async function loadWave(m, src) {
-  const stale = () => runtime.wavePeaks.get(m.id)?.src !== src;   // the entry points at another file now (relink, another project)
-  if (stale()) return;
+  const mine = runtime.wavePeaks.get(m.id);
+  if (mine?.src !== src) return;
+  const stale = () => runtime.wavePeaks.get(m.id) !== mine;   // another file now (relink, another project), or this one was reloaded and asked again
   try {
     let w = await fetchServerPeaks(src);
     if (w === undefined) {
@@ -2213,12 +2214,15 @@ async function loadWave(m, src) {
       const held = runtime.audioBufs.has(src);
       const buf = await getAudioBuffer(m);
       w = peaksFromBuffer(buf);
+      /* Only a real decode says how many channels the file has: the server's peaks are mixed to
+         two when its ffprobe can't tell, and linked stems are added and removed by this count. */
+      if (!stale() && m.channels == null) m.channels = buf.numberOfChannels;
       if (!held) runtime.audioBufs.delete(src);
     }
     if (stale()) return;
     if (!w) { runtime.wavePeaks.set(m.id, { src, none: true }); return; }   // no sound to draw
     runtime.wavePeaks.set(m.id, { src, channels: w.channels, max: w.max });
-    if (m.channels == null) m.channels = w.channels.length;
+    if (m.channels == null && m.audioChannels > 0) m.channels = m.audioChannels;
     state.dirtyTimeline = true;
   } catch {   // transient or not, try again later (see waveRetryDue); `none` is only for a file confirmed silent
     if (!stale()) runtime.wavePeaks.set(m.id, { src, failedAt: Date.now(), tries: (runtime.wavePeaks.get(m.id)?.tries || 0) + 1 });
