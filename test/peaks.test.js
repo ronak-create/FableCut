@@ -93,6 +93,9 @@ test("peaks cache: an unchanged file is decoded once; an overwritten one again",
   assert.equal(probes, 2);
   assert.notEqual(c.etag, a.etag);
   assert.ok(decodePeaks(c.buf).n > decodePeaks(a.buf).n);
+  assert.equal(decodePeaks(c.buf).srcChannels, 2);
+  const blind = createPeaksCache({ dir: path.join(dir, "blind") });
+  assert.equal(decodePeaks((await blind.get(f)).buf).srcChannels, undefined, "no ffprobe: the file's own count is unknown");
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -502,8 +505,41 @@ test("a file's channel count never comes from the server's peaks, which may be m
   };
   const server = { fetchServerPeaks: async () => ({ channels: ["l", "r"], max: "m" }) };
   assert.equal(await count({}, server), undefined, "ffprobe couldn't tell: left for detectChannelCount");
-  assert.equal(await count({ audioChannels: 6 }, server), 6, "ffprobe knows");
+  assert.equal(await count({}, { fetchServerPeaks: async () => ({ channels: Array(6).fill("c"), max: "m", srcChannels: 6 }) }), 6, "ffprobe knows");
+  assert.equal(await count({ audioChannels: 2 }, server), undefined, "the count saved in the project may be an older file's");
   assert.equal(await count({}, { getAudioBuffer: async () => ({ numberOfChannels: 6 }) }), 6, "decoded in the tab");
+});
+
+test("linked stems follow the file as it is now, not the channel count saved in the project", async () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").replace(/\r\n/g, "\n");
+  const start = app.indexOf("async function detectChannelCount(m) {"), end = app.indexOf("/* Keep a video clip's linked", start);
+  assert.ok(start >= 0 && end > start, "detectChannelCount markers exist");
+  const detect = (m, { info = null, decoded = 6, connected = true } = {}) => {
+    const env = { state: { connected }, getAudioBuffer: async () => ({ numberOfChannels: decoded }),
+      fetch: async (url, o) => ({ ok: true, json: async () => ({ info: { [JSON.parse(o.body).srcs[0]]: info } }) }) };
+    return new Function(...Object.keys(env), `${app.slice(start, end)}; return detectChannelCount;`)(...Object.values(env))(m);
+  };
+  const saved = () => ({ id: "m", src: "/media/a.mp4", size: 1, audioChannels: 2 });   // probed when a.mp4 was stereo
+  assert.equal(await detect(saved(), { info: { audioChannels: 6 }, decoded: 0 }), 6, "ffprobe is asked again, no decode");
+  assert.equal(await detect(saved(), { info: { size: 9 } }), 6, "no ffprobe: decoded");
+  assert.equal(await detect(saved(), { connected: false }), 6, "no server: decoded");
+  assert.equal(await detect({ ...saved(), channels: 4 }), 4, "already known");
+});
+
+test("a waveform decode that ends late leaves the reloaded file's decode alone", async () => {
+  const m = { id: "m", src: "/media/a.wav" }, ends = [];
+  const t = loadWaveWith({ getAudioBuffer: () => {
+    if (!t.runtime.audioBufs.has(m.src)) t.runtime.audioBufs.set(m.src, new Promise((r) => ends.push(r)));
+    return t.runtime.audioBufs.get(m.src);
+  } });
+  t.runtime.wavePeaks.set("m", { src: m.src, pending: true });
+  const old = t.loadWave(m, m.src);
+  await new Promise(setImmediate);
+  const fresh = Promise.resolve("the new file's audio");
+  t.runtime.audioBufs.set(m.src, fresh);   // reloaded, and an export asked for the new file
+  ends[0]({ numberOfChannels: 2 });
+  await old;
+  assert.equal(t.runtime.audioBufs.get(m.src), fresh);
 });
 
 test("a waveform that arrives after its file was reloaded doesn't replace the new one", async () => {

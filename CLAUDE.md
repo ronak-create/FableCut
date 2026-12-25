@@ -2667,7 +2667,8 @@ obvious cuts were missed, raise it if motion is being misread as cuts.
   its music into ./media. `GET /api/analyze?src=…` returns the cached blueprint.
 - `GET  /api/peaks?src=/media/x.wav` — the file's waveform: the loudest sample of every
   1/50 s per channel, as 16-bit values (little-endian `u32` header length, a JSON header
-  `{v, channels, rate, duration, n}`, then `n` little-endian `u16` for each channel in turn, 65535 = full scale). ffmpeg decodes
+  `{v, channels, rate, duration, n, srcChannels}`, then `n` little-endian `u16` for each channel in turn, 65535 = full scale;
+  `srcChannels` is the file's own channel count, left out when ffprobe can't tell and the peaks are mixed to stereo). ffmpeg decodes
   the file once; the result is cached in `analysis/peaks/` by path, size, mtime and ctime and sent
   with an `ETag`. A file with no audio stream → 422 (a silent one is all zeros). The editor draws clip waveforms from this
   rather than decoding whole files in the tab.

@@ -14,7 +14,9 @@
 
    Wire/disk format (one buffer):
      u32 LE  header length H
-     H bytes JSON {v, channels, rate, duration, n}
+     H bytes JSON {v, channels, rate, duration, n, srcChannels}
+                            srcChannels: how many the file has, only when ffprobe
+                            says; without it the peaks are mixed to stereo
      channels × n × u16 LE  peak per bucket, 0–65535 (= |sample| × 65535);
                             16 bits so a music bed at −40 dB still has a shape
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -54,10 +56,10 @@ function peaksKey(file, st) {
     .digest("hex");
 }
 
-/** Pack {channels, rate, duration, data: Uint8Array[]} into the wire format. */
-function encodePeaks({ channels, rate, duration, data }) {
+/** Pack {channels, rate, duration, data: Uint8Array[], srcChannels?} into the wire format. */
+function encodePeaks({ channels, rate, duration, data, srcChannels }) {
   const n = data.length ? data[0].length : 0;
-  const head = Buffer.from(JSON.stringify({ v: FORMAT_VERSION, channels, rate, duration, n }));
+  const head = Buffer.from(JSON.stringify({ v: FORMAT_VERSION, channels, rate, duration, n, srcChannels }));
   /* Pad the header so the samples start 2-byte aligned (the browser views them as a Uint16Array). */
   const pad = (4 + head.length) % 2;
   const base = 4 + head.length + pad;
@@ -177,7 +179,7 @@ function createPeaksCache({ dir, probe, ffmpeg = "ffmpeg", maxFiles = MAX_FILES,
         const info = (probe && await probe(file)) || {};
         const r = await computePeaks(file, { channels: info.audioChannels, sampleRate: info.sampleRate, ffmpeg, stallMs });
         if (peaksKey(file, await fs.promises.stat(file)) !== key) return null;
-        const buf = encodePeaks(r);
+        const buf = encodePeaks({ ...r, srcChannels: info.audioChannels > 0 ? info.audioChannels : undefined });
         await fs.promises.mkdir(dir, { recursive: true });
         const tmp = cached + "." + process.pid + ".tmp";
         await fs.promises.writeFile(tmp, buf);

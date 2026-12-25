@@ -2172,7 +2172,7 @@ function getAudioBuffer(m) {
     p = fetch(src).then((r) => r.arrayBuffer())
       .then((ab) => getDecodeCtx().decodeAudioData(ab));
     runtime.audioBufs.set(src, p);
-    p.catch(() => runtime.audioBufs.delete(src));
+    p.catch(() => { if (runtime.audioBufs.get(src) === p) runtime.audioBufs.delete(src); });
   }
   return p;
 }
@@ -2211,25 +2211,25 @@ async function loadWave(m, src) {
     if (w === undefined) {
       /* No server peaks (static host, no ffmpeg, a blob: file): decode in the tab, as before,
          but let the decoded audio go afterwards — it is many times the file's size in memory. */
-      const held = runtime.audioBufs.has(src);
-      const buf = await getAudioBuffer(m);
+      const held = runtime.audioBufs.has(src), decoding = getAudioBuffer(m);
+      const buf = await decoding;
       w = peaksFromBuffer(buf);
       /* Only a real decode says how many channels the file has: the server's peaks are mixed to
          two when its ffprobe can't tell, and linked stems are added and removed by this count. */
       if (!stale() && m.channels == null) m.channels = buf.numberOfChannels;
-      if (!held) runtime.audioBufs.delete(src);
+      if (!held && runtime.audioBufs.get(src) === decoding) runtime.audioBufs.delete(src);
     }
     if (stale()) return;
     if (!w) { runtime.wavePeaks.set(m.id, { src, none: true }); return; }   // no sound to draw
     runtime.wavePeaks.set(m.id, { src, channels: w.channels, max: w.max });
-    if (m.channels == null && m.audioChannels > 0) m.channels = m.audioChannels;
+    if (m.channels == null && w.srcChannels > 0) m.channels = w.srcChannels;
     state.dirtyTimeline = true;
   } catch {   // transient or not, try again later (see waveRetryDue); `none` is only for a file confirmed silent
     if (!stale()) runtime.wavePeaks.set(m.id, { src, failedAt: Date.now(), tries: (runtime.wavePeaks.get(m.id)?.tries || 0) + 1 });
   }
 }
 let serverPeaksOff = false;
-/** The server's peaks for a file: {channels, max} · null (it has no sound) · undefined (ask the tab). */
+/** The server's peaks for a file: {channels, max, srcChannels} · null (it has no sound) · undefined (ask the tab). */
 async function fetchServerPeaks(src) {
   if (serverPeaksOff || !src || !src.startsWith("/") || isCrossOriginSrc(src)) return undefined;
   if (!await serverMediaTools()) return undefined;
@@ -2248,7 +2248,7 @@ async function fetchServerPeaks(src) {
       for (let i = 0; i < n; i++) f[i] = u[i] / 65535;
       channels.push(f);
     }
-    return { channels, max: maxEnvelope(channels, n) };
+    return { channels, max: maxEnvelope(channels, n), srcChannels: head.srcChannels };
   } catch { return undefined; }   // the request or its body failed: decode in the tab instead
 }
 function maxEnvelope(channels, n) {
@@ -4907,17 +4907,31 @@ function applySourceWindowToClip(c, win) {
   ensurePlayheadVisible();
   renderInspector();
 }
-/* Resolve (and cache) a media's real channel count via Web Audio decode —
-   <video>/<audio> metadata (probeAV) doesn't expose it, only decodeAudioData
-   does. Shares the getAudioBuffer() cache, so this never decodes twice. */
+/* Resolve (and cache) a media's real channel count: from the server's ffprobe,
+   else via Web Audio decode — <video>/<audio> metadata (probeAV) doesn't expose
+   it, only decodeAudioData does. Shares the getAudioBuffer() cache, so this
+   never decodes twice. The saved m.audioChannels isn't used: the file may have
+   been replaced since it was probed, and linked stems follow this count. */
 async function detectChannelCount(m) {
   if (m.channels != null) return m.channels;
-  if (m.audioChannels > 0) return (m.channels = m.audioChannels);   // the server's ffprobe already knows
+  const src = m.src, n = await probedChannels(src);
+  if (m.channels == null && n > 0 && m.src === src) m.channels = n;
+  if (m.channels != null) return m.channels;
   try {
     const buf = await getAudioBuffer(m);
     if (m.channels == null) m.channels = buf.numberOfChannels;
   } catch { if (m.channels == null) m.channels = 2; }
   return m.channels;
+}
+/** The channel count ffprobe gives for the file as it is now, 0 if the server can't tell. */
+async function probedChannels(src) {
+  if (!state.connected) return 0;
+  try {
+    const r = await fetch("/api/media-info", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ srcs: [src] }),
+    });
+    return (r.ok && (await r.json()).info?.[src]?.audioChannels) || 0;
+  } catch { return 0; }
 }
 /* Keep a video clip's linked per-channel audio clips in sync with its
    media's actual channel count. Channels 0/1 (A1/A2) are created
