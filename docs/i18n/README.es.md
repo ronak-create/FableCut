@@ -207,7 +207,7 @@ de tiempo al mismo tiempo.
   cut, Neon, Handwritten, Luxury y más); los rótulos nuevos varían solos la
   tipografía, la posición y la animación en lugar de caer siempre en un mismo
   estilo plano
-- Subtítulos cinéticos: typewriter, word-pop, word-slide, karaoke,
+- Subtítulos cinéticos: typewriter, **word-appear**, word-pop, word-slide, karaoke,
   **letter-pop**, **wave**, **bounce**, **shake**, **clip-reveal**, **zoom-in**,
   **font-cut** (cortes rítmicos de tipografía) y **rise-mask**
 - **Brillo de neón** para ese aire de subtítulo de TikTok

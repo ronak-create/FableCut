@@ -108,9 +108,13 @@ them: look at those with `fablecut_frame` on the new canvas and move them.
   licences; tell the user the licence before they publish (NC ones not in monetized
   videos: add `commercial:true` then). `{import:"<id>"}` brings one in, `{credits:true}`
   gives the lines for the video's description.
-- Vary the font per title. Reusing one typeface across a whole edit is the
-  single clearest tell of a machine-made cut; `fablecut_docs {section:"Text"}`
-  lists the built-in title styles.
+- Give the edit one look: one font family for its titles (at most a second for
+  small labels), about three colours, one idea per line of text. Vary size,
+  weight, placement and timing instead of the font; `fablecut_docs
+  {section:"Text"}` lists the built-in title styles to start from.
+- For words cut to a voice use `textAnim:"word-appear"` with `wordTimes` (clean,
+  no bounce); for a rolling year, price or score put `{count}` in the text and
+  keyframe `count`.
 - **Grade** with the `setGrade` patch op (`props.grade`: exposure, temp / tint,
   lift / gamma / gain / offset wheels, tone bands, contrast, saturation, tone
   curves and hue curves; `setGradeLayer` for a secondary on one colour or one

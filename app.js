@@ -81,6 +81,7 @@ const DEFAULT_PROPS = {
   letterSpacing: 0, lineHeight: 1.2, uppercase: false, textShadow: 12,
   glow: 0, glowColor: "",                      // neon glow (glowColor defaults to fill)
   textAnim: "none", wordRate: 0.15, direction: "auto", highlightColor: "#ffd166",
+  count: 0, countDecimals: 0, countSeparator: "",   // the number {count} prints in the text; keyframe it to roll
   strokeWidth: 0, strokeColor: "#000000", bgColor: "#000000", bgOpacity: 0,
   bgShape: "lines",                            // lines = a pill per line · box = one box (the text box, else the block)
   boxW: 0, boxH: 0,                            // text box (px); 0 = hug content. Resize handles edit these.
@@ -90,7 +91,7 @@ const DEFAULT_PROPS = {
 const ANIMATABLE = ["x", "y", "scale", "rotation", "opacity", "volume", "pan", "duck", "speed",
   "brightness", "contrast", "saturation", "hue", "blur", "grayscale", "sepia", "invert",
   "temperature", "tint", "vignette", "cornerRadius", "shake", "rgbSplit", "grain",
-  "fontSize", "letterSpacing", "glow", "anchorX", "anchorY", "trimStart", "trimEnd", "trimOffset", "pathOffset"];
+  "fontSize", "letterSpacing", "glow", "anchorX", "anchorY", "trimStart", "trimEnd", "trimOffset", "pathOffset", "count"];
 const TRANSITIONS = ["none", "fade", "slide-left", "slide-right", "slide-up", "slide-down",
   "zoom", "wipe", "wipe-right", "wipe-up", "wipe-down", "iris", "spin", "blur", "whip",
   "glitch", "pop",
@@ -101,7 +102,7 @@ const TRANSITIONS = ["none", "fade", "slide-left", "slide-right", "slide-up", "s
 /* Transitions that cut the picture to a shape (clipTransitionShape draws them) */
 const SHAPE_TRANSITIONS = new Set(["wipe-diagonal", "wipe-diagonal-reverse", "barn-door", "barn-door-vertical", "clock",
   "blinds", "blinds-vertical", "heart", "star", "diamond"]);
-const TEXT_ANIMS = ["none", "typewriter", "word-pop", "word-slide", "karaoke", "highlight",
+const TEXT_ANIMS = ["none", "typewriter", "word-appear", "word-pop", "word-slide", "karaoke", "highlight",
   "letter-pop", "wave", "bounce", "shake",
   "clip-reveal", "zoom-in", "font-cut", "rise-mask"];
 const BLEND_MODES = self.FableCutMask.BLENDS;   // the canvas composite set, shared with the agent (mask.js)
@@ -7619,6 +7620,12 @@ function renderInspector(lite) {
     const known = [...SYSTEM_FONTS, ...runtime.customFonts, ...GOOGLE_FONTS, ...runtime.googleLoaded];
     html += `<div class="insp-section"><h3>Text</h3>
       ${row("Content", `<textarea data-k="text">${escapeHtml(p.text)}</textarea>`, "", "text")}
+      <div data-count-add ${hasCount(p) ? "hidden" : ""}>${row("Number", `<button type="button" class="btn tiny" data-action="count-add" title="Add a number to the text that rolls from one value to another">Add a counting number</button>`)}</div>
+      <div data-count-rows ${hasCount(p) ? "" : "hidden"}>
+        ${row("Count", `<input type="number" data-k="count" step="${countStep(p)}" value="${fmtInspNum(p.count)}" title="The number shown where the text says ${COUNT_TOKEN} — keyframe it to roll">`, "count")}
+        ${row("Decimals", `<select data-k="countDecimals">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<option ${d === (+p.countDecimals || 0) ? "selected" : ""}>${d}</option>`).join("")}</select>`, "", "countDecimals")}
+        ${row("Thousands", `<select data-k="countSeparator">${[["", "1000"], [",", "1,000"], [".", "1.000"]].map(([v, l]) => `<option value="${v}" ${v === (p.countSeparator || "") ? "selected" : ""}>${l}</option>`).join("")}</select>`, "", "countSeparator")}
+      </div>
       ${row(hasTextBox(p) && p.boxFit ? "Max size" : "Font size",
         `<input type="range" data-k="fontSize" min="12" max="300" step="1" value="${fmtInspNum(p.fontSize, 1)}" title="Ctrl/Cmd-click: reset to default">
          <span class="val" data-val="fontSize" data-unit="px">${fmtInspNum(p.fontSize, 1)}px</span>`, "fontSize")}
@@ -7697,7 +7704,7 @@ function renderInspector(lite) {
       let v = input.type === "checkbox" ? input.checked
         : input.type === "range" || input.type === "number" ? parseFloat(input.value)
           : input.value;
-      if (k === "weight") v = +v || 0;
+      if (k === "weight" || k === "countDecimals") v = +v || 0;
       if (k === "font") ensureFont(String(v));
       if (k === "name") { c.name = String(v); state.dirtyTimeline = true; }
       else if (k === "start") { c.start = Math.max(0, +v || 0); state.dirtyTimeline = true; inspPropGen++; }
@@ -7740,7 +7747,8 @@ function renderInspector(lite) {
         state.dirtyTimeline = true; inspPropGen++;
         if (k === "matte") renderInspector();
       }
-      else { c.props[k] = v; if (k === "text") state.dirtyTimeline = true; }
+      else { c.props[k] = v; if (k === "text") { state.dirtyTimeline = true; syncCountRows(c); } }
+      if (k === "countDecimals") renderInspector();   // the Count field steps by its last decimal
       const valEl = els.inspector.querySelector(`[data-val="${k}"]`);
       if (valEl) valEl.textContent = input.value + (valEl.dataset.unit || "");
       scheduleSave();
@@ -7758,6 +7766,7 @@ function renderInspector(lite) {
       if (a === "keyoff") c.props.chromaKey = "";
       else if (a === "grad-off") c.props.color2 = "";
       else if (a === "glow-auto") c.props.glowColor = "";
+      else if (a === "count-add") addCountingNumber(c);
       else if (a === "gfont-load") {
         const name = els.inspector.querySelector("[data-gfont]")?.value.trim();
         if (!name) return;
@@ -8000,6 +8009,26 @@ function syncInspectorPlayhead() {
   syncInspectorOffClip(c); // after the class pass, so ◆ titles read the fresh "on" state
 }
 
+/** The Count field's step: one unit of its last decimal. */
+const countStep = (p) => +(10 ** -clamp(Math.round(+p.countDecimals || 0), 0, 6)).toFixed(6);
+/** Typing {count} in the text brings up its fields (and taking it out, the button again). */
+function syncCountRows(c) {
+  const on = hasCount(c.props), add = els.inspector.querySelector("[data-count-add]"), rows = els.inspector.querySelector("[data-count-rows]");
+  if (add) add.hidden = on;
+  if (rows) rows.hidden = !on;
+}
+/** Put {count} in a title and roll it: 0 → its value (100 if none) over the clip's first 1.5 s. */
+function addCountingNumber(c) {
+  const text = String(c.props.text || "");
+  if (!hasCount(c.props)) c.props.text = text + (!text || /\s$/.test(text) ? "" : " ") + COUNT_TOKEN;
+  if (!c.keyframes?.count?.length) {
+    const to = +c.props.count || 100;
+    (c.keyframes ||= {}).count = [{ t: 0, v: 0 }, { t: +Math.min(1.5, c.duration).toFixed(3), v: to, ease: "ease-out" }];
+  }
+  inspPropGen++;
+  state.dirtyTimeline = true;
+}
+
 /* ── Keyframe graphs (program-monitor left gutter) ── */
 const KF_GRAPH_LABEL = {
   x: "Pos X", y: "Pos Y", scale: "Scale", rotation: "Rotation", opacity: "Opacity",
@@ -8008,7 +8037,7 @@ const KF_GRAPH_LABEL = {
   invert: "Invert", temperature: "Temp", tint: "Tint", vignette: "Vignette",
   cornerRadius: "Radius", shake: "Shake", rgbSplit: "RGB", grain: "Grain",
   fontSize: "Size", letterSpacing: "Track", glow: "Glow",
-  anchorX: "Anchor X", anchorY: "Anchor Y", trimStart: "Trim start", trimEnd: "Trim end", trimOffset: "Trim offset", pathOffset: "Path offset",
+  anchorX: "Anchor X", anchorY: "Anchor Y", trimStart: "Trim start", trimEnd: "Trim end", trimOffset: "Trim offset", pathOffset: "Path offset", count: "Count",
 };
 function toggleKfGraph(key) {
   if (!ANIMATABLE.includes(key)) return;
@@ -16040,7 +16069,9 @@ function drawTextOnPath(c, p, local) {
       if (u <= 0) continue;
       scale = Math.max(0.001, backOut(u)); alpha = Math.min(1, u * 2.5);
     } else if (anim === "wave") dy += Math.sin(local * 4 + q.ci * 0.55) * size * 0.12;
-    else if (anim === "word-pop") {
+    else if (anim === "word-appear") {
+      if (!wordHasStarted(clk, q.word, local)) continue;
+    } else if (anim === "word-pop") {
       if (uw <= 0) continue;
       scale = Math.max(0.001, backOut(uw)); alpha = Math.min(1, uw * 2.5);
       const o = words.get(q.word), mid = (o.a + o.b) / 2;
@@ -16413,6 +16444,9 @@ function wordIsCurrent(clk, i, n, local) {
   const until = Math.max(b, a + 0.05) + 0.1;
   return local >= a && local < (i + 1 < n ? Math.min(clk(i + 1)[0], until) : until);
 }
+/** Has word i come in yet? Starts are often rounded to the millisecond, so a frame that lands
+ *  a hair before one counts — else the word would come in a frame late. */
+const wordHasStarted = (clk, i, local) => local >= clk(i)[0] - 0.001;
 const backOut = (u) => { const c1 = 1.70158, c3 = c1 + 1; const v = u - 1; return 1 + c3 * v * v * v + c1 * v * v; };
 function hexToRgba(hex, a) {
   const n = parseInt(String(hex).replace("#", ""), 16) || 0;
@@ -16449,8 +16483,20 @@ function setTextFont(ctx, p, size) {
   ctx.font = `${p.italic ? "italic " : ""}${weight} ${size}px "${p.font || "Segoe UI"}", sans-serif`;
   try { ctx.letterSpacing = `${+p.letterSpacing || 0}px`; } catch { }
 }
+const COUNT_TOKEN = "{count}";
+const hasCount = (p) => String(p?.text || "").includes(COUNT_TOKEN);
+/** The rolling number as text: rounded to countDecimals, thousands grouped by countSeparator
+ *  ("," or "."; with "." the decimal mark is a comma). */
+function formatCount(p) {
+  const n = +p.count || 0, dec = clamp(Math.round(+p.countDecimals || 0), 0, 6);
+  const sep = p.countSeparator === "," || p.countSeparator === "." ? p.countSeparator : "";
+  const [whole, frac] = Math.abs(n).toFixed(dec).split(".");
+  const out = (sep ? whole.replace(/\B(?=(\d{3})+$)/g, sep) : whole) + (frac ? (sep === "." ? "," : ".") + frac : "");
+  return (n < 0 && /[1-9]/.test(out) ? "-" : "") + out;   // no "-0" on the way through zero
+}
 function textSourceString(p) {
   let t = String(p.text || "");
+  if (hasCount(p)) t = t.split(COUNT_TOKEN).join(formatCount(p));
   if (p.uppercase) t = t.split("\n").map((l) => l.toUpperCase()).join("\n");
   return t;
 }
@@ -16808,6 +16854,8 @@ function drawText(c, p, local) {
         if (s !== 1) ctx2d.scale(s, s);
         paint(word, 0, 0, 1, rtl, on ? p.highlightColor || "#ffd166" : null);
         ctx2d.restore();
+      } else if (anim === "word-appear") { // a clean cut: the word is there, in place, from its start
+        if (wordHasStarted(clk, wi, local)) paint(word, cx, y, 1, rtl);
       } else if (anim === "word-pop") {
         if (u > 0) {
           ctx2d.save();

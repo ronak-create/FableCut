@@ -155,7 +155,7 @@ FableCut 是一个完全运行在浏览器里的非线性视频编辑器（Premi
 - **标题样式**——一键套用成套外观（Impact、Elegant、Kinetic cut、Neon、
   Handwritten、Luxury 等）；新建标题会自动变换字体、位置和动画，
   而不是永远落在同一种寡淡的默认样式上
-- 动态字幕：typewriter、word-pop、word-slide、karaoke、**letter-pop**、
+- 动态字幕：typewriter、**word-appear**、word-pop、word-slide、karaoke、**letter-pop**、
   **wave**、**bounce**、**shake**、**clip-reveal**、**zoom-in**、
   **font-cut**（随节奏切换字体）、**rise-mask**
 - **霓虹辉光**，做出那种 TikTok 字幕的感觉

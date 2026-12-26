@@ -561,10 +561,12 @@ These are quick looks. For real grading use `props.grade` (see "Color" below).
 | `strokeWidth` `strokeColor` | 0, "#000" | text outline |
 | `bgColor` `bgOpacity` | "#000", 0 | text background, drawn when `bgOpacity` > 0 (shape set by `bgShape`) |
 | `bgShape` | "lines" | **lines** = a rounded pill hugging each line; wrapped lines that would overlap meet halfway instead, as one shape · **box** = one rounded box: the `boxW`×`boxH` text box when the clip has one (a brand box or lower-third taller than its text), else the whole text block plus padding. The background *is* the box only in `box`; in `lines` the pills follow the lines, which a text box still shapes (`boxFit` sets the font size, `vAlign` moves them, the box clips them) |
-| `textAnim` | "none" | typewriter · word-pop · word-slide · karaoke · **highlight** (every word shown; the one being said in `highlightColor`) · **letter-pop** (per-character entrance; Arabic/Indic auto-fallback to per-word clusters so joined letters shape correctly) · **wave** (looping per-character ride; same shaping fallback) · **bounce** (looping per-word hop) · **shake** (looping jitter) · **clip-reveal** (wipe-mask sweep, per line) · **zoom-in** (scale + opacity settle) · **font-cut** (rhythmically swaps typeface, then settles — see `fontCutSet`) · **rise-mask** (line rises from behind its baseline, lower-third reveal) |
+| `textAnim` | "none" | typewriter · **word-appear** (each word is simply there from its start: in place, no scale, slide or fade — the clean reveal for a line cut to a voice) · word-pop · word-slide · karaoke · **highlight** (every word shown; the one being said in `highlightColor`) · **letter-pop** (per-character entrance; Arabic/Indic auto-fallback to per-word clusters so joined letters shape correctly) · **wave** (looping per-character ride; same shaping fallback) · **bounce** (looping per-word hop) · **shake** (looping jitter) · **clip-reveal** (wipe-mask sweep, per line) · **zoom-in** (scale + opacity settle) · **font-cut** (rhythmically swaps typeface, then settles — see `fontCutSet`) · **rise-mask** (line rises from behind its baseline, lower-third reveal) |
 | `wordRate` | 0.15 | seconds per word (typewriter: /4, letter-pop: /3 per character); also staggers `clip-reveal`/`zoom-in`/`rise-mask` per line |
-| `wordTimes` | — | `[[start, end], …]`, one pair per word (seconds from the clip's start): word-pop, word-slide, karaoke and highlight follow these instead of `wordRate` — a caption timed to speech. If the text is edited to another number of words they are spread over the clip. See "Captions" |
+| `wordTimes` | — | `[[start, end], …]`, one pair per word (seconds from the clip's start): word-appear, word-pop, word-slide, karaoke and highlight follow these instead of `wordRate` — a caption timed to speech. If the text is edited to another number of words they are spread over the clip. See "Captions" |
 | `highlightColor` | "#ffd166" | the colour of the word being said in `highlight` |
+| `count` | 0 | the number printed wherever `text` says `{count}` — **animatable**: keyframe it and the number rolls (a year, a price, a score). Everything around the token stays as typed: `"${count}M"`, `"{count}% faster"` |
+| `countDecimals` · `countSeparator` | 0 · "" | decimals shown (0…6) · thousands separator: "" (1896) · "," (1,896) · "." (1.896, with a decimal comma) |
 | `caption` · `captionStyle` | — | set on caption clips (see "Captions"): how they are found, replaced and exported |
 | `textPath` | — | set the title along a path: one shape item (`path`, `line`, `ellipse`, `rect`, `polygon`, `star`) whose outline is the baseline; more lines follow on parallel curves below it. See "Motion paths, motion blur and text on a path" |
 | `pathOffset` · `pathAlign` | 0 · "start" | where along the path the text sits (% of its length, keyframable, wraps on closed paths) · which end of the text sits there: start · center · end |
@@ -615,8 +617,14 @@ dropdown + Shuffle), or reproduce it from an agent by writing the same props:
 | `sunsetGradient` | Archivo Black | uppercase, gold→red gradient, `word-slide` |
 | `lowerBar` | Lato 700 | white on a red box, lower-left, `rise-mask` |
 
-**Rule for agents: vary the font per title — never reuse one font across a whole
-edit.** Any Google Font name auto-loads; some display faces ship in
+**Rule for agents: give an edit one look and keep it.** Pick one font family for
+all its titles (at most a second one for small labels), about three colours, and
+one idea per line of text. Get variety from size, weight, case, placement and
+timing, and from what the picture does on each line — a new font on every title
+reads as a template dump. Choose the font for the subject; don't default to the
+same one in every project, and never ship the plain `Segoe UI` default. The
+styles above are starting points: take one, then carry its font and colours
+through the rest of the edit. Any Google Font name auto-loads; some display faces ship in
 `library/fonts/`. The font picker lists about sixty Google fonts by look
 (Display, Sans, Serif, Script & hand, Retro & mono) and loads one on first use. Placement props (`x`/`y`) are canvas-aware in the styles
 (lower third ≈ `y: height*0.30`).
@@ -650,7 +658,7 @@ plays and exports. See "Compositions (nested sequences)".
 **Animatable props** (usable in `keyframes`): x, y, scale, rotation, opacity, anchorX, anchorY, trimStart, trimEnd, trimOffset, pathOffset,
 volume, pan, duck, speed, brightness, contrast, saturation, hue, blur, grayscale, sepia,
 invert, temperature, tint, vignette, cornerRadius, shake, rgbSplit, grain,
-fontSize, letterSpacing, glow.
+fontSize, letterSpacing, glow, count.
 
 **Transition types**: fade · slide-left/right/up/down · zoom · wipe (=wipe-left)
 · wipe-right/up/down · iris (circular) · spin · blur · whip (whip-pan) ·
@@ -2853,6 +2861,23 @@ font:"Bebas Neue", textAnim:"wave"}` on a dark shot.
 **Reel caption**: text clip with `props: {textAnim:"word-pop", wordRate:0.15,
 strokeWidth:6, bgColor:"#000000", bgOpacity:0.45, fontSize:88}`. `karaoke`
 dims words until "spoken"; `typewriter` for terminal vibes.
+
+**Words that land on the voice** (no bounce): `props: {text:"So when it jams, keep
+rolling.", textAnim:"word-appear", wordTimes:[[0,0.2],[0.2,0.42],…]}` — one clip
+for the line, each word there from the moment it is said (one pair per word, from
+`fablecut_transcribe`). Without `wordTimes` a word comes in every `wordRate`
+seconds, the first on the clip's first frame.
+
+**Rolling number** (a year, a price, a count-up): put `{count}` in the text and
+keyframe `count`:
+`{op:"addClip", clip:{kind:"text", track:"V2", start:2, duration:3,
+props:{text:"{count}", font:"Anton", fontSize:320, align:"left", boxW:700, boxH:380},
+keyframes:{count:[{t:0,v:2026},{t:1.2,v:1896,ease:"ease-out"}]}}}`.
+For money or views: `text:"${count}M", countDecimals:1`, or `countSeparator:","`
+for 12,500. Digits differ in width in most fonts, so centred text shifts a little
+as it rolls: a text box wide enough for the longest value with `align:"left"`
+holds it still. Land it on a sound (`click-tick`, `pop-mid`) and hold the final number long
+enough to read.
 
 **RTL / Hebrew / Arabic caption**: omit `direction` (defaults to `"auto"`) or set
 `direction:"rtl"` explicitly; pick a font with the script's glyphs (Google Fonts
