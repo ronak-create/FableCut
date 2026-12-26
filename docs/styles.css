@@ -756,6 +756,11 @@ h1, h2, h3 { font-weight: 600; margin: 0; }
   :root:not([data-theme="light"]) .theme-btn .i-moon { display: none; }
 }
 .fine { margin-top: 28px; font-size: 13px; }
+.foot-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px; margin-top: 28px; }
+.foot-base .fine { margin: 0; }
+.tokens { display: block; border-radius: 999px; transition: opacity .2s; }
+.tokens:hover { opacity: .85; }
+.tokens img { display: block; }
 
 /* ── Demo dialog ────────────────────────────────────────── */
 .demo-dlg {
