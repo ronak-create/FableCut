@@ -1762,7 +1762,7 @@ shorter than the preset squeezes it in). A saved preset is a JSON file in
 `t` is seconds into the preset (for a loop, 0…1 of the clip). Channels: `x y
 scale rotation opacity blur anchorX anchorY trimStart trimEnd trimOffset
 brightness saturation hue grayscale shake rgbSplit glow fontSize letterSpacing
-pathOffset`.
+pathOffset count`.
 
 **Templates.** Placing one adds its own comp (so two lower thirds can show two
 names) and a comp clip showing it with `fit:"contain"`; a template made for
@@ -2864,9 +2864,11 @@ dims words until "spoken"; `typewriter` for terminal vibes.
 
 **Words that land on the voice** (no bounce): `props: {text:"So when it jams, keep
 rolling.", textAnim:"word-appear", wordTimes:[[0,0.2],[0.2,0.42],…]}` — one clip
-for the line, each word there from the moment it is said (one pair per word, from
-`fablecut_transcribe`). Without `wordTimes` a word comes in every `wordRate`
-seconds, the first on the clip's first frame.
+for the line, each word there from the moment it is said. `wordTimes` counts from
+the clip's own start; `fablecut_captions` makes clips that have it, so caption the
+voice, then set `textAnim:"word-appear"` (and your font and colours) on those
+clips. Without `wordTimes` a word comes in every `wordRate` seconds, the first on
+the clip's first frame.
 
 **Rolling number** (a year, a price, a count-up): put `{count}` in the text and
 keyframe `count`:

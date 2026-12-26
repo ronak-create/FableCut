@@ -7622,7 +7622,7 @@ function renderInspector(lite) {
       ${row("Content", `<textarea data-k="text">${escapeHtml(p.text)}</textarea>`, "", "text")}
       <div data-count-add ${hasCount(p) ? "hidden" : ""}>${row("Number", `<button type="button" class="btn tiny" data-action="count-add" title="Add a number to the text that rolls from one value to another">Add a counting number</button>`)}</div>
       <div data-count-rows ${hasCount(p) ? "" : "hidden"}>
-        ${row("Count", `<input type="number" data-k="count" step="${countStep(p)}" value="${fmtInspNum(p.count)}" title="The number shown where the text says ${COUNT_TOKEN} — keyframe it to roll">`, "count")}
+        ${row("Count", `<input type="number" data-k="count" step="${countStep(p)}" value="${fmtInspNum(p.count, countStep(p))}" title="The number shown where the text says ${COUNT_TOKEN} — keyframe it to roll">`, "count")}
         ${row("Decimals", `<select data-k="countDecimals">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<option ${d === (+p.countDecimals || 0) ? "selected" : ""}>${d}</option>`).join("")}</select>`, "", "countDecimals")}
         ${row("Thousands", `<select data-k="countSeparator">${[["", "1000"], [",", "1,000"], [".", "1.000"]].map(([v, l]) => `<option value="${v}" ${v === (p.countSeparator || "") ? "selected" : ""}>${l}</option>`).join("")}</select>`, "", "countSeparator")}
       </div>
@@ -7980,7 +7980,7 @@ function syncInspectorPlayhead() {
     if (active === input) continue;
     const v = p[k];
     if (typeof v !== "number" || isNaN(v)) continue;
-    const next = fmtInspNum(v, input.type === "range" ? input.step : undefined);
+    const next = fmtInspNum(v, input.type === "range" || k === "count" ? input.step : undefined);   // Count: the decimals its title shows
     if (input.type === "range") {
       // Thumb saturates at the slider's ends; the label keeps the true value,
       // so an out-of-range keyframe doesn't churn the input every frame.

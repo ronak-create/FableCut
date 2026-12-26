@@ -112,9 +112,9 @@ them: look at those with `fablecut_frame` on the new canvas and move them.
   small labels), about three colours, one idea per line of text. Vary size,
   weight, placement and timing instead of the font; `fablecut_docs
   {section:"Text"}` lists the built-in title styles to start from.
-- For words cut to a voice use `textAnim:"word-appear"` with `wordTimes` (clean,
-  no bounce); for a rolling year, price or score put `{count}` in the text and
-  keyframe `count`.
+- For words cut to a voice, caption it (`fablecut_captions` times every word), then
+  set `textAnim:"word-appear"` on those clips: clean, no bounce. For a rolling
+  year, price or score put `{count}` in the text and keyframe `count`.
 - **Grade** with the `setGrade` patch op (`props.grade`: exposure, temp / tint,
   lift / gamma / gain / offset wheels, tone bands, contrast, saturation, tone
   curves and hue curves; `setGradeLayer` for a secondary on one colour or one

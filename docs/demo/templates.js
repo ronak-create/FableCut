@@ -37,7 +37,7 @@
   const ANCHORS = ["in", "out", "at", "whole"];
   /** Channels a preset may key. scale and opacity multiply the clip's value; the rest add to it. */
   const CHANNELS = ["x", "y", "scale", "rotation", "opacity", "blur", "anchorX", "anchorY", "trimStart", "trimEnd", "trimOffset",
-    "brightness", "saturation", "hue", "grayscale", "shake", "rgbSplit", "glow", "fontSize", "letterSpacing", "pathOffset"];
+    "brightness", "saturation", "hue", "grayscale", "shake", "rgbSplit", "glow", "fontSize", "letterSpacing", "pathOffset", "count"];
   const MULTIPLY = new Set(["scale", "opacity"]);
   const PRESET_PROPS = ["motionBlur", "motionBlurSamples"];
   const REST = { scale: 1, opacity: 1, brightness: 100, saturation: 100, trimEnd: 100 };

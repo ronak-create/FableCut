@@ -95,6 +95,14 @@ test("count is animatable and off by default", () => {
   assert.deepEqual(require("../project-ops.js").PROP_DEFAULTS.countSeparator, DEFAULT_PROPS.countSeparator);
 });
 
+test("a saved preset carries the roll", () => {
+  const T = require("../templates.js");
+  const c = { id: "a", kind: "text", start: 0, duration: 3, props: { text: "{count}", count: 100 },
+    keyframes: { count: [{ t: 0, v: 0 }, { t: 1, v: 100, ease: "ease-out" }] } };
+  const p = T.presetFromClip(c, { name: "Count up", anchor: "in", from: 0, to: 1 });
+  assert.deepEqual(p.keys.count, [{ t: 0, v: -100 }, { t: 1, v: 0, ease: "ease-out" }], "relative to where it lands, like every channel");
+});
+
 test("word-appear: each word is there from its start, whole and in place", () => {
   const p = { text: "keep rolling now", textAnim: "word-appear", wordRate: 0.5 };
   assert.deepEqual(words(p, 0), ["keep"], "the first word is on the clip's first frame");
