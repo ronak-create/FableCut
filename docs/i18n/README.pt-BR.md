@@ -196,7 +196,7 @@ agente podem trabalhar na mesma timeline ao mesmo tempo.
 - **Estilos de título** — visuais coesos com um toque (Impact, Elegant, Kinetic
   cut, Neon, Handwritten, Luxury e outros); títulos novos variam sozinhos a
   fonte, a posição e a animação em vez de cair sempre no mesmo padrão sem graça
-- Legendas cinéticas: typewriter, word-pop, word-slide, karaoke, **letter-pop**,
+- Legendas cinéticas: typewriter, **word-appear**, word-pop, word-slide, karaoke, **letter-pop**,
   **wave**, **bounce**, **shake**, **clip-reveal**, **zoom-in**, **font-cut**
   (trocas rítmicas de tipografia) e **rise-mask**
 - **Brilho neon** para aquele visual de legenda de TikTok

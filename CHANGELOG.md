@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Rolling numbers in titles**: write `{count}` in a title's text and keyframe `count`, and
+  the number rolls from one value to another with the usual easing — a year, a price, a
+  score. `countDecimals` and `countSeparator` format it. In the Inspector, **Add a counting
+  number** puts one in and keys it 0 → 100; the Count field, its ◆ and its graph edit it
+  from there.
+- **`word-appear` text animation**: each word is simply there from its start, in place, with
+  no scale, slide or fade. It follows `wordTimes` when a line is timed to a voice, else
+  `wordRate`, and works on a path too.
+
 ### Changed
+- **Styling advice for agents** (the manual and the `edit-video` skill): one font family and
+  about three colours for a whole edit, with variety from size, placement and timing. It
+  used to ask for a different font on every title.
 - **Opening and reloading the editor no longer downloads the project's media again.** Every
   file the server sends (media, library, the app itself) now has an `ETag` and
   `Last-Modified`, so an unchanged file costs a 304 and a changed one is fetched at once;

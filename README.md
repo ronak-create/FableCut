@@ -318,9 +318,12 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   Luxury, Comic, Typewriter, Sticker, Cinematic, Stencil, Tech, Newspaper, Signature, and more); new titles vary the font,
   placement and animation automatically instead of defaulting to one flat style. The
   font picker groups about sixty Google fonts by look, and any other loads by name
-- Kinetic captions: typewriter, word-pop, word-slide, karaoke, **letter-pop**,
+- Kinetic captions: typewriter, **word-appear** (each word simply there on its
+  beat, no bounce), word-pop, word-slide, karaoke, **letter-pop**,
   **wave**, **bounce**, **shake**, **clip-reveal**, **zoom-in**, **font-cut**
   (rhythmic typeface cuts), **rise-mask**
+- **Rolling numbers**: write `{count}` in a title and keyframe it — a year, a price
+  or a score that counts up or down, with decimals and thousands separators
 - **Neon glow** for that TikTok caption look
 - Font editor: system fonts, drop-in custom fonts (`library/fonts/`), and **any
   Google Font by name** — loaded automatically

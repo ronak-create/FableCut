@@ -181,7 +181,7 @@ server-sent events 経由でおよそ 150 ms 以内にホットリロードさ�
 - **タイトルスタイル** —— まとまりのある見た目をワンタップで（Impact、Elegant、
   Kinetic cut、Neon、Handwritten、Luxury ほか）。新規タイトルは 1 つの平板な既定に
   落ち着くのではなく、フォント・配置・アニメーションを自動的に変えます
-- キネティック字幕: typewriter、word-pop、word-slide、karaoke、**letter-pop**、
+- キネティック字幕: typewriter、**word-appear**、word-pop、word-slide、karaoke、**letter-pop**、
   **wave**、**bounce**、**shake**、**clip-reveal**、**zoom-in**、
   **font-cut**（リズムに合わせて書体を切り替え）、**rise-mask**
 - あの TikTok 字幕らしさのための**ネオングロー**

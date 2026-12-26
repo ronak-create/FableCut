@@ -446,6 +446,18 @@ test("audio hold: refused writes never refresh", () => {
 });
 
 /* ── inspector sync (fake DOM) ── */
+test("syncInspectorPlayhead: the Count field keeps the decimals its title shows", () => {
+  const c = keyedClip({ keyframes: { count: [{ t: 0, v: 0 }, { t: 4, v: 2.4691, ease: "linear" }] } });
+  const sb = makeSandbox({ clips: [c] });
+  const field = (step) => new FakeEl({ dataset: { k: "count" }, type: "number", step });
+  const four = field("0.0001"), whole = field("1");
+  sb.els.inspector = fakeInspector({ inputs: [four, whole] });
+  sb.state.selId = "c1"; sb.state.time = 12;
+  sb.syncInspectorPlayhead();
+  assert.equal(four.value, "1.2346");
+  assert.equal(whole.value, "1");
+});
+
 test("syncInspectorPlayhead: fields show playhead values, ◆ state follows", () => {
   const sb = makeSandbox({ clips: [keyedClip()] });
   const row = scaleRow();
