@@ -119,12 +119,17 @@ function rawGet(port, rawPath, headers = {}) {
   });
 }
 
+/* A port nothing serves. A test that doesn't name its own server must not fall
+   back to 7777: with an editor open there, "call every tool" would export,
+   and could edit, the project the developer has open. */
+const NO_SERVER_PORT = "1";
+
 /* Line-delimited JSON-RPC client for mcp-server.js over stdio. Responses are
    matched by id, so out-of-order or interleaved replies cannot cross wires. */
 function startMcp(t, dataDir, env = {}) {
   const child = spawn(process.execPath, [path.join(ROOT, "mcp-server.js")], {
     cwd: ROOT,
-    env: { ...process.env, FABLECUT_DATA_DIR: dataDir, ...env },
+    env: { ...process.env, FABLECUT_PORT: NO_SERVER_PORT, FABLECUT_DATA_DIR: dataDir, ...env },
     stdio: ["pipe", "pipe", "pipe"],
   });
   const pending = new Map();

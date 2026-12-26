@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://fablecut.space/",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "fablecut",
-      "version": "1.24.0",
+      "version": "1.25.0",
       "transport": {
         "type": "stdio"
       },
@@ -26,8 +26,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/ronak-create/FableCut/releases/download/v1.24.0/fablecut.mcpb",
-      "fileSha256": "c75d5099d69a6b79bc8d9a6b1a620fb0695a3d3d25bc9caf84177bdc4496d874",
+      "identifier": "https://github.com/ronak-create/FableCut/releases/download/v1.25.0/fablecut.mcpb",
+      "fileSha256": "ba87cf1fac4d6af9cd3e0ae302c1cf4d0829fd8487fcaa3add96d5c2d0681c65",
       "transport": {
         "type": "stdio"
       }
