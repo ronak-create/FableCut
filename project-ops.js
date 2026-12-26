@@ -281,7 +281,7 @@
       if (p.pathAlign != null && !["start", "center", "end"].includes(p.pathAlign)) throw new Error(`${label}: props.pathAlign is start | center | end`);
       if (p.bgShape != null && !["lines", "box"].includes(p.bgShape)) throw new Error(`${label}: props.bgShape is lines | box`);
       if (p.count != null && !(typeof p.count === "number" && Number.isFinite(p.count))) throw new Error(`${label}: props.count is a number (it prints where the text says {count})`);
-      if (p.countDecimals != null && !(Number.isInteger(p.countDecimals) && p.countDecimals >= 0 && p.countDecimals <= 6)) throw new Error(`${label}: props.countDecimals is a whole number 0…6`);
+      if (p.countDecimals != null && !(Number.isInteger(p.countDecimals) && p.countDecimals >= 0 && p.countDecimals <= 4)) throw new Error(`${label}: props.countDecimals is a whole number 0…4`);
       if (p.countSeparator != null && !["", ",", "."].includes(p.countSeparator)) throw new Error(`${label}: props.countSeparator is "" | "," | "."`);
       if (p.textPath != null) {
         if (c.kind !== "text") throw new Error(`${label}: textPath goes on text clips`);

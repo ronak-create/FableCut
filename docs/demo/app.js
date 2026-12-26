@@ -7623,7 +7623,7 @@ function renderInspector(lite) {
       <div data-count-add ${hasCount(p) ? "hidden" : ""}>${row("Number", `<button type="button" class="btn tiny" data-action="count-add" title="Add a number to the text that rolls from one value to another">Add a counting number</button>`)}</div>
       <div data-count-rows ${hasCount(p) ? "" : "hidden"}>
         ${row("Count", `<input type="number" data-k="count" step="${countStep(p)}" value="${fmtInspNum(p.count, countStep(p))}" title="The number shown where the text says ${COUNT_TOKEN} — keyframe it to roll">`, "count")}
-        ${row("Decimals", `<select data-k="countDecimals">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<option ${d === (+p.countDecimals || 0) ? "selected" : ""}>${d}</option>`).join("")}</select>`, "", "countDecimals")}
+        ${row("Decimals", `<select data-k="countDecimals">${[0, 1, 2, 3, 4].map((d) => `<option ${d === (+p.countDecimals || 0) ? "selected" : ""}>${d}</option>`).join("")}</select>`, "", "countDecimals")}
         ${row("Thousands", `<select data-k="countSeparator">${[["", "1000"], [",", "1,000"], [".", "1.000"]].map(([v, l]) => `<option value="${v}" ${v === (p.countSeparator || "") ? "selected" : ""}>${l}</option>`).join("")}</select>`, "", "countSeparator")}
       </div>
       ${row(hasTextBox(p) && p.boxFit ? "Max size" : "Font size",
@@ -8010,7 +8010,7 @@ function syncInspectorPlayhead() {
 }
 
 /** The Count field's step: one unit of its last decimal. */
-const countStep = (p) => +(10 ** -clamp(Math.round(+p.countDecimals || 0), 0, 6)).toFixed(6);
+const countStep = (p) => +(10 ** -clamp(Math.round(+p.countDecimals || 0), 0, 4)).toFixed(4);
 /** Typing {count} in the text brings up its fields (and taking it out, the button again). */
 function syncCountRows(c) {
   const on = hasCount(c.props), add = els.inspector.querySelector("[data-count-add]"), rows = els.inspector.querySelector("[data-count-rows]");
@@ -16488,7 +16488,7 @@ const hasCount = (p) => String(p?.text || "").includes(COUNT_TOKEN);
 /** The rolling number as text: rounded to countDecimals, thousands grouped by countSeparator
  *  ("," or "."; with "." the decimal mark is a comma). */
 function formatCount(p) {
-  const n = +p.count || 0, dec = clamp(Math.round(+p.countDecimals || 0), 0, 6);
+  const n = +p.count || 0, dec = clamp(Math.round(+p.countDecimals || 0), 0, 4);
   const sep = p.countSeparator === "," || p.countSeparator === "." ? p.countSeparator : "";
   const [whole, frac] = Math.abs(n).toFixed(dec).split(".");
   const out = (sep ? whole.replace(/\B(?=(\d{3})+$)/g, sep) : whole) + (frac ? (sep === "." ? "," : ".") + frac : "");

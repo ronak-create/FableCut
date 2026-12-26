@@ -73,7 +73,7 @@ test("{count} prints the number, rounded and grouped as asked", () => {
   assert.equal(say({ count: -0.3 }), "0", "no -0 on the way through zero");
   assert.equal(say({ count: -0.3, countDecimals: 1 }), "-0.3");
   assert.equal(say({}), "0");
-  assert.equal(say({ count: "x", countDecimals: 99, countSeparator: "?" }), "0.000000", "a hand-edited project can't break the frame");
+  assert.equal(say({ count: "x", countDecimals: 99, countSeparator: "?" }), "0.0000", "a hand-edited project can't break the frame");
 });
 
 test("{count} keeps the text around it, every time it appears", () => {
@@ -150,8 +150,8 @@ test("agent: count is set, keyed and shown; bad values are refused", async (t) =
 
   for (const [props, why] of [
     [{ count: "1896" }, /props\.count is a number/],
-    [{ countDecimals: 1.5 }, /props\.countDecimals is a whole number 0…6/],
-    [{ countDecimals: 7 }, /props\.countDecimals/],
+    [{ countDecimals: 1.5 }, /props\.countDecimals is a whole number 0…4/],
+    [{ countDecimals: 5 }, /props\.countDecimals/],
     [{ countSeparator: " " }, /props\.countSeparator is "" \| "," \| "\."/],
   ]) {
     r = await patch({ op: "updateClip", id: "c_n", set: { props } });

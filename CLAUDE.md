@@ -566,7 +566,7 @@ These are quick looks. For real grading use `props.grade` (see "Color" below).
 | `wordTimes` | — | `[[start, end], …]`, one pair per word (seconds from the clip's start): word-appear, word-pop, word-slide, karaoke and highlight follow these instead of `wordRate` — a caption timed to speech. If the text is edited to another number of words they are spread over the clip. See "Captions" |
 | `highlightColor` | "#ffd166" | the colour of the word being said in `highlight` |
 | `count` | 0 | the number printed wherever `text` says `{count}` — **animatable**: keyframe it and the number rolls (a year, a price, a score). Everything around the token stays as typed: `"${count}M"`, `"{count}% faster"` |
-| `countDecimals` · `countSeparator` | 0 · "" | decimals shown (0…6) · thousands separator: "" (1896) · "," (1,896) · "." (1.896, with a decimal comma) |
+| `countDecimals` · `countSeparator` | 0 · "" | decimals shown (0…4) · thousands separator: "" (1896) · "," (1,896) · "." (1.896, with a decimal comma) |
 | `caption` · `captionStyle` | — | set on caption clips (see "Captions"): how they are found, replaced and exported |
 | `textPath` | — | set the title along a path: one shape item (`path`, `line`, `ellipse`, `rect`, `polygon`, `star`) whose outline is the baseline; more lines follow on parallel curves below it. See "Motion paths, motion blur and text on a path" |
 | `pathOffset` · `pathAlign` | 0 · "start" | where along the path the text sits (% of its length, keyframable, wraps on closed paths) · which end of the text sits there: start · center · end |
