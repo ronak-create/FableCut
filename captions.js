@@ -201,9 +201,14 @@
   function toSRT(list) {
     return list.map((c, i) => `${i + 1}\n${stamp(c.start, ",")} --> ${stamp(c.end, ",")}\n${c.text}\n`).join("\n");
   }
+  // Escape plain cue text, including literal tags and the timing delimiter "-->".
+  const VTT_ESCAPES = { amp: "&", lt: "<", gt: ">", nbsp: "\u00a0", lrm: "\u200e", rlm: "\u200f" };
+  const escapeVTT = (text) => text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+  // Decode once, after stripping markup, so escaped tags remain literal text.
+  const unescapeVTT = (text) => text.replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g, (_, name) => VTT_ESCAPES[name]);
   /** WebVTT text. */
   function toVTT(list) {
-    return "WEBVTT\n\n" + list.map((c) => `${stamp(c.start, ".")} --> ${stamp(c.end, ".")}\n${c.text}\n`).join("\n");
+    return "WEBVTT\n\n" + list.map((c) => `${stamp(c.start, ".")} --> ${stamp(c.end, ".")}\n${escapeVTT(c.text)}\n`).join("\n");
   }
   /** "01:02:03,456", "02:03.456" or "3.5" → seconds, or null. */
   function readStamp(s) {
@@ -214,6 +219,7 @@
   /** An SRT or WebVTT file → cues [{start, end, text}] (formatting tags dropped). Throws when nothing reads. */
   function parse(text) {
     const src = String(text || "").replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+    const vtt = /^WEBVTT(?:[ \t\n]|$)/.test(src);
     const out = [];
     for (const block of src.split(/\n{2,}/)) {
       const lines = block.split("\n").filter((l) => l.trim() !== "");
@@ -223,7 +229,7 @@
       const start = readStamp(a), end = readStamp(String(b).trim().split(/\s+/)[0]);
       if (start == null || end == null || !(end > start)) continue;
       const body = lines.slice(at + 1).map((l) => l.replace(/<[^>]*>/g, "").replace(/\{\\[^}]*\}/g, "").trim()).filter(Boolean).join("\n");
-      if (body) out.push({ start: r4(start), end: r4(end), text: body.slice(0, 500) });
+      if (body) out.push({ start: r4(start), end: r4(end), text: (vtt ? unescapeVTT(body) : body).slice(0, 500) });
     }
     if (!out.length) throw new Error("no subtitles found — expected an SRT or WebVTT file (00:00:01,000 --> 00:00:03,000 lines)");
     return out.sort((x, y) => x.start - y.start);

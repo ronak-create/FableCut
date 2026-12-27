@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- WebVTT caption import and export preserve literal ampersands and angle brackets instead of showing escapes or losing text.
+
 ## [1.25.0] - 2026-12-26
 
 ### Added

@@ -117,3 +117,20 @@ test("refusals: a bad style, a locked caption, a missing file", async (t) => {
   const file = out.text.match(/to (.+\.srt) /)[1];
   assert.equal((fs.readFileSync(file, "utf8").match(/-->/g) || []).length, 3, "only the captions that show");
 });
+
+test("WebVTT text survives import, export and reimport through the captions tool", async (t) => {
+  const { dir, mcp } = await boot(t);
+  const expected = "Tom & Jerry <3 > 2 &lt;";
+  const input = "WEBVTT\n\n00:01.000 --> 00:03.000\nTom &amp; Jerry &lt;3 &gt; 2 &amp;lt;\n";
+  const imported = await mcp.callTool("fablecut_captions", { import: input });
+  assert.equal(imported.isError, false, imported.text);
+  assert.equal(caps(dir)[0].props.text, expected);
+  const exported = await mcp.callTool("fablecut_captions", { export: "vtt" });
+  assert.equal(exported.isError, false, exported.text);
+  const file = path.join(dir, "exports", "Test Project.vtt");
+  assert.match(fs.readFileSync(file, "utf8"), /Tom &amp; Jerry &lt;3 &gt; 2 &amp;lt;/);
+  const again = await mcp.callTool("fablecut_captions", { import: file });
+  assert.equal(again.isError, false, again.text);
+  assert.equal(caps(dir)[0].props.text, expected);
+  assert.deepEqual([caps(dir)[0].start, caps(dir)[0].duration], [1, 2]);
+});

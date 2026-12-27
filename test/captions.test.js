@@ -95,6 +95,17 @@ test("SRT and WebVTT out, and back in", () => {
   assert.equal(C.readStamp("1:00:00,000"), 3600);
 });
 
+test("WebVTT escapes literal caption text and decodes cue escapes once", () => {
+  const list = [{ start: 1, end: 3, text: "Tom & Jerry <3 > 2\n<b>literal</b> &lt; -->" }];
+  const vtt = C.toVTT(list);
+  assert.match(vtt, /Tom &amp; Jerry &lt;3 &gt; 2/);
+  assert.match(vtt, /&lt;b&gt;literal&lt;\/b&gt; &amp;lt; --&gt;/);
+  assert.deepEqual(C.parse(vtt), list);
+  const imported = "WEBVTT\n\n00:01.000 --> 00:03.000\n<v Speaker><b>Tom &amp; Jerry</b> &lt;3 &gt;2 &amp;lt; &nbsp;x &lrm;&rlm;y</v>\n";
+  assert.deepEqual(C.parse(imported), [{ start: 1, end: 3, text: "Tom & Jerry <3 >2 &lt; \u00a0x \u200e\u200fy" }]);
+  assert.equal(C.parse("1\n00:00:01,000 --> 00:00:03,000\nLiteral &amp; text\n")[0].text, "Literal &amp; text", "SubRip behavior is unchanged");
+});
+
 test("fromClips lists the caption clips in time order", () => {
   const clips = [
     { kind: "text", start: 5, duration: 1, props: { caption: true, text: "second" } },
