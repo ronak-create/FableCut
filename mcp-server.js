@@ -1194,7 +1194,7 @@ async function captionsTool(args) {
     }
     list = C.fit(C.parse(text), m.chars, m.lines);
     sig = timelineSig(first);
-    note = `Read ${list.length} caption${list.length === 1 ? "" : "s"} from the ${/^WEBVTT/m.test(text) ? "WebVTT" : "SubRip"} file.\n`;
+    note = `Read ${list.length} caption${list.length === 1 ? "" : "s"} from the ${/^\s*WEBVTT(?:[ \t\r\n]|$)/.test(text) ? "WebVTT" : "SubRip"} file.\n`;
   } else {
     const r = await speechWords(args, false);
     const lo = Number.isFinite(args.from) ? args.from : -Infinity, hi = Number.isFinite(args.to) ? args.to : Infinity;
