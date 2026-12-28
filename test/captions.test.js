@@ -95,6 +95,39 @@ test("SRT and WebVTT out, and back in", () => {
   assert.equal(C.readStamp("1:00:00,000"), 3600);
 });
 
+test("WebVTT escapes literal caption text and decodes cue escapes once", () => {
+  const list = [{ start: 1, end: 3, text: "Tom & Jerry <3 > 2\n<b>literal</b> &lt; -->" }];
+  const vtt = C.toVTT(list);
+  assert.match(vtt, /Tom &amp; Jerry &lt;3 &gt; 2/);
+  assert.match(vtt, /&lt;b&gt;literal&lt;\/b&gt; &amp;lt; --&gt;/);
+  assert.deepEqual(C.parse(vtt), list);
+  const imported = "WEBVTT\n\n00:01.000 --> 00:03.000\n<v Speaker><b>Tom &amp; Jerry</b> &lt;3 &gt;2 &amp;lt; &nbsp;x &lrm;&rlm;y</v>\n";
+  assert.deepEqual(C.parse(imported), [{ start: 1, end: 3, text: "Tom & Jerry <3 >2 &lt; \u00a0x \u200e\u200fy" }]);
+  assert.equal(C.parse("1\n00:00:01,000 --> 00:00:03,000\nLiteral &amp; text\n")[0].text, "Literal &amp; text", "SubRip behavior is unchanged");
+});
+
+test("WebVTT skips cues that become blank after decoding", () => {
+  const imported = "WEBVTT\n\n00:01.000 --> 00:02.000\n&nbsp;\n\n00:02.000 --> 00:04.000\n&nbsp;Hello&nbsp;world&nbsp;\n";
+  assert.deepEqual(C.parse(imported), [{ start: 2, end: 4, text: "Hello\u00a0world" }]);
+  assert.throws(() => C.parse("WEBVTT\n\n00:01.000 --> 00:02.000\n&nbsp;\n"), /no subtitles found/);
+});
+
+test("WebVTT decodes numeric references and quotes exactly once", () => {
+  const cue = "Don&#39;t &quot;quote&quot; &apos;it&apos; &#x1F600; &#X41; &#128512; &#x3c;b&#x3e; &amp;#39; &amp;quot;";
+  const expected = "Don't \"quote\" 'it' 😀 A 😀 <b> &#39; &quot;";
+  const input = (body) => "WEBVTT\n\n00:01.000 --> 00:03.000\n" + body + "\n";
+  assert.equal(C.parse(input(cue))[0].text, expected);
+  const invalid = "&#1114112; &#x110000; &#999999999999999999999999; &#xD800; &#0; &#x0; &#-1; &#xGG; &unknown;";
+  assert.equal(C.parse(input(invalid))[0].text, invalid, "invalid code points and malformed escapes stay literal");
+  const srt = "1\n00:00:01,000 --> 00:00:03,000\n" + cue + "\n";
+  assert.equal(C.parse(srt)[0].text, cue, "SubRip behavior remains unchanged");
+});
+
+test("WebVTT decoding recognizes a header preceded by blank lines", () => {
+  const imported = "\r\n\r\nWEBVTT\r\n\r\n00:01.000 --> 00:03.000\r\nTom &amp; Jerry\r\n";
+  assert.deepEqual(C.parse(imported), [{ start: 1, end: 3, text: "Tom & Jerry" }]);
+});
+
 test("fromClips lists the caption clips in time order", () => {
   const clips = [
     { kind: "text", start: 5, duration: 1, props: { caption: true, text: "second" } },

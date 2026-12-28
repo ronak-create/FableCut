@@ -117,3 +117,39 @@ test("refusals: a bad style, a locked caption, a missing file", async (t) => {
   const file = out.text.match(/to (.+\.srt) /)[1];
   assert.equal((fs.readFileSync(file, "utf8").match(/-->/g) || []).length, 3, "only the captions that show");
 });
+
+test("WebVTT text survives import, export and reimport through the captions tool", async (t) => {
+  const { dir, mcp } = await boot(t);
+  const expected = "Tom & Jerry <3 > 2 &lt;";
+  const input = "WEBVTT\n\n00:01.000 --> 00:03.000\nTom &amp; Jerry &lt;3 &gt; 2 &amp;lt;\n";
+  const imported = await mcp.callTool("fablecut_captions", { import: input });
+  assert.equal(imported.isError, false, imported.text);
+  assert.equal(caps(dir)[0].props.text, expected);
+  const exported = await mcp.callTool("fablecut_captions", { export: "vtt" });
+  assert.equal(exported.isError, false, exported.text);
+  const file = path.join(dir, "exports", "Test Project.vtt");
+  assert.match(fs.readFileSync(file, "utf8"), /Tom &amp; Jerry &lt;3 &gt; 2 &amp;lt;/);
+  const again = await mcp.callTool("fablecut_captions", { import: file });
+  assert.equal(again.isError, false, again.text);
+  assert.equal(caps(dir)[0].props.text, expected);
+  assert.deepEqual([caps(dir)[0].start, caps(dir)[0].duration], [1, 2]);
+});
+
+test("WebVTT import handles leading blank lines, numeric escapes and empty decoded cues", async (t) => {
+  const { dir, mcp } = await boot(t);
+  const input = "\n\nWEBVTT\n\n00:01.000 --> 00:02.000\n&nbsp;\n\n00:02.000 --> 00:04.000\nDon&#39;t &quot;go&quot; &#x1F600; &amp;apos;\n";
+  const imported = await mcp.callTool("fablecut_captions", { import: input });
+  assert.equal(imported.isError, false, imported.text);
+  assert.match(imported.text, /Read 1 caption from the WebVTT file/);
+  assert.deepEqual(caps(dir).map((c) => [c.start, c.duration, c.props.text]), [[2, 2, "Don't \"go\" 😀 &apos;"]]);
+  const indented = await mcp.callTool("fablecut_captions", { import: "\ufeff \t" + input.replace("WEBVTT", "  WEBVTT") });
+  assert.equal(indented.isError, false, indented.text);
+  assert.match(indented.text, /Read 1 caption from the WebVTT file/);
+  assert.deepEqual(caps(dir).map((c) => [c.start, c.duration, c.props.text]), [[2, 2, "Don't \"go\" 😀 &apos;"]]);
+  const exported = await mcp.callTool("fablecut_captions", { export: "vtt" });
+  assert.equal(exported.isError, false, exported.text);
+  const file = path.join(dir, "exports", "Test Project.vtt");
+  const again = await mcp.callTool("fablecut_captions", { import: file });
+  assert.equal(again.isError, false, again.text);
+  assert.deepEqual(caps(dir).map((c) => [c.start, c.duration, c.props.text]), [[2, 2, "Don't \"go\" 😀 &apos;"]]);
+});
