@@ -25,12 +25,14 @@ const {
   riveNormalizeBindType, riveBindIsLeaf, riveColorToHex, riveHexToColor,
   riveColorFromValue, riveGuessBindType, riveBindFieldsForArtboard,
   riveResolvedBindData, riveSetBindData, riveClearBindKey, riveBindLabel,
+  riveAnimDurationSeconds,
 } = new Function(`${LOGIC}\nreturn {
   riveQuantizeTime, riveLoopLabel, riveMapAnimTime, riveResolveSelection,
   riveSelectionKey, riveOrphanInstIds, riveOrphanMediaIds,
   riveNormalizeBindType, riveBindIsLeaf, riveColorToHex, riveHexToColor,
   riveColorFromValue, riveGuessBindType, riveBindFieldsForArtboard,
   riveResolvedBindData, riveSetBindData, riveClearBindKey, riveBindLabel,
+  riveAnimDurationSeconds,
 };`)();
 
 const CAT = {
@@ -502,4 +504,13 @@ test("compact layout gives Rive clips the same toolbar as images and SVGs", () =
   const kindBar = new Function(`${m[0]}\nreturn kindBar;`)();
   assert.equal(kindBar({ kind: "rive" }), "image");
   assert.equal(kindBar({ kind: "svg" }), "image");
+});
+
+test("riveAnimDurationSeconds converts animation definition frames to seconds with 60 FPS fallback", () => {
+  assert.equal(riveAnimDurationSeconds({ duration: 90, fps: 30 }), 3);
+  assert.equal(riveAnimDurationSeconds({ duration: 120, fps: 0 }), 2);
+  assert.equal(riveAnimDurationSeconds({ duration: 60 }), 1);
+  assert.equal(riveAnimDurationSeconds({ duration: 0, fps: 30 }), 0);
+  assert.equal(riveAnimDurationSeconds({ duration: -10, fps: 30 }), 0);
+  assert.equal(riveAnimDurationSeconds(null), 0);
 });

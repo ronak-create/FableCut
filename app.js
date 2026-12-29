@@ -12599,6 +12599,11 @@ function riveBindLabel(path) {
   const i = s.lastIndexOf("/");
   return i >= 0 ? s.slice(i + 1) : s;
 }
+function riveAnimDurationSeconds(def) {
+  if (!def || !(def.duration > 0)) return 0;
+  const fps = def.fps > 0 ? def.fps : 60;
+  return def.duration / fps;
+}
 const RIVE_CDN = "https://cdn.jsdelivr.net/npm/@rive-app/canvas-advanced@2.42.1";
 const riveRt = { rive: null, loading: null, failed: false };
 function riveWasmUrl(file) {
@@ -12660,7 +12665,7 @@ function riveCatalogFromFile(file) {
       if (!a) continue;
       animations.push({
         name: a.name || "",
-        duration: a.duration > 0 ? a.duration : 0,
+        duration: riveAnimDurationSeconds(a),
         fps: a.fps > 0 ? a.fps : 60,
         loop: a.loopValue | 0,
       });
@@ -12905,7 +12910,7 @@ function makeRiveInst(file, w, h, artboardName, animationName) {
   if (def) {
     inst.anim = new rive.LinearAnimationInstance(def, artboard);
     inst.animationName = def.name || animationName || "";
-    inst.animDuration = inst.anim.duration || def.duration || 0;
+    inst.animDuration = inst.anim.duration > 0 ? inst.anim.duration : riveAnimDurationSeconds(def);
     inst.animLoop = (inst.anim.loopValue ?? def.loopValue) | 0;
   }
   inst.selKey = riveSelectionKey("", inst.artboardName, inst.animationName);
