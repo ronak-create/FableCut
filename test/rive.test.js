@@ -831,3 +831,30 @@ test("ensureRiveClip shares pending init, preserves existing valid instance, and
   assert.equal(made, 1);
   assert.equal(runtime.riveInst.size, 0);
 });
+
+test("insert and overwrite preserve source in offset for Rive while still requiring duration", () => {
+  const ProjectOps = require("../project-ops");
+  const makeDoc = () => ({
+    name: "t", width: 1280, height: 720, fps: 30, revision: 1,
+    tracks: [{ id: "V3", kind: "video" }, { id: "V1", kind: "video" }],
+    media: [{ id: "m_r", name: "anim.riv", kind: "rive", src: "/media/anim.riv", duration: 2 }],
+    clips: [],
+  });
+
+  // Still requires explicit duration
+  assert.throws(
+    () => ProjectOps.applyPatch(makeDoc(), [{ op: "insert", mediaId: "m_r", at: 0, in: 0.5 }]),
+    /duration is required for rive/,
+  );
+
+  // Preserves `in` and allows duration past m.duration (loops / holds)
+  const d1 = makeDoc();
+  ProjectOps.applyPatch(d1, [{ op: "insert", mediaId: "m_r", at: 1, in: 0.75, duration: 5 }]);
+  assert.equal(d1.clips[0].in, 0.75);
+  assert.equal(d1.clips[0].duration, 5);
+
+  const d2 = makeDoc();
+  ProjectOps.applyPatch(d2, [{ op: "overwrite", mediaId: "m_r", at: 0, in: 1.25, duration: 4 }]);
+  assert.equal(d2.clips[0].in, 1.25);
+  assert.equal(d2.clips[0].duration, 4);
+});

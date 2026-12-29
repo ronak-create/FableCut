@@ -149,7 +149,7 @@
         if (m.kind === "video") {
           try { const n = ctx && ctx.audioChannels ? ctx.audioChannels(m) : null; if (n != null) stems = n; } catch { /* no ffprobe: assume stereo */ }
         }
-        const r = (name === "insert" ? E.insertAt : E.overwriteAt)(m, timed ? inn : 0, dur, num(op.at, "at"), stems);
+        const r = (name === "insert" ? E.insertAt : E.overwriteAt)(m, timed || m.kind === "rive" ? inn : 0, dur, num(op.at, "at"), stems);
         if (typeof r === "string") throw refused(r.replace(" — click a track name to target it (and unlock it)", " — every lane for it is untargeted or locked (pass tracks:[…])"));
         const placed = r.clip ? (r.clip.linkGroup ? proj.clips.filter((x) => x.linkGroup === r.clip.linkGroup) : [r.clip]) : [];
         return `${name}@${r3(r.at)} ` + placed.map((x) => `+${x.id}(${x.track})`).join("") + (name === "insert" ? ` · later clips moved +${r3(dur)}s` : "");
