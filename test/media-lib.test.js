@@ -222,9 +222,11 @@ test("relinkScore: same name beats another extension beats a similar name; size 
   assert.deepEqual(M.relinkScore(m, { name: "Shot 1 final.mp4" }), { score: 30, why: "similar name" });
   assert.deepEqual(M.relinkScore(m, { name: "zzz.mp4", size: 10 }), { score: 40, why: "same size" });
   assert.equal(M.relinkScore(m, { name: "Shot 1.wav", size: 10 }).score, 0, "a wav can't stand in for a video");
+  assert.equal(M.relinkScore(m, { name: "Shot 1.riv", size: 10 }).score, 0, "a riv can't stand in for a video");
   assert.equal(M.relinkScore({ name: "vo.m4a", kind: "audio" }, { name: "vo.mp4" }).score, 60, "audio may sit in a video container");
   assert.equal(M.srcName("/media/a%20b.mp4?x=1"), "a b.mp4");
   assert.equal(M.kindFromName("/media/x.MOV"), "video");
+  assert.equal(M.kindFromName("/media/anim.RIV"), "rive");
 });
 
 test("relinkMedia points the entry at the found file, keeps clips, re-reads the details; refuses a missing file or another kind", () => {
@@ -244,6 +246,7 @@ test("relinkMedia points the entry at the found file, keeps clips, re-reads the 
   assert.match(w.notes[0], /warning: 2s, the media was 8s/);
   assert.throws(() => ProjectOps.applyPatch(doc, [{ op: "relinkMedia", id: "m2", src: "/media/nope.mov" }], ctx), /no file at/);
   assert.throws(() => ProjectOps.applyPatch(doc, [{ op: "relinkMedia", id: "m2", src: "/media/x.wav" }], {}), /is an audio file, but m2 is video/);
+  assert.throws(() => ProjectOps.applyPatch(doc, [{ op: "replaceMedia", id: "m2", src: "/media/x.riv" }], {}), /is a rive file, but m2 is video/);
   assert.throws(() => ProjectOps.applyPatch(doc, [{ op: "relinkMedia", id: "m2", src: "C:/x.mov" }], {}), /must be a \/media\//);
 });
 
