@@ -15,7 +15,7 @@ library/sfx/*
 !library/sfx/starter/
 
 # User-authored Rive files — we don't vendor .riv binaries.
-library/rive/*
+#library/rive/*
 !library/rive/.gitkeep
 !library/rive/README.md
 
@@ -32,6 +32,7 @@ Thumbs.db
 
 # Nub
 .nub-cache/
+.cache/nub/
 
 project-kesarix-backup-rev197.json
 

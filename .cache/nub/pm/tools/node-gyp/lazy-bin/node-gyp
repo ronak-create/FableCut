@@ -1,8 +1,0 @@
-#!/usr/bin/env sh
-set -eu
-if [ -z "${AUBE_NODE_GYP_EXE:-}" ]; then
-  echo "node-gyp shim invoked outside a lifecycle script (AUBE_NODE_GYP_EXE unset)" >&2
-  exit 1
-fi
-real="$("$AUBE_NODE_GYP_EXE" __node-gyp-bootstrap "${AUBE_NODE_GYP_PROJECT_DIR:-$PWD}")"
-exec "$real" "$@"
