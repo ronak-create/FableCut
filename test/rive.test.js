@@ -621,6 +621,20 @@ test("riveReadBindField preserves numeric ARGB color alpha through resolve and a
   assert.equal(colorProp.value >>> 0, 0x803366AA >>> 0);
 });
 
+test("riveBindFieldsHtml labels library reset as file default and clip reset as inherited media default", () => {
+  const code = slice("function riveBindFieldRow(", "function wireRiveBindInspector(");
+  const { riveBindFieldsHtml } = new Function(
+    "escapeHtml", "riveBindLabel", "riveNormalizeBindType", "riveColorInputValue",
+    `${code}\nreturn { riveBindFieldsHtml };`
+  )((s) => String(s), riveBindLabel, riveNormalizeBindType, () => "#000000");
+  const fields = [{ path: "text", name: "text", type: "string", value: "HI" }];
+  assert.match(riveBindFieldsHtml(fields, { text: "X" }, ""), /Ctrl-click restores the file default/);
+  assert.match(
+    riveBindFieldsHtml(fields, { text: "X" }, "", "Ctrl-click restores the inherited media default"),
+    /Ctrl-click restores the inherited media default/,
+  );
+});
+
 test("ensureRiveClip shares pending init, preserves existing valid instance, and skips deleted clips", async () => {
   const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
   let resolveRt = null;

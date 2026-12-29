@@ -7456,7 +7456,7 @@ function riveColorInputValue(v) {
     return riveColorToHex(riveHexToColor(v));
   return riveColorToHex(v);
 }
-function riveBindFieldRow(f, v) {
+function riveBindFieldRow(f, v, resetHint = "Ctrl-click restores the file default") {
   const path = String(f.path || "");
   const label = escapeHtml(riveBindLabel(path) || path);
   const type = riveNormalizeBindType(f.type);
@@ -7478,12 +7478,12 @@ function riveBindFieldRow(f, v) {
   } else {
     inner = `<input type="text" data-rive-path="${enc}" data-rive-type="string" value="${escapeHtml(v ?? "")}">`;
   }
-  return `<div class="insp-row insp-rive-bind"><label class="insp-reset" data-rive-reset="${enc}" title="${enc} — Ctrl-click restores the file default">${label}</label>${inner}</div>`;
+  return `<div class="insp-row insp-rive-bind"><label class="insp-reset" data-rive-reset="${enc}" title="${enc} — ${escapeHtml(resetHint)}">${label}</label>${inner}</div>`;
 }
-function riveBindFieldsHtml(fields, data, loading) {
+function riveBindFieldsHtml(fields, data, loading, resetHint) {
   if (loading) return `<div class="insp-row"><label>Data</label><span style="opacity:.75">${escapeHtml(loading)}</span></div>`;
   if (!fields.length) return "";
-  return fields.map((f) => riveBindFieldRow(f, data && Object.hasOwn(data, f.path) ? data[f.path] : f.value)).join("");
+  return fields.map((f) => riveBindFieldRow(f, data && Object.hasOwn(data, f.path) ? data[f.path] : f.value, resetHint)).join("");
 }
 function wireRiveBindInspector(onChange, onReset) {
   els.inspector.querySelectorAll("[data-rive-path]").forEach((input) => {
@@ -7655,7 +7655,7 @@ function renderInspector(lite) {
       ${vmName ? row("View model", `<span style="opacity:.75">${escapeHtml(vmName)}</span>`) : ""}
     </div>
     ${fields.length || !cat ? `<div class="insp-section"><h3>Data</h3>
-      ${riveBindFieldsHtml(fields, bindData, cat ? "" : "Loading…")}
+      ${riveBindFieldsHtml(fields, bindData, cat ? "" : "Loading…", "Ctrl-click restores the inherited media default")}
     </div>` : ""}`;
   }
   if (c.kind === "adjust") {
