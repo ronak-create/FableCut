@@ -5795,7 +5795,7 @@ function clipKeyframesHtml(c) {
   return html + `</div>`;
 }
 function pruneRiveInsts() {
-  for (const id of riveOrphanInstIds(project.clips.map((c) => c.id), [...runtime.riveInst.keys()])) {
+  for (const id of riveOrphanInstIds(mediaClips().map((c) => c.id), [...runtime.riveInst.keys()])) {
     destroyRiveInst(runtime.riveInst.get(id));
     runtime.riveInst.delete(id);
   }

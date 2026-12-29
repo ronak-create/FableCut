@@ -688,6 +688,23 @@ test("wireRiveBindInspector captures snapshot before edit, skips no-op focus, an
   assert.deepEqual(resets, ["text"]);
 });
 
+test("pruneRiveInsts keeps flattened composition clip instances", () => {
+  const code = slice("function pruneRiveInsts()", "function rebuildClips()");
+  const destroyed = [];
+  const runtime = { riveInst: new Map([["c_top", { id: "c_top" }], ["c_comp~r1", { id: "c_comp~r1" }], ["c_gone", { id: "c_gone" }]]) };
+  const pruneRiveInsts = new Function(
+    "runtime", "riveOrphanInstIds", "mediaClips", "destroyRiveInst",
+    `${code}\nreturn pruneRiveInsts;`
+  )(
+    runtime, riveOrphanInstIds,
+    () => [{ id: "c_top" }, { id: "c_comp~r1" }],
+    (inst) => destroyed.push(inst.id),
+  );
+  pruneRiveInsts();
+  assert.deepEqual(destroyed, ["c_gone"]);
+  assert.deepEqual([...runtime.riveInst.keys()], ["c_top", "c_comp~r1"]);
+});
+
 test("ensureRiveClip shares pending init, preserves existing valid instance, and skips deleted clips", async () => {
   const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
   let resolveRt = null;
