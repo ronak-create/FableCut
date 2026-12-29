@@ -44,8 +44,8 @@
   const clipEnd = (c) => c.start + c.duration;
   const clipSpeed = (c) => (c.kind === "comp" ? 1 : clamp(+(c.props?.speed) || 1, 0.1, 8));
   const isMediaClip = (c) => c.kind === "video" || c.kind === "audio";
-  /** Clips with a source window (`in` into something with a length): media, and comp clips (into their comp). */
-  const hasSourceTime = (c) => isMediaClip(c) || c.kind === "comp";
+  /** Clips with a source window (`in` into something with a length): media, Rive, and comp clips (into their comp). */
+  const hasSourceTime = (c) => isMediaClip(c) || c.kind === "rive" || c.kind === "comp";
   const EASE = {
     linear: (u) => u,
     "ease-in": (u) => u * u,
@@ -145,8 +145,9 @@
     const timeAt = env.mediaTimeAt || mediaTimeAt;
     const removed = (c) => { if (env.onRemove) env.onRemove(c); };
     const getMedia = (id) => P().media.find((m) => m.id === id);
-    /** Length of what c's `in` points into (media or comp), 0 when unknown. */
+    /** Length of what c's `in` points into (media or comp), 0 when unknown or unbounded (Rive loops/holds). */
     const sourceLen = (c) => {
+      if (c.kind === "rive") return 0;
       if (c.kind === "comp") { const k = (P().comps || []).find((x) => x.id === c.compId); return k ? +k.duration || 0 : 0; }
       const m = getMedia(c.mediaId);
       return m ? +m.duration || 0 : 0;

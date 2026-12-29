@@ -25,14 +25,14 @@ const {
   riveNormalizeBindType, riveBindIsLeaf, riveColorToHex, riveHexToColor,
   riveColorFromValue, riveGuessBindType, riveBindFieldsForArtboard,
   riveResolvedBindData, riveSetBindData, riveClearBindKey, riveBindLabel,
-  riveAnimDurationSeconds,
+  riveAnimDurationSeconds, riveCanvasSize,
 } = new Function(`${LOGIC}\nreturn {
   riveQuantizeTime, riveLoopLabel, riveMapAnimTime, riveResolveSelection,
   riveSelectionKey, riveOrphanInstIds, riveOrphanMediaIds,
   riveNormalizeBindType, riveBindIsLeaf, riveColorToHex, riveHexToColor,
   riveColorFromValue, riveGuessBindType, riveBindFieldsForArtboard,
   riveResolvedBindData, riveSetBindData, riveClearBindKey, riveBindLabel,
-  riveAnimDurationSeconds,
+  riveAnimDurationSeconds, riveCanvasSize,
 };`)();
 
 const CAT = {
@@ -283,7 +283,7 @@ test("Source monitor renders Rive media with clip overrides and fallback duratio
     "state", "runtime", "els", "ctx2d", "riveRt", "lastDrawKey",
     "sourceMedia", "getClip", "riveResolveSelection", "riveSelectionKey",
     "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
-    "makeRiveInst", "destroyRiveInst", "ensureRive", "loadRiveMedia",
+    "makeRiveInst", "destroyRiveInst", "ensureRive", "loadRiveMedia", "riveCanvasSize",
     "drawSourceContain", "updateSourceScrub", "noteActivity", "projectFps", "fmt", "clamp",
     `${durFn}\n${srcRive}\n${drawFn}\nreturn { sourceDur, sourceRiveSpec, ensureSourceRive, releaseSourceRive, getSourceRiveCanvas, drawSourceFrame };`
   )(
@@ -299,6 +299,7 @@ test("Source monitor renders Rive media with clip overrides and fallback duratio
     (inst) => destroyed.push(inst),
     async () => {},
     async () => { loadCount++; },
+    riveCanvasSize,
     (_ctx, src, sw, sh) => { drawCalls.push({ src, sw, sh }); return true; },
     () => { scrubbed++; },
     () => { woke++; },
@@ -413,6 +414,7 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
   const media = { id: "m_bad", kind: "rive", src: "/media/bad.riv", width: 0, height: 0, duration: null };
   const clip = { id: "c_bad", kind: "rive", mediaId: "m_bad", props: {} };
   const runtime = {
+    projectGen: 1,
     mediaAux: new Map(), riveInst: new Map(),
     sourceRive: null, sourceRiveFailed: null,
   };
@@ -422,7 +424,7 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
     "runtime", "state", "project", "riveRt", "lastDrawKey",
     "ensureRive", "fetch", "riveDelete", "riveCatalogFromFile", "riveResolveSelection",
     "riveClipSelKey", "riveSelectionKey", "riveNotifyFallback", "destroyRiveInst",
-    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "renderInspector",
+    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "renderInspector", "riveCanvasSize",
     "noteActivity", "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
     "mediaTimeAt", "projectFps",
     `${code}\nreturn { riveMediaFailed, loadRiveMedia, ensureRiveClip, getRiveCanvas };`
@@ -449,6 +451,7 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
     (id) => (id === media.id ? media : null),
     () => null,
     () => {},
+    riveCanvasSize,
     () => {},
     () => [],
     () => {},
@@ -488,6 +491,52 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
   assert.ok(runtime.riveInst.has(clip.id));
 });
 
+test("stale loadRiveMedia completion after projectGen change releases file and leaves current project untouched", async () => {
+  const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
+  const deleted = [];
+  let resolveLoad = null;
+  const loadedFile = { id: "stale_file" };
+  const media = { id: "m_r", kind: "rive", src: "/media/a.riv", width: 100, height: 100, duration: 1 };
+  const runtime = {
+    projectGen: 1,
+    mediaAux: new Map(), riveInst: new Map(),
+    sourceRive: null, sourceRiveFailed: null,
+  };
+  const project = { clips: [] };
+  const api = new Function(
+    "runtime", "state", "project", "riveRt", "lastDrawKey",
+    "ensureRive", "fetch", "riveDelete", "riveCatalogFromFile", "riveResolveSelection",
+    "riveClipSelKey", "riveSelectionKey", "riveNotifyFallback", "destroyRiveInst",
+    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "renderInspector",
+    "noteActivity", "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
+    "mediaTimeAt", "projectFps",
+    `${code}\nreturn { loadRiveMedia };`
+  )(
+    runtime, { dirtyTimeline: false, selId: null, libSelSrc: null }, project,
+    { rive: { load: () => new Promise((r) => { resolveLoad = () => r(loadedFile); }) }, failed: false }, "k",
+    async () => {},
+    async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }),
+    (f) => deleted.push(f),
+    () => CAT, riveResolveSelection, () => "", riveSelectionKey, () => {}, () => {}, () => null,
+    async () => {}, (id) => (id === media.id ? media : null), () => null, () => {}, () => {},
+    () => [], () => {}, () => null, () => 0, () => 30,
+  );
+
+  const p = api.loadRiveMedia(media);
+  await new Promise((r) => setImmediate(r));
+  // Simulate opening another project with the same media id & src
+  runtime.projectGen = 2;
+  const freshAux = { marker: "new_project" };
+  runtime.mediaAux.set(media.id, freshAux);
+  resolveLoad();
+  await p;
+  assert.deepEqual(deleted, [loadedFile]);
+  assert.equal(runtime.mediaAux.get(media.id), freshAux);
+  assert.equal(freshAux.riveFile, undefined);
+  assert.equal(media.width, 100);
+  assert.equal(media.duration, 1);
+});
+
 test("every glyph() icon in app.js has a matching .gx-* SVG mask in compact.css", () => {
   const m = SRC.match(/const GLYPHS = \{([^}]+)\};/);
   assert.ok(m, "GLYPHS found in app.js");
@@ -513,4 +562,12 @@ test("riveAnimDurationSeconds converts animation definition frames to seconds wi
   assert.equal(riveAnimDurationSeconds({ duration: 0, fps: 30 }), 0);
   assert.equal(riveAnimDurationSeconds({ duration: -10, fps: 30 }), 0);
   assert.equal(riveAnimDurationSeconds(null), 0);
+});
+
+test("riveCanvasSize caps dimensions at 2048 using one shared aspect-preserving scale", () => {
+  assert.deepEqual(riveCanvasSize(800, 450), { w: 800, h: 450 });
+  assert.deepEqual(riveCanvasSize(4096, 1024), { w: 2048, h: 512 });
+  assert.deepEqual(riveCanvasSize(1024, 4096), { w: 512, h: 2048 });
+  assert.deepEqual(riveCanvasSize(5000, 1), { w: 2048, h: 1 });
+  assert.deepEqual(riveCanvasSize(0, 0), { w: 1, h: 1 });
 });

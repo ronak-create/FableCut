@@ -67,6 +67,7 @@
         <button type="button" data-tab="sfx" data-group="audio" title="Sound effects: search online (Freesound, each with its licence) and your library/sfx files">SFX</button>
         <button type="button" data-tab="elements" data-group="graphics" title="Overlay art from library/elements">Elements</button>
         <button type="button" data-tab="svg" data-group="graphics" title="Vector animations from library/svg">SVG</button>
+        <button type="button" data-tab="rive" data-group="graphics" title="Rive animations from library/rive">Rive</button>
         <button type="button" data-tab="shapes" data-group="graphics" title="Shape layers and null objects">Shapes</button>
         <button type="button" data-tab="templates" data-group="graphics" title="Lower thirds, logo animations and social layouts — with fields you edit in the Inspector">Templates</button>
       </div>
@@ -81,11 +82,11 @@
         <button type="button" class="btn tiny" id="binSortDir" title="Ascending — click for descending">↑</button>
         <button type="button" class="btn tiny" id="binViewBtn" title="List view: metadata columns">☰</button>
       </div>
-      <input type="file" id="fileInput" class="sr-only" multiple accept="video/*,audio/*,image/*,.mp4,.mov,.webm,.mkv,.mp3,.wav,.m4a,.png,.jpg,.jpeg,.gif,.webp,.svg">
+      <input type="file" id="fileInput" class="sr-only" multiple accept="video/*,audio/*,image/*,.mp4,.mov,.webm,.mkv,.mp3,.wav,.m4a,.png,.jpg,.jpeg,.gif,.webp,.svg,.riv">
       <div class="bin-list" id="binList">
         <div class="bin-empty" id="binEmpty">
           <div class="bin-empty-icon"><span class="gx gx-video">🎬</span></div>
-          <p>Drop video, audio or images here<br>or click <b>+ Import</b> / <b>+ URL</b></p>
+          <p>Drop video, audio, images, SVG or Rive here<br>or click <b>+ Import</b> / <b>+ URL</b></p>
           <p class="hint">Double-click to open in Source, or drag onto the timeline.</p>
         </div>
       </div>
@@ -267,7 +268,7 @@
 <div class="overlay hidden" id="importUrlOverlay">
   <div class="dialog" id="importUrlDialog" role="dialog" aria-modal="true" aria-labelledby="importUrlTitle">
     <h2 id="importUrlTitle">Import from URL</h2>
-    <p class="dim">Downloads an HTTPS video, audio or image into the project media folder. The file is stored locally — the URL is not used as the playback source. Remote SVGs are not imported (they can run script if opened as a document).</p>
+    <p class="dim">Downloads an HTTPS video, audio, image or Rive (.riv) file into the project media folder. The file is stored locally — the URL is not used as the playback source. Remote SVGs are not imported (they can run script if opened as a document).</p>
     <label class="import-url-field">
       <span class="sr-only">Media URL</span>
       <input type="url" id="importUrlInput" placeholder="https://…" autocomplete="off" spellcheck="false">
