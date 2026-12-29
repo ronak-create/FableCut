@@ -12737,7 +12737,7 @@ function riveReadBindField(inst, localName, type) {
     }
     if (t === "color") {
       const p = inst.color(localName);
-      return riveColorToHex(p ? p.value : 0);
+      return (p ? Number(p.value) : 0) >>> 0;
     }
     if (t === "enum") {
       const p = inst.enum(localName);

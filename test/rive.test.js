@@ -601,6 +601,26 @@ test("style.css styles timeline .thumbs on Rive clips too", () => {
   assert.match(css, /\.clip\.c-rive\s+\.thumbs\b/);
 });
 
+test("riveReadBindField preserves numeric ARGB color alpha through resolve and apply", () => {
+  const code = slice("function riveReadBindField(", "function riveFlattenBindProps(") + "\n" +
+    slice("function riveWriteBind(", "function bindRiveViewModel(");
+  const { riveReadBindField, applyRiveBindData } = new Function(
+    "riveNormalizeBindType", "riveColorToHex", "riveGuessBindType",
+    "riveColorFromValue", "riveResolvedBindData",
+    `${code}\nreturn { riveReadBindField, applyRiveBindData };`
+  )(riveNormalizeBindType, riveColorToHex, riveGuessBindType, riveColorFromValue, riveResolvedBindData);
+
+  const colorProp = { value: 0x803366AA };
+  const vmi = { color: () => colorProp };
+  const raw = riveReadBindField(vmi, "accent", "color");
+  assert.equal(raw, 0x803366AA >>> 0);
+  const fields = [{ path: "accent", name: "accent", type: "color", value: raw }];
+  assert.equal(riveResolvedBindData(fields, undefined).accent, 0x803366AA >>> 0);
+  colorProp.value = 0;
+  applyRiveBindData({ vmi }, undefined, fields);
+  assert.equal(colorProp.value >>> 0, 0x803366AA >>> 0);
+});
+
 test("ensureRiveClip shares pending init, preserves existing valid instance, and skips deleted clips", async () => {
   const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
   let resolveRt = null;
