@@ -253,3 +253,101 @@ test("resolved bind data overlays clip values on file defaults", () => {
   assert.equal(riveBindLabel("Header/title"), "title");
   assert.equal(riveBindLabel("text"), "text");
 });
+
+test("Source monitor renders Rive media with clip overrides and fallback duration", async () => {
+  const durFn = slice("function sourceDur() {", "function persistSourceMarks()");
+  const srcRive = slice("function releaseSourceRive() {", "function drawSourceFrame()");
+  const drawFn = slice("function drawSourceFrame() {", "/* ═══════════════════════════ PLAYBACK ENGINE");
+  const drawCalls = [];
+  const destroyed = [];
+  let loadCount = 0;
+  let scrubbed = 0;
+  let woke = 0;
+  const fakeCanvas = { width: 800, height: 450 };
+  const fakeCtx = {
+    setTransform() {}, fillRect() {}, fillText() {}, drawImage() {},
+    filter: "", globalAlpha: 1, fillStyle: "", font: "", textAlign: "", textBaseline: "",
+  };
+  const m = { id: "m_r1", kind: "rive", name: "anim.riv", duration: null, width: 800, height: 450, riveData: { text: "FILE", live: true } };
+  const c = { id: "c_r1", kind: "rive", mediaId: "m_r1", props: { riveArtboard: "Alt", riveAnimation: "Spin", riveData: { text: "CLIP" } } };
+  const state = { source: { mediaId: "m_r1", fromClipId: null, time: 0.4, in: null, out: null } };
+  const runtime = {
+    mediaAux: new Map([["m_r1", { riveFile: {}, riveCatalog: CAT }]]),
+    sourceRive: null, sourceRivePending: null, sourceRiveFailed: null, sourceRiveGen: 0,
+  };
+  const bound = [];
+  const seeked = [];
+  const api = new Function(
+    "state", "runtime", "els", "ctx2d", "riveRt", "lastDrawKey",
+    "sourceMedia", "getClip", "riveResolveSelection", "riveSelectionKey",
+    "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
+    "makeRiveInst", "destroyRiveInst", "ensureRive", "loadRiveMedia",
+    "drawSourceContain", "updateSourceScrub", "noteActivity", "projectFps", "fmt", "clamp",
+    `${durFn}\n${srcRive}\n${drawFn}\nreturn { sourceDur, sourceRiveSpec, ensureSourceRive, releaseSourceRive, getSourceRiveCanvas, drawSourceFrame };`
+  )(
+    state, runtime, { preview: { width: 1920, height: 1080 } }, fakeCtx,
+    { rive: {}, failed: false }, "k",
+    () => m, (id) => (id === c.id ? c : null),
+    riveResolveSelection, riveSelectionKey, riveBindFieldsForArtboard,
+    (inst, data) => bound.push(data),
+    (inst, t) => { seeked.push(t); return inst.canvas; },
+    (_file, w, h, ab, an) => ({
+      canvas: { width: w, height: h }, artboardName: ab, animationName: an, mediaId: null, selKey: "",
+    }),
+    (inst) => destroyed.push(inst),
+    async () => {},
+    async () => { loadCount++; },
+    (_ctx, src, sw, sh) => { drawCalls.push({ src, sw, sh }); return true; },
+    () => { scrubbed++; },
+    () => { woke++; },
+    () => 30, (t) => String(t), (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+  );
+
+  // Unprobed Rive falls back to 5s like image/svg
+  assert.equal(api.sourceDur(), 5);
+  m.duration = 2.4;
+  assert.equal(api.sourceDur(), 2.4);
+
+  // First draw kicks off building the Source Rive instance for the default artboard/animation
+  api.drawSourceFrame();
+  assert.equal(drawCalls.length, 0);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(runtime.sourceRive);
+  assert.equal(runtime.sourceRive.artboardName, "Main");
+  assert.equal(runtime.sourceRive.animationName, "Intro");
+  assert.equal(scrubbed, 1);
+  assert.equal(woke, 1);
+
+  // Next draw paints the Rive canvas with file data defaults at state.source.time
+  api.drawSourceFrame();
+  assert.equal(drawCalls.length, 1);
+  assert.equal(drawCalls[0].sw, 800);
+  assert.equal(drawCalls[0].sh, 450);
+  assert.deepEqual(bound.at(-1), { text: "FILE", live: true });
+  assert.equal(seeked.at(-1), 0.4);
+
+  // Switching to a timeline clip of the same media uses its artboard, animation, and merged data
+  state.source.fromClipId = c.id;
+  const spec = api.sourceRiveSpec(m);
+  assert.equal(spec.artboard, "Alt");
+  assert.equal(spec.animation, "Spin");
+  assert.deepEqual(spec.data, { text: "CLIP", live: true });
+  api.drawSourceFrame();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(runtime.sourceRive.artboardName, "Alt");
+  assert.equal(runtime.sourceRive.animationName, "Spin");
+  assert.equal(destroyed.length, 1);
+  api.drawSourceFrame();
+  assert.equal(drawCalls.length, 2);
+  assert.equal(drawCalls[1].sw, 400);
+  assert.equal(drawCalls[1].sh, 400);
+  assert.deepEqual(bound.at(-1), { text: "CLIP", live: true });
+
+  // Failed load does not retry every frame until cleared
+  runtime.mediaAux.set("m_r1", { riveFile: null, riveCatalog: null });
+  api.releaseSourceRive();
+  runtime.sourceRiveFailed = api.sourceRiveSpec(m).selKey;
+  assert.equal(api.getSourceRiveCanvas(m, 0), null);
+  assert.equal(loadCount, 0);
+  assert.ok(fakeCanvas);
+});

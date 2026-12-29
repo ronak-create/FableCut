@@ -860,6 +860,10 @@ const runtime = {
   sourceHoldOk: false,
   sourceSeekPending: null, // coalesced scrub target (sec) while a seek is in flight
   sourceSeekBusy: false,
+  sourceRive: null,     // dedicated Rive instance for Source monitor
+  sourceRivePending: null, // selKey of an in-flight Source Rive build
+  sourceRiveFailed: null, // selKey that failed to load (cleared on reload/media switch)
+  sourceRiveGen: 0,
 };
 
 /* ── DOM ───────────────────────────────────────────────────────────────── */
@@ -1667,6 +1671,7 @@ function applyProject(data, opts = {}) {
     releaseClipEl(id);
   for (const inst of runtime.riveInst.values()) destroyRiveInst(inst);
   runtime.riveInst.clear();
+  releaseSourceRive();
   pruneRiveMedia();
   if (runtime.audio) syncAudioGraphTracks();
   // Drop Source if its media vanished from the new document
@@ -8447,7 +8452,7 @@ function sourceMedia() { return state.source.mediaId ? getMedia(state.source.med
 function sourceDur() {
   const m = sourceMedia();
   if (!m) return 0;
-  if (m.kind === "image" || m.kind === "svg") return Math.max(m.duration || 5, 0.1);
+  if (m.kind === "image" || m.kind === "svg" || m.kind === "rive") return Math.max(m.duration || 5, 0.1);
   return Math.max(+m.duration || 0, 0);
 }
 function persistSourceMarks() {
@@ -8460,6 +8465,7 @@ function clearSource() {
   if (state.source.mediaId) runtime.sourceMarks.delete(state.source.mediaId);
   pauseSource();
   releaseSourceEl();
+  releaseSourceRive();
   state.source.mediaId = null;
   state.source.fromClipId = null;
   state.source.in = state.source.out = null;
@@ -8481,11 +8487,17 @@ function restoreSourceAfterReload() {
   }
   pauseSource(); // adopt the decoded playhead before the element goes away
   releaseSourceEl(); // force rebuild against possibly new src
+  releaseSourceRive();
   const el = ensureSourceEl(m);
   if (el) {
     const seek = () => seekSourceEl(state.source.time);
     if (el.readyState >= 1) seek();
     else el.addEventListener("loadedmetadata", seek, { once: true });
+  }
+  if (m.kind === "rive") {
+    ensureSourceRive(m).then((built) => {
+      if (built && state.source.mediaId === m.id) { updateSourceScrub(); lastDrawKey = ""; noteActivity(); }
+    }).catch(() => {});
   }
   syncMonitorModeUI();
 }
@@ -8817,7 +8829,7 @@ function loadSourceFromMedia(m, opts = {}) {
     state.source.in = null;
     state.source.out = null;
   }
-  const dur = Math.max(+m.duration || (m.kind === "image" || m.kind === "svg" ? 5 : 0), 0);
+  const dur = Math.max(+m.duration || (m.kind === "image" || m.kind === "svg" || m.kind === "rive" ? 5 : 0), 0);
   // Re-opening the same media without an explicit time keeps the Source playhead.
   let t;
   if (opts.time != null) t = +opts.time;
@@ -8826,11 +8838,18 @@ function loadSourceFromMedia(m, opts = {}) {
   else t = 0;
   state.source.time = clamp(t, 0, Math.max(dur, 0));
   ensureSourceEl(m);
+  if (m.kind !== "rive" || prevId !== m.id) releaseSourceRive();
+  else runtime.sourceRiveFailed = null;
   if (m.kind === "image") {
     const aux = runtime.mediaAux.get(m.id);
     if (!aux?.img) loadMediaMetadata(m).catch(() => {});
   }
   if (m.kind === "svg") loadSvgMedia(m).catch(() => {});
+  if (m.kind === "rive") {
+    ensureSourceRive(m).then((built) => {
+      if (built && state.source.mediaId === m.id) { updateSourceScrub(); lastDrawKey = ""; noteActivity(); }
+    }).catch(() => {});
+  }
   setMonitorMode("source");
   updateSourceScrub();
   // Seek decode head once loaded (coalesced — hold frame covers the blank)
@@ -9082,6 +9101,79 @@ function getSourceSvgImage(m, t) {
   }
   return aux.lastImg || null;
 }
+function releaseSourceRive() {
+  if (runtime.sourceRive) {
+    destroyRiveInst(runtime.sourceRive);
+    runtime.sourceRive = null;
+  }
+  runtime.sourceRivePending = null;
+  runtime.sourceRiveFailed = null;
+  runtime.sourceRiveGen++;
+}
+function sourceRiveSpec(m) {
+  const c = state.source.fromClipId ? getClip(state.source.fromClipId) : null;
+  const useClip = c && c.kind === "rive" && c.mediaId === m.id;
+  const artboard = useClip ? (c.props?.riveArtboard || "") : "";
+  const animation = useClip ? (c.props?.riveAnimation || "") : "";
+  const data = useClip ? { ...(m.riveData || {}), ...(c.props?.riveData || {}) } : (m.riveData || {});
+  const sel = riveResolveSelection(runtime.mediaAux.get(m.id)?.riveCatalog, artboard, animation);
+  const selKey = riveSelectionKey(m.id, sel.artboard?.name || artboard, sel.animation?.name || animation);
+  return { artboard, animation, data, sel, selKey };
+}
+async function ensureSourceRive(m) {
+  if (!m || m.kind !== "rive") return null;
+  const spec = sourceRiveSpec(m);
+  const cur = runtime.sourceRive;
+  if (cur && cur.mediaId === m.id && cur.selKey === spec.selKey) return cur;
+  if (runtime.sourceRivePending === spec.selKey) return null;
+  const gen = ++runtime.sourceRiveGen;
+  runtime.sourceRivePending = spec.selKey;
+  try {
+    await ensureRive();
+    if (riveRt.failed || !riveRt.rive || gen !== runtime.sourceRiveGen) return null;
+    if (!runtime.mediaAux.get(m.id)?.riveFile) {
+      await loadRiveMedia(m);
+    }
+    if (gen !== runtime.sourceRiveGen || state.source.mediaId !== m.id) return null;
+    const aux = runtime.mediaAux.get(m.id);
+    const file = aux?.riveFile;
+    if (!file) { runtime.sourceRiveFailed = spec.selKey; return null; }
+    const fresh = sourceRiveSpec(m);
+    const w = Math.min(2048, fresh.sel.artboard?.width || m.width || 500);
+    const h = Math.min(2048, fresh.sel.artboard?.height || m.height || 500);
+    const next = makeRiveInst(file, w, h, fresh.sel.artboard?.name || "", fresh.sel.animation?.name || "");
+    next.mediaId = m.id;
+    next.selKey = riveSelectionKey(m.id, next.artboardName, next.animationName);
+    if (gen !== runtime.sourceRiveGen || state.source.mediaId !== m.id) {
+      destroyRiveInst(next);
+      return null;
+    }
+    if (runtime.sourceRive) destroyRiveInst(runtime.sourceRive);
+    runtime.sourceRive = next;
+    runtime.sourceRiveFailed = null;
+    return next;
+  } catch {
+    if (gen === runtime.sourceRiveGen) runtime.sourceRiveFailed = spec.selKey;
+    return null;
+  } finally {
+    if (gen === runtime.sourceRiveGen) runtime.sourceRivePending = null;
+  }
+}
+function getSourceRiveCanvas(m, t) {
+  const spec = sourceRiveSpec(m);
+  const inst = runtime.sourceRive;
+  if (!inst || inst.mediaId !== m.id || inst.selKey !== spec.selKey) {
+    if (runtime.sourceRiveFailed === spec.selKey) return null;
+    ensureSourceRive(m).then((built) => {
+      if (built && state.source.mediaId === m.id) { updateSourceScrub(); lastDrawKey = ""; noteActivity(); }
+    }).catch(() => {});
+    return null;
+  }
+  const aux = runtime.mediaAux.get(m.id);
+  const fields = riveBindFieldsForArtboard(aux?.riveCatalog, spec.artboard);
+  applyRiveBindData(inst, spec.data, fields);
+  return seekAndPaintRive(inst, t, projectFps());
+}
 function drawSourceFrame() {
   const W = els.preview.width, H = els.preview.height;
   ctx2d.setTransform(1, 0, 0, 1, 0, 0);
@@ -9110,6 +9202,9 @@ function drawSourceFrame() {
   } else if (m.kind === "svg") {
     const img = getSourceSvgImage(m, t);
     if (img) drawSourceContain(ctx2d, img, img.naturalWidth || m.width || W, img.naturalHeight || m.height || H, W, H);
+  } else if (m.kind === "rive") {
+    const cv = getSourceRiveCanvas(m, t);
+    if (cv) drawSourceContain(ctx2d, cv, cv.width || m.width || W, cv.height || m.height || H, W, H);
   } else if (m.kind === "audio") {
     ctx2d.fillStyle = "#1a1a22";
     ctx2d.fillRect(0, 0, W, H);
@@ -12852,6 +12947,12 @@ async function loadRiveMedia(m) {
   for (const [id, inst] of runtime.riveInst) {
     if (inst.mediaId === m.id) { destroyRiveInst(inst); runtime.riveInst.delete(id); }
   }
+  if (runtime.sourceRive?.mediaId === m.id) {
+    destroyRiveInst(runtime.sourceRive);
+    runtime.sourceRive = null;
+  }
+  if (runtime.sourceRiveFailed && runtime.sourceRiveFailed.startsWith(m.id + "\0"))
+    runtime.sourceRiveFailed = null;
   const aux = runtime.mediaAux.get(m.id) || {};
   if (aux.riveFile && aux.riveFile !== file) riveDelete(aux.riveFile);
   aux.riveFile = file;
