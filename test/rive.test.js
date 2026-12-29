@@ -538,6 +538,42 @@ test("stale loadRiveMedia completion after projectGen change releases file and l
   assert.equal(media.duration, 1);
 });
 
+test("loadRiveMedia loads and generates thumbnail during import before media is pushed to project.media", async () => {
+  const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
+  let thumbs = 0;
+  const media = { id: "m_new", kind: "rive", src: "/media/fresh.riv" };
+  const runtime = {
+    projectGen: 1,
+    mediaAux: new Map(), riveInst: new Map(), rivePending: new Map(),
+    sourceRive: null, sourceRiveFailed: null,
+  };
+  const api = new Function(
+    "runtime", "state", "project", "riveRt", "lastDrawKey",
+    "ensureRive", "fetch", "riveDelete", "riveCatalogFromFile", "riveResolveSelection",
+    "riveClipSelKey", "riveSelectionKey", "riveNotifyFallback", "destroyRiveInst",
+    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "anyClip", "renderInspector", "riveCanvasSize",
+    "noteActivity", "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
+    "mediaTimeAt", "projectFps",
+    `${code}\nreturn { loadRiveMedia };`
+  )(
+    runtime, { dirtyTimeline: false, selId: null, libSelSrc: null }, { clips: [] },
+    { rive: { load: async () => ({ id: "loaded" }) }, failed: false }, "k",
+    async () => {},
+    async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }),
+    () => {}, () => CAT, riveResolveSelection, () => "", riveSelectionKey, () => {}, () => {}, () => null,
+    async () => { thumbs++; },
+    () => undefined, // not in project.media yet (importFiles flow)
+    () => null, () => null, () => {}, riveCanvasSize, () => {}, () => [], () => {}, () => null, () => 0, () => 30,
+  );
+
+  await api.loadRiveMedia(media);
+  assert.equal(media.width, 800);
+  assert.equal(media.height, 450);
+  assert.equal(media.duration, 1.2);
+  assert.ok(runtime.mediaAux.get(media.id)?.riveFile);
+  assert.equal(thumbs, 1);
+});
+
 test("every glyph() icon in app.js has a matching .gx-* SVG mask in compact.css", () => {
   const m = SRC.match(/const GLYPHS = \{([^}]+)\};/);
   assert.ok(m, "GLYPHS found in app.js");

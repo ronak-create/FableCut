@@ -12976,7 +12976,12 @@ function loadRiveMedia(m) {
   if (!aux) { aux = {}; runtime.mediaAux.set(m.id, aux); }
   if (aux.riveLoading && aux.riveLoadingSrc === src && aux.riveLoadingGen === gen) return aux.riveLoading;
   if (aux.riveFailedSrc === src) return Promise.reject(new Error("rive load failed"));
-  const isStale = () => gen !== runtime.projectGen || getMedia(m.id)?.src !== src;
+  const hadEntry = !!getMedia(m.id);
+  const isStale = () => {
+    if (gen !== runtime.projectGen) return true;
+    const cur = getMedia(m.id);
+    return hadEntry ? (!cur || cur.src !== src) : (cur ? cur.src !== src : m.src !== src);
+  };
   const p = (async () => {
     await ensureRive();
     if (isStale()) return;
