@@ -266,3 +266,44 @@ test("every tool respects the tightest linked partner's source", () => {
   near(w.slideClip(w.byId("Y"), -5), -1, "sliding left is limited by the 2× stem after it");
   near(w.byId("z").in, 0);
 });
+
+test("Rive clips move source in on ripple head, roll, and slip, without capping tail to media.duration", () => {
+  const riveWorld = () => world({
+    media: [{ id: "mr", kind: "rive", duration: 2 }],
+    clips: [
+      clip("A", "V3", 0, 3),
+      clip("R", "V3", 3, 4, { kind: "rive", mediaId: "mr", in: 1, props: { speed: 2 } }),
+      clip("C", "V3", 7, 2),
+    ],
+  });
+
+  // Ripple head advances in by d * speed and clamps pulling back at in = 0
+  let w = riveWorld();
+  near(w.rippleTrim(w.byId("R"), "in", 0.5), 0.5);
+  near(w.byId("R").in, 2, "ripple head advances Rive in by delta * speed");
+  near(w.byId("R").duration, 3.5);
+  near(w.rippleTrim(w.byId("R"), "in", -5), -1, "head pull stops at in = 0");
+  near(w.byId("R").in, 0);
+
+  // Roll edit moves Rive in by d * speed when moving the cut
+  w = riveWorld();
+  near(w.rollEdit(w.byId("A"), "out", 0.5), 0.5);
+  near(w.byId("R").start, 3.5);
+  near(w.byId("R").in, 2, "roll advances Rive in by delta * speed");
+  near(w.byId("R").duration, 3.5);
+
+  // Tail ripple extends freely past media.duration (loops wrap, one-shots hold)
+  w = riveWorld();
+  near(w.rippleTrim(w.byId("R"), "out", 3), 3);
+  near(w.byId("R").duration, 7);
+
+  // Slip moves Rive in and stops at source 0
+  w = riveWorld();
+  near(w.slipClip(w.byId("R"), -0.5), -0.5);
+  near(w.byId("R").in, 2);
+  near(w.slipClip(w.byId("R"), 10), 1, "slip stops at in = 0");
+  near(w.byId("R").in, 0);
+
+  // hasSourceTime includes rive
+  assert.equal(require("../edit-ops").hasSourceTime(w.byId("R")), true);
+});

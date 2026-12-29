@@ -6771,7 +6771,7 @@ function startClipGesture(e, c, mode, collapseOnClick) {
     } else { // trim-r
       let ne = snapTime(orig.start + orig.duration + dt, groupIds);
       let maxDur = 1e6;
-      const srcLen = c.kind === "comp" ? (getComp(c.compId) || {}).duration : media?.duration;
+      const srcLen = c.kind === "comp" ? (getComp(c.compId) || {}).duration : c.kind === "rive" ? 0 : media?.duration;
       if (FableCutEdit.hasSourceTime(c) && srcLen)
         maxDur = Math.max(MIN_DUR, (srcLen - orig.in) / clipSpeed(c));
       c.duration = clamp(ne - orig.start, MIN_DUR, maxDur);
