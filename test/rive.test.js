@@ -402,3 +402,86 @@ test("Rive data binding flushes artboard.advance(0) before anim.apply on first f
   seekRiveInst(inst, 2 / 30);
   assert.deepEqual(ops, ["write:text=UPDATED", "advance:0", "apply:1", "advance:0"]);
 });
+
+test("failed or in-flight .riv load is not re-fetched on every redraw, and retries on new src", async () => {
+  const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
+  let fetches = 0;
+  let resolveFetch = null;
+  let failNext = true;
+  const media = { id: "m_bad", kind: "rive", src: "/media/bad.riv", width: 0, height: 0, duration: null };
+  const clip = { id: "c_bad", kind: "rive", mediaId: "m_bad", props: {} };
+  const runtime = {
+    mediaAux: new Map(), riveInst: new Map(),
+    sourceRive: null, sourceRiveFailed: null,
+  };
+  const state = { dirtyTimeline: false, selId: null, libSelSrc: null };
+  const project = { clips: [clip] };
+  const api = new Function(
+    "runtime", "state", "project", "riveRt", "lastDrawKey",
+    "ensureRive", "fetch", "riveDelete", "riveCatalogFromFile", "riveResolveSelection",
+    "riveClipSelKey", "riveSelectionKey", "riveNotifyFallback", "destroyRiveInst",
+    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "renderInspector",
+    "noteActivity", "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
+    "mediaTimeAt", "projectFps",
+    `${code}\nreturn { riveMediaFailed, loadRiveMedia, ensureRiveClip, getRiveCanvas };`
+  )(
+    runtime, state, project, { rive: { load: async () => ({}) }, failed: false }, "k",
+    async () => {},
+    () => {
+      fetches++;
+      return new Promise((res) => {
+        resolveFetch = () => res(failNext
+          ? { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) }
+          : { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) });
+      });
+    },
+    () => {},
+    () => CAT,
+    riveResolveSelection,
+    () => "m_bad\0Main\0Intro",
+    riveSelectionKey,
+    () => {},
+    () => {},
+    () => ({ canvas: { width: 800, height: 450 }, artboardName: "Main", animationName: "Intro" }),
+    async () => {},
+    (id) => (id === media.id ? media : null),
+    () => null,
+    () => {},
+    () => {},
+    () => [],
+    () => {},
+    () => null,
+    () => 0,
+    () => 30,
+  );
+
+  // Concurrent redraws while fetch is in flight share one request
+  assert.equal(api.getRiveCanvas(clip, 0), null);
+  assert.equal(api.getRiveCanvas(clip, 0), null);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(fetches, 1);
+
+  resolveFetch();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(api.riveMediaFailed(media), true);
+
+  // Subsequent redraws do not re-fetch the failed src
+  assert.equal(api.getRiveCanvas(clip, 0), null);
+  assert.equal(api.getRiveCanvas(clip, 1), null);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(fetches, 1);
+
+  // Relinking to a new src retries cleanly and succeeds
+  failNext = false;
+  media.src = "/media/good.riv";
+  assert.equal(api.riveMediaFailed(media), false);
+  assert.equal(api.getRiveCanvas(clip, 0), null);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(fetches, 2);
+  resolveFetch();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(api.riveMediaFailed(media), false);
+  assert.ok(runtime.riveInst.has(clip.id));
+});
