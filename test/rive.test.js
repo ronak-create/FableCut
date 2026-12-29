@@ -705,6 +705,27 @@ test("pruneRiveInsts keeps flattened composition clip instances", () => {
   assert.deepEqual([...runtime.riveInst.keys()], ["c_top", "c_comp~r1"]);
 });
 
+test("applyDefaultRiveSelection resolves artboard, animation, and duration together", () => {
+  const code = slice("function applyDefaultRiveSelection(", "function riveNotifyFallback(");
+  const runtime = { mediaAux: new Map([["m1", { riveCatalog: CAT }]]) };
+  const applyDefaultRiveSelection = new Function(
+    "runtime", "riveResolveSelection",
+    `${code}\nreturn applyDefaultRiveSelection;`
+  )(runtime, riveResolveSelection);
+
+  const c1 = { duration: 5, props: {} };
+  applyDefaultRiveSelection(c1, { id: "m1" }, "Alt");
+  assert.equal(c1.props.riveArtboard, "Alt");
+  assert.equal(c1.props.riveAnimation, "Spin");
+  assert.equal(c1.duration, 0.8);
+
+  const c2 = { duration: 5, props: {} };
+  applyDefaultRiveSelection(c2, { id: "m1" }, "Missing");
+  assert.equal(c2.props.riveArtboard, "Main");
+  assert.equal(c2.props.riveAnimation, "Intro");
+  assert.equal(c2.duration, 1.2);
+});
+
 test("ensureRiveClip shares pending init, preserves existing valid instance, and skips deleted clips", async () => {
   const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
   let resolveRt = null;

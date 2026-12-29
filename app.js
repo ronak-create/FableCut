@@ -4834,9 +4834,8 @@ function addClipFromMedia(m, trackId, at) {
     props: { ...DEFAULT_PROPS },
   };
   if (kind === "rive") {
-    applyDefaultRiveSelection(c, m);
-    if (state.libSelSrc === m.src && state.libRiveArtboard)
-      c.props.riveArtboard = state.libRiveArtboard;
+    const ab = state.libSelSrc === m.src && state.libRiveArtboard ? state.libRiveArtboard : "";
+    applyDefaultRiveSelection(c, m, ab);
     if (m.riveData && typeof m.riveData === "object" && Object.keys(m.riveData).length)
       c.props.riveData = { ...m.riveData };
   }
@@ -12933,8 +12932,8 @@ function makeRiveInst(file, w, h, artboardName, animationName) {
   bindRiveViewModel(inst, file);
   return inst;
 }
-function applyDefaultRiveSelection(c, m) {
-  const sel = riveResolveSelection(runtime.mediaAux.get(m.id)?.riveCatalog, "", "");
+function applyDefaultRiveSelection(c, m, artboardName = "") {
+  const sel = riveResolveSelection(runtime.mediaAux.get(m.id)?.riveCatalog, artboardName, "");
   if (sel.artboard) c.props.riveArtboard = sel.artboard.name;
   if (sel.animation) {
     c.props.riveAnimation = sel.animation.name;
