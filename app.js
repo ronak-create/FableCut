@@ -12941,7 +12941,7 @@ function pruneRiveMedia() {
     if (!aux) continue;
     riveDelete(aux.riveFile);
     aux.riveFile = aux.riveCatalog = null;
-    aux.riveFailedSrc = aux.riveLoading = aux.riveLoadingSrc = null;
+    aux.riveFailedSrc = aux.riveLoading = aux.riveLoadingSrc = aux.riveLoadingGen = null;
   }
 }
 function riveClipSelKey(c) {
@@ -12955,20 +12955,25 @@ function riveMediaFailed(m) {
 }
 function loadRiveMedia(m) {
   if (!m) return Promise.reject(new Error("rive media"));
+  const gen = runtime.projectGen;
+  const src = m.src;
   let aux = runtime.mediaAux.get(m.id);
   if (!aux) { aux = {}; runtime.mediaAux.set(m.id, aux); }
-  if (aux.riveLoading && aux.riveLoadingSrc === m.src) return aux.riveLoading;
-  if (aux.riveFailedSrc === m.src) return Promise.reject(new Error("rive load failed"));
-  const src = m.src;
+  if (aux.riveLoading && aux.riveLoadingSrc === src && aux.riveLoadingGen === gen) return aux.riveLoading;
+  if (aux.riveFailedSrc === src) return Promise.reject(new Error("rive load failed"));
+  const isStale = () => gen !== runtime.projectGen || getMedia(m.id)?.src !== src;
   const p = (async () => {
     await ensureRive();
+    if (isStale()) return;
     if (riveRt.failed || !riveRt.rive) throw new Error("rive runtime");
     const res = await fetch(src);
+    if (isStale()) return;
     if (!res.ok) throw new Error(`rive fetch ${res.status}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
+    if (isStale()) return;
     const file = await riveRt.rive.load(bytes);
     if (!file) throw new Error("rive load");
-    if (getMedia(m.id)?.src !== src) { riveDelete(file); return; }
+    if (isStale()) { riveDelete(file); return; }
     const catalog = riveCatalogFromFile(file);
     const def = riveResolveSelection(catalog, "", "");
     if (def.artboard) { m.width = def.artboard.width; m.height = def.artboard.height; }
@@ -12996,11 +13001,11 @@ function loadRiveMedia(m) {
     grabRiveThumb(m).catch(() => { });
     state.dirtyTimeline = true; lastDrawKey = ""; noteActivity();
     const sel = getClip(state.selId);
-    if ((sel && sel.kind === "rive" && sel.mediaId === m.id) || state.libSelSrc === m.src)
+    if ((sel && sel.kind === "rive" && sel.mediaId === m.id) || state.libSelSrc === src)
       renderInspector();
   })().catch((err) => {
     const cur = runtime.mediaAux.get(m.id);
-    if (cur && cur.riveLoadingSrc === src && !riveRt.failed && getMedia(m.id)?.src === src) {
+    if (cur && cur.riveLoadingGen === gen && cur.riveLoadingSrc === src && !riveRt.failed && !isStale()) {
       cur.riveFailedSrc = src;
       const sel = getClip(state.selId);
       if ((sel && sel.kind === "rive" && sel.mediaId === m.id) || state.libSelSrc === src)
@@ -13009,18 +13014,21 @@ function loadRiveMedia(m) {
     throw err;
   }).finally(() => {
     const cur = runtime.mediaAux.get(m.id);
-    if (cur && cur.riveLoadingSrc === src) {
+    if (cur && cur.riveLoadingGen === gen && cur.riveLoadingSrc === src) {
       cur.riveLoading = null;
       cur.riveLoadingSrc = null;
+      cur.riveLoadingGen = null;
     }
   });
   aux.riveLoading = p;
   aux.riveLoadingSrc = src;
+  aux.riveLoadingGen = gen;
   return p;
 }
 async function ensureRiveClip(c) {
+  const gen = runtime.projectGen;
   await ensureRive();
-  if (riveRt.failed || !riveRt.rive) return null;
+  if (gen !== runtime.projectGen || riveRt.failed || !riveRt.rive) return null;
   const want = riveClipSelKey(c);
   let inst = runtime.riveInst.get(c.id);
   if (inst && (inst.mediaId !== c.mediaId || inst.selKey !== want)) {
@@ -13035,6 +13043,7 @@ async function ensureRiveClip(c) {
     if (riveMediaFailed(m)) return null;
     try { await loadRiveMedia(m); } catch { return null; }
   }
+  if (gen !== runtime.projectGen) return null;
   const aux = runtime.mediaAux.get(m.id);
   const file = aux?.riveFile;
   if (!file) return null;
