@@ -12830,6 +12830,11 @@ function applyRiveBindData(inst, data, properties) {
   };
   for (const [path, value] of Object.entries(resolved))
     riveWriteBind(inst.vmi, path, typeOf(path), value);
+  const sig = JSON.stringify(resolved);
+  if (sig !== inst.bindSig) {
+    inst.bindSig = sig;
+    inst.bindDirty = true;
+  }
 }
 function bindRiveViewModel(inst, file) {
   if (!inst || !inst.artboard || !file) return;
@@ -12846,9 +12851,15 @@ function bindRiveViewModel(inst, file) {
   try { inst.artboard.bindViewModelInstance(vmi); } catch { }
   inst.vm = vm;
   inst.vmi = vmi;
+  inst.bindSig = null;
+  inst.bindDirty = true;
 }
 function seekRiveInst(inst, t) {
   if (!inst.artboard) return;
+  if (inst.bindDirty) {
+    inst.artboard.advance(0);
+    inst.bindDirty = false;
+  }
   if (inst.anim) {
     const d = inst.animDuration || inst.anim.duration || 1;
     const loop = inst.animLoop ?? (inst.anim.loopValue | 0);

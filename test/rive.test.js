@@ -351,3 +351,54 @@ test("Source monitor renders Rive media with clip overrides and fallback duratio
   assert.equal(loadCount, 0);
   assert.ok(fakeCanvas);
 });
+
+test("Rive data binding flushes artboard.advance(0) before anim.apply on first frame and data changes", () => {
+  const code = slice("function riveWriteBind(", "function paintRiveInst(");
+  const { applyRiveBindData, bindRiveViewModel, seekRiveInst } = new Function(
+    "riveNormalizeBindType", "riveGuessBindType", "riveColorFromValue",
+    "riveResolvedBindData", "riveMapAnimTime", "riveDelete",
+    `${code}\nreturn { applyRiveBindData, bindRiveViewModel, seekRiveInst };`
+  )(riveNormalizeBindType, riveGuessBindType, riveColorFromValue, riveResolvedBindData, riveMapAnimTime, () => {});
+
+  const ops = [];
+  const makeProp = (name) => ({
+    _v: "",
+    get value() { return this._v; },
+    set value(v) { this._v = v; ops.push(`write:${name}=${v}`); },
+  });
+  const props = { text: makeProp("text") };
+  const vmi = { string: (k) => props[k] || null };
+  const vm = { defaultInstance: () => vmi };
+  const file = { defaultArtboardViewModel: () => vm };
+  const inst = {
+    artboard: {
+      bindViewModelInstance: () => ops.push("bind"),
+      advance: (dt) => ops.push(`advance:${dt}`),
+    },
+    anim: {
+      time: 0, duration: 2, loopValue: 0,
+      apply: (mix) => ops.push(`apply:${mix}`),
+    },
+    animDuration: 2, animLoop: 0,
+  };
+  const fields = [{ path: "text", name: "text", type: "string", value: "DEFAULT" }];
+
+  bindRiveViewModel(inst, file);
+  assert.equal(inst.bindDirty, true);
+  applyRiveBindData(inst, { text: "LIVE" }, fields);
+  seekRiveInst(inst, 0);
+  assert.deepEqual(ops, ["bind", "write:text=LIVE", "advance:0", "apply:1", "advance:0"]);
+  assert.equal(inst.bindDirty, false);
+
+  // Steady-state next frame with identical data: no extra pre-apply advance(0)
+  ops.length = 0;
+  applyRiveBindData(inst, { text: "LIVE" }, fields);
+  seekRiveInst(inst, 1 / 30);
+  assert.deepEqual(ops, ["write:text=LIVE", "apply:1", "advance:0"]);
+
+  // Changing data marks dirty and flushes advance(0) before apply(1) again
+  ops.length = 0;
+  applyRiveBindData(inst, { text: "UPDATED" }, fields);
+  seekRiveInst(inst, 2 / 30);
+  assert.deepEqual(ops, ["write:text=UPDATED", "advance:0", "apply:1", "advance:0"]);
+});
