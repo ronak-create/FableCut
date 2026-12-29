@@ -858,3 +858,74 @@ test("insert and overwrite preserve source in offset for Rive while still requir
   assert.equal(d2.clips[0].in, 1.25);
   assert.equal(d2.clips[0].duration, 4);
 });
+
+test("grabRiveThumb tries mid-animation if frame 0 is blank and skips saving an empty thumb", async () => {
+  const code = slice("async function grabRiveThumb(", "/* ═════════════ AI BACKGROUND REMOVAL");
+  const sought = [];
+  let renderAlpha = 0;
+  let renders = 0;
+  const media = { id: "m_t", kind: "rive", src: "/media/intro.riv" };
+  const runtime = {
+    projectGen: 1,
+    mediaAux: new Map([["m_t", { riveFile: {}, riveCatalog: CAT }]]),
+  };
+  const grab = new Function(
+    "runtime", "riveRt", "ensureRive", "getMedia", "riveResolveSelection",
+    "makeRiveInst", "seekAndPaintRive", "destroyRiveInst", "document", "renderBin", "state",
+    `${code}\nreturn grabRiveThumb;`
+  )(
+    runtime, { rive: {} }, async () => {}, (id) => (id === media.id ? media : null),
+    riveResolveSelection,
+    () => ({ canvas: {} }),
+    (_inst, t) => { sought.push(t); },
+    () => {},
+    {
+      createElement: () => ({
+        width: 0, height: 0,
+        getContext: () => ({
+          drawImage() {}, clearRect() {},
+          getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, renderAlpha]) }),
+        }),
+        toDataURL: () => "data:image/jpeg;base64,ok",
+      }),
+    },
+    () => { renders++; },
+    { dirtyTimeline: false },
+  );
+
+  // Completely blank at both t=0 and mid-animation: thumb stays unset so the icon remains visible
+  await grab(media);
+  assert.deepEqual(sought, [0, 0.6]);
+  assert.equal(runtime.mediaAux.get("m_t").thumb, undefined);
+  assert.equal(renders, 0);
+
+  // Blank at t=0, visible at mid-animation: saves the mid-animation thumb
+  sought.length = 0;
+  const grab2 = new Function(
+    "runtime", "riveRt", "ensureRive", "getMedia", "riveResolveSelection",
+    "makeRiveInst", "seekAndPaintRive", "destroyRiveInst", "document", "renderBin", "state",
+    `${code}\nreturn grabRiveThumb;`
+  )(
+    runtime, { rive: {} }, async () => {}, (id) => (id === media.id ? media : null),
+    riveResolveSelection,
+    () => ({ canvas: {} }),
+    (_inst, t) => { sought.push(t); renderAlpha = t > 0 ? 255 : 0; },
+    () => {},
+    {
+      createElement: () => ({
+        width: 0, height: 0,
+        getContext: () => ({
+          drawImage() {}, clearRect() {},
+          getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, renderAlpha]) }),
+        }),
+        toDataURL: () => "data:image/jpeg;base64,ok",
+      }),
+    },
+    () => { renders++; },
+    { dirtyTimeline: false },
+  );
+  await grab2(media);
+  assert.deepEqual(sought, [0, 0.6]);
+  assert.equal(runtime.mediaAux.get("m_t").thumb, "data:image/jpeg;base64,ok");
+  assert.equal(renders, 1);
+});

@@ -13127,17 +13127,35 @@ async function prepareRiveFrame(c) {
   await ensureRiveClip(c);
 }
 async function grabRiveThumb(m) {
+  const gen = runtime.projectGen, src = m.src;
   await ensureRive();
+  if (gen !== runtime.projectGen || (getMedia(m.id) || m).src !== src) return;
   const aux = runtime.mediaAux.get(m.id);
   const file = aux?.riveFile;
   if (!file || !riveRt.rive) return;
   const sel = riveResolveSelection(aux.riveCatalog, "", "");
   const inst = makeRiveInst(file, 160, 90, sel.artboard?.name || "", sel.animation?.name || "");
-  seekAndPaintRive(inst, 0, 30);
   const c = document.createElement("canvas");
   c.width = 160; c.height = 90;
-  c.getContext("2d").drawImage(inst.canvas, 0, 0, 160, 90);
+  const g = c.getContext("2d");
+  const hasInk = () => {
+    try {
+      const d = g.getImageData(0, 0, 160, 90).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
+    } catch { return true; }
+    return false;
+  };
+  seekAndPaintRive(inst, 0, 30);
+  g.drawImage(inst.canvas, 0, 0, 160, 90);
+  let ok = hasInk();
+  if (!ok && sel.animation?.duration > 0) {
+    g.clearRect(0, 0, 160, 90);
+    seekAndPaintRive(inst, sel.animation.duration * 0.5, 30);
+    g.drawImage(inst.canvas, 0, 0, 160, 90);
+    ok = hasInk();
+  }
   destroyRiveInst(inst);
+  if (!ok || gen !== runtime.projectGen || (getMedia(m.id) || m).src !== src) return;
   runtime.mediaAux.set(m.id, { ...(runtime.mediaAux.get(m.id) || {}), thumb: c.toDataURL("image/jpeg", 0.6) });
   renderBin(); state.dirtyTimeline = true;
 }
