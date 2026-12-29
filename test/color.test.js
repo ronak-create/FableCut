@@ -5,10 +5,11 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const C = require("../color.js");
-const { makeDataDir, readProject, seedProject, startServer, startMcp } = require("./helpers");
+const { ROOT, makeDataDir, readProject, seedProject, startServer, startMcp } = require("./helpers");
 
 const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: expected ${b}, got ${a}`);
 
@@ -346,4 +347,30 @@ test("setGradeLayer adds, merges, finds by name, removes — and setGrade replac
   assert.deepEqual(layers("c_a").map((l) => l.name), ["Sky"], "layers replaces the list");
   r = await patch({ op: "setGrade", id: "c_a", grade: { layers: null } });
   assert.equal(layers("c_a"), undefined);
+});
+
+test("Rive clips are accepted by setGrade, setGradeLayer, and isGradable", async (t) => {
+  const doc = seedProject({
+    media: [{ id: "m_r", name: "a.riv", kind: "rive", src: "/media/a.riv", duration: 3 }],
+    clips: [{ id: "c_r", mediaId: "m_r", kind: "rive", track: "V3", start: 0, in: 0, duration: 3 }],
+  });
+  const dir = makeDataDir(t, doc);
+  const mcp = startMcp(t, dir);
+  await mcp.request("initialize", { protocolVersion: "2025-11-25" });
+  const patch = (...ops) => mcp.callTool("fablecut_patch_project", { ops });
+  const clip = () => readProject(dir).clips.find((c) => c.id === "c_r");
+
+  let r = await patch({ op: "setGrade", id: "c_r", grade: { exposure: 0.4 } });
+  assert.equal(r.isError, false, r.text);
+  assert.deepEqual(clip().props.grade, { exposure: 0.4 });
+
+  r = await patch({ op: "setGradeLayer", id: "c_r", layer: "Glow", set: { saturation: 120 } });
+  assert.equal(r.isError, false, r.text);
+  assert.deepEqual(clip().props.grade.layers, [{ name: "Glow", saturation: 120 }]);
+
+  const appSrc = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+  const m = appSrc.match(/function isGradable\(c\)\s*\{[^}]+\}/);
+  assert.ok(m, "isGradable found in app.js");
+  const isGradable = new Function(`${m[0]}\nreturn isGradable;`)();
+  assert.equal(isGradable({ kind: "rive" }), true);
 });

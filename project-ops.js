@@ -557,7 +557,7 @@
           for (const id of ids) {
             const c = proj.clips.find((x) => x.id === id);
             if (!c) throw new Error("setGrade: no clip " + id);
-            if (!["video", "image", "svg", "adjust"].includes(c.kind)) throw new Error(`setGrade: ${id} is a ${c.kind} clip — grades go on video, image, svg or adjust clips`);
+            if (!["video", "image", "svg", "rive", "adjust"].includes(c.kind)) throw new Error(`setGrade: ${id} is a ${c.kind} clip — grades go on video, image, svg, rive or adjust clips`);
             refuseLocked("setGrade", lockReason(c), op);
             const cur = c.props?.grade;
             let base = op.replace ? null : cur;
@@ -581,7 +581,7 @@
           for (const id of ids) {
             const c = proj.clips.find((x) => x.id === id);
             if (!c) throw new Error("setGradeLayer: no clip " + id);
-            if (!["video", "image", "svg", "adjust"].includes(c.kind)) throw new Error(`setGradeLayer: ${id} is a ${c.kind} clip — grades go on video, image, svg or adjust clips`);
+            if (!["video", "image", "svg", "rive", "adjust"].includes(c.kind)) throw new Error(`setGradeLayer: ${id} is a ${c.kind} clip — grades go on video, image, svg, rive or adjust clips`);
             refuseLocked("setGradeLayer", lockReason(c), op);
             const layers = (c.props?.grade?.layers || []).map((l) => ({ ...l }));
             let i = byName ? layers.findIndex((l) => l.name === op.layer.trim()) : op.layer;

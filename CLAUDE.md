@@ -1107,7 +1107,7 @@ colour sits under **Animation**, and a note says its words follow the speech.
 
 ### Color
 
-A clip's color grade lives in `props.grade` on any video, image, svg or
+A clip's color grade lives in `props.grade` on any video, image, svg, rive or
 adjustment clip (an adjustment layer grades everything below it). It runs on
 the GPU (WebGL2; CPU fallback) **before** the clip is composited, in preview and
 export alike, so it comes before the Filter / color sliders and presets, which

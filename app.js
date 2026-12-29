@@ -22040,7 +22040,7 @@ try {
   if (Array.isArray(s) && s.length === 2 && s.every((k) => SCOPE_KINDS[k])) scopes.slots = s;
 } catch { }
 
-function isGradable(c) { return !!c && (c.kind === "video" || c.kind === "image" || c.kind === "svg" || c.kind === "adjust" || c.kind === "comp"); }
+function isGradable(c) { return !!c && (c.kind === "video" || c.kind === "image" || c.kind === "svg" || c.kind === "rive" || c.kind === "adjust" || c.kind === "comp"); }
 function setWorkspace(ws) {
   colorState.ws = ws === "color" ? "color" : "edit";
   $("app").classList.toggle("ws-color", colorState.ws === "color");
@@ -22088,7 +22088,7 @@ function renderColorPage(force = false) {
   if (!force && sig === colorState.sig) return;
   colorState.sig = sig;
   if (!isGradable(c)) {
-    root.innerHTML = `<div class="inspector-empty">Select a video, image or adjustment clip<br>to grade it.</div>`;
+    root.innerHTML = `<div class="inspector-empty">Select a video, image, SVG, Rive or adjustment clip<br>to grade it.</div>`;
     return;
   }
   const g = Color.fullGrade(targetGrade(c)), P = Color.GRADE_PARAMS, locked = isGroupLocked(c), allOn = c.props.grade?.on !== false;
