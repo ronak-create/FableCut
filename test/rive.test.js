@@ -485,3 +485,21 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
   assert.equal(api.riveMediaFailed(media), false);
   assert.ok(runtime.riveInst.has(clip.id));
 });
+
+test("every glyph() icon in app.js has a matching .gx-* SVG mask in compact.css", () => {
+  const m = SRC.match(/const GLYPHS = \{([^}]+)\};/);
+  assert.ok(m, "GLYPHS found in app.js");
+  const names = [...m[1].matchAll(/(\w+):/g)].map((x) => x[1]);
+  const css = fs.readFileSync(path.join(ROOT, "compact.css"), "utf8");
+  for (const name of names)
+    assert.match(css, new RegExp(`\\.gx-${name}\\b`), `missing .gx-${name} in compact.css`);
+});
+
+test("compact layout gives Rive clips the same toolbar as images and SVGs", () => {
+  const src = fs.readFileSync(path.join(ROOT, "compact.js"), "utf8");
+  const m = src.match(/const BARS = \{[\s\S]*?\};\s*const kindBar = [^\n]+;/);
+  assert.ok(m, "BARS and kindBar found in compact.js");
+  const kindBar = new Function(`${m[0]}\nreturn kindBar;`)();
+  assert.equal(kindBar({ kind: "rive" }), "image");
+  assert.equal(kindBar({ kind: "svg" }), "image");
+});
