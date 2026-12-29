@@ -9139,9 +9139,8 @@ async function ensureSourceRive(m) {
     const file = aux?.riveFile;
     if (!file) { runtime.sourceRiveFailed = spec.selKey; return null; }
     const fresh = sourceRiveSpec(m);
-    const w = Math.min(2048, fresh.sel.artboard?.width || m.width || 500);
-    const h = Math.min(2048, fresh.sel.artboard?.height || m.height || 500);
-    const next = makeRiveInst(file, w, h, fresh.sel.artboard?.name || "", fresh.sel.animation?.name || "");
+    const sz = riveCanvasSize(fresh.sel.artboard?.width || m.width || 500, fresh.sel.artboard?.height || m.height || 500);
+    const next = makeRiveInst(file, sz.w, sz.h, fresh.sel.artboard?.name || "", fresh.sel.animation?.name || "");
     next.mediaId = m.id;
     next.selKey = riveSelectionKey(m.id, next.artboardName, next.animationName);
     if (gen !== runtime.sourceRiveGen || state.source.mediaId !== m.id) {
@@ -12604,6 +12603,12 @@ function riveAnimDurationSeconds(def) {
   const fps = def.fps > 0 ? def.fps : 60;
   return def.duration / fps;
 }
+function riveCanvasSize(w, h) {
+  const rw = Math.max(1, w || 0);
+  const rh = Math.max(1, h || 0);
+  const s = Math.min(1, 2048 / rw, 2048 / rh);
+  return { w: Math.max(1, Math.round(rw * s)), h: Math.max(1, Math.round(rh * s)) };
+}
 const RIVE_CDN = "https://cdn.jsdelivr.net/npm/@rive-app/canvas-advanced@2.42.1";
 const riveRt = { rive: null, loading: null, failed: false };
 function riveWasmUrl(file) {
@@ -12898,8 +12903,9 @@ function makeRiveInst(file, w, h, artboardName, animationName) {
   if (!artboard) throw new Error("rive artboard");
   const size = riveArtboardSize(artboard);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.min(2048, w || size.w));
-  canvas.height = Math.max(1, Math.min(2048, h || size.h));
+  const capped = riveCanvasSize(w || size.w, h || size.h);
+  canvas.width = capped.w;
+  canvas.height = capped.h;
   const renderer = rive.makeRenderer(canvas);
   const inst = {
     canvas, renderer, artboard, anim: null, sm: null, smDef: null, lastT: 0,
@@ -13049,9 +13055,8 @@ async function ensureRiveClip(c) {
   if (!file) return null;
   const sel = riveResolveSelection(aux.riveCatalog, c.props?.riveArtboard, c.props?.riveAnimation);
   riveNotifyFallback(c, sel);
-  const w = Math.min(2048, sel.artboard?.width || m.width || 500);
-  const h = Math.min(2048, sel.artboard?.height || m.height || 500);
-  inst = makeRiveInst(file, w, h, sel.artboard?.name || "", sel.animation?.name || "");
+  const sz = riveCanvasSize(sel.artboard?.width || m.width || 500, sel.artboard?.height || m.height || 500);
+  inst = makeRiveInst(file, sz.w, sz.h, sel.artboard?.name || "", sel.animation?.name || "");
   inst.mediaId = m.id;
   inst.selKey = riveSelectionKey(m.id, inst.artboardName, inst.animationName);
   runtime.riveInst.set(c.id, inst);
