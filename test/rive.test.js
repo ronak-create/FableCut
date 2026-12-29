@@ -635,6 +635,59 @@ test("riveBindFieldsHtml labels library reset as file default and clip reset as 
   );
 });
 
+test("wireRiveBindInspector captures snapshot before edit, skips no-op focus, and passes it on reset", () => {
+  const code = slice("function wireRiveBindInspector(", "function renderLibraryRiveInspector(");
+  const makeEl = (dataset, type = "text", value = "OLD") => {
+    const listeners = {};
+    return {
+      dataset, type, value, checked: false,
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      emit: (ev, arg = {}) => (listeners[ev] || []).forEach((fn) => fn(arg)),
+    };
+  };
+  const input = makeEl({ rivePath: "text", riveType: "string" }, "text", "OLD");
+  const lab = makeEl({ riveReset: "text" });
+  const undo = [];
+  const changes = [];
+  const resets = [];
+  let mediaVal = "OLD";
+  const snapFn = () => JSON.stringify({ media: [{ id: "m1", riveData: { text: mediaVal } }] });
+
+  const wire = new Function(
+    "els", "pushUndo", "undoSnapshot",
+    `${code}\nreturn wireRiveBindInspector;`
+  )(
+    { inspector: { querySelectorAll: (sel) => (sel === "[data-rive-path]" ? [input] : [lab]) } },
+    (s) => undo.push(s),
+    () => '{"default":true}',
+  );
+
+  wire(
+    (_p, _t, v) => { mediaVal = v; changes.push(v); },
+    (p) => { mediaVal = "RESET"; resets.push(p); },
+    snapFn,
+  );
+
+  // Focusing alone records no undo step
+  input.emit("focus");
+  assert.equal(undo.length, 0);
+
+  // First input records the pre-edit media snapshot; second input does not push another
+  input.value = "A";
+  input.emit("input");
+  input.value = "AB";
+  input.emit("input");
+  assert.equal(undo.length, 1);
+  assert.equal(JSON.parse(undo[0]).media[0].riveData.text, "OLD");
+  assert.deepEqual(changes, ["A", "AB"]);
+
+  // Ctrl-click reset records current media snapshot before resetting
+  lab.emit("click", { ctrlKey: true, preventDefault() {} });
+  assert.equal(undo.length, 2);
+  assert.equal(JSON.parse(undo[1]).media[0].riveData.text, "AB");
+  assert.deepEqual(resets, ["text"]);
+});
+
 test("ensureRiveClip shares pending init, preserves existing valid instance, and skips deleted clips", async () => {
   const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
   let resolveRt = null;

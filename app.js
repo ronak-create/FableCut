@@ -7485,21 +7485,29 @@ function riveBindFieldsHtml(fields, data, loading, resetHint) {
   if (!fields.length) return "";
   return fields.map((f) => riveBindFieldRow(f, data && Object.hasOwn(data, f.path) ? data[f.path] : f.value, resetHint)).join("");
 }
-function wireRiveBindInspector(onChange, onReset) {
+function wireRiveBindInspector(onChange, onReset, snapshot = undoSnapshot) {
   els.inspector.querySelectorAll("[data-rive-path]").forEach((input) => {
     const path = input.dataset.rivePath;
     const type = input.dataset.riveType;
     const read = () => input.type === "checkbox" ? input.checked
       : input.type === "number" ? parseFloat(input.value)
         : input.value;
-    input.addEventListener("input", () => onChange(path, type, read()));
-    input.addEventListener("focus", () => pushUndo(), { once: true });
+    let snap = null;
+    let pushed = false;
+    input.addEventListener("focus", () => { snap = snapshot(); pushed = false; });
+    input.addEventListener("input", () => {
+      if (!pushed) {
+        pushUndo(snap ?? snapshot());
+        pushed = true;
+      }
+      onChange(path, type, read());
+    });
   });
   els.inspector.querySelectorAll("[data-rive-reset]").forEach((lab) => {
     lab.addEventListener("click", (e) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
-      pushUndo();
+      pushUndo(snapshot());
       onReset(lab.dataset.riveReset);
     });
   });
@@ -7548,7 +7556,7 @@ function renderLibraryRiveInspector(lite) {
     state.dirtyTimeline = true;
     scheduleSave();
     renderInspector();
-  });
+  }, () => JSON.stringify({ clips: project.clips, markers: project.markers || [], comps: project.comps || [], media: project.media }));
   renderKfGraphsPanel();
   return true;
 }
