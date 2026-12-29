@@ -43,7 +43,7 @@ const { denoiseFile, AMOUNT_IDS: DENOISE_AMOUNTS } = require("./denoise");
 
 const {
   APP_DIR, DATA_DIR, MEDIA_DIR, EXPORTS_DIR, ANALYSIS_DIR, LIBRARY_DIR,
-  PROJECT_FILE, LIBRARY_SUBDIRS, FRAMES_DIR, PROXIES_DIR, ensureDirs, readSaved, writeSaved,
+  PROJECT_FILE, LIBRARY_SUBDIRS, FRAMES_DIR, PROXIES_DIR, ensureDirs, readSaved, writeSaved, isLibraryAsset,
 } = require("./paths");
 const Templates = require("./templates");
 const Workflows = require("./workflows");
@@ -257,12 +257,6 @@ if (process.env.FABLECUT_NO_FS_WATCH !== "1") {
 /* ── Helpers ── */
 function safeName(name) {
   return name.replace(/[^\w.\- ()\[\]]+/g, "_").slice(0, 120) || "file";
-}
-/* Keep README / .gitkeep in the folders (git + humans) but out of the UI tabs. */
-function isLibraryAsset(name) {
-  if (!name || name.startsWith(".")) return false;
-  if (/^(readme|license|licenses)(\.|$)/i.test(name)) return false;
-  return true;
 }
 function sendJSON(res, code, obj) {
   const body = JSON.stringify(obj);

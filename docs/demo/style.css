@@ -2706,7 +2706,8 @@ body.track-size-s .clip .fade-grip {
   background: linear-gradient(180deg, #4c66ff33, #4c66ff11), #273575;
 }
 
-.clip.c-video .thumbs {
+.clip.c-video .thumbs,
+.clip.c-rive .thumbs {
   position: absolute;
   inset: 0;
   background-repeat: repeat-x;

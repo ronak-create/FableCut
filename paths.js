@@ -132,8 +132,28 @@ function writeSaved(kind, id, data) {
   return file;
 }
 
+/* Keep README / .gitkeep in the folders (git + humans) but out of the UI tabs and status counts. */
+function isLibraryAsset(name) {
+  if (!name || name.startsWith(".")) return false;
+  if (/^(readme|license|licenses)(\.(md|txt|rst|adoc|pdf|html?))?$/i.test(name)) return false;
+  return true;
+}
+function countLibraryAssets(dir) {
+  if (!fs.existsSync(dir)) return 0;
+  let n = 0;
+  for (const f of fs.readdirSync(dir)) {
+    const full = path.join(dir, f);
+    let st;
+    try { st = fs.statSync(full); } catch { continue; }
+    if (st.isDirectory()) n += countLibraryAssets(full);
+    else if (isLibraryAsset(f)) n++;
+  }
+  return n;
+}
+
 module.exports = {
   APP_DIR, DATA_DIR, SPLIT,
   MEDIA_DIR, EXPORTS_DIR, ANALYSIS_DIR, LIBRARY_DIR, PROJECT_FILE,
   LIBRARY_SUBDIRS, FRAMES_DIR, PROXIES_DIR, ensureDirs, readSaved, writeSaved,
+  isLibraryAsset, countLibraryAssets,
 };

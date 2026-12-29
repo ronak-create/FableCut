@@ -21,7 +21,7 @@ const { spawn, spawnSync } = require("child_process");
 const { loadEncodeProfiles, listProfilesPublic, resolveProfile, profileSummary } = require("./encode-profiles");
 
 const {
-  APP_DIR, DATA_DIR, MEDIA_DIR, EXPORTS_DIR, ANALYSIS_DIR, LIBRARY_DIR, PROJECT_FILE, PROXIES_DIR, ensureDirs, readSaved, writeSaved,
+  APP_DIR, DATA_DIR, MEDIA_DIR, EXPORTS_DIR, ANALYSIS_DIR, LIBRARY_DIR, PROJECT_FILE, PROXIES_DIR, ensureDirs, readSaved, writeSaved, countLibraryAssets,
 } = require("./paths");
 const { downloadImportUrl, kindFromName, maybeFaststart } = require("./import-url");
 const FX = require("./audio-fx");
@@ -1900,8 +1900,7 @@ async function callTool(name, args, attempt = 0) {
         ? fs.readdirSync(MEDIA_DIR).filter((f) => fs.statSync(path.join(MEDIA_DIR, f)).isFile())
         : [];
       const libSummary = ["sfx", "elements", "svg", "rive", "fonts"].map((d) => {
-        const dir = path.join(LIBRARY_DIR, d);
-        const n = fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
+        const n = countLibraryAssets(path.join(LIBRARY_DIR, d));
         return `${d}: ${n}`;
       }).join(", ");
       const cap = (arr, n) => arr.length > n ? arr.slice(0, n).concat(`… +${arr.length - n} more`) : arr;

@@ -571,3 +571,31 @@ test("riveCanvasSize caps dimensions at 2048 using one shared aspect-preserving 
   assert.deepEqual(riveCanvasSize(5000, 1), { w: 2048, h: 1 });
   assert.deepEqual(riveCanvasSize(0, 0), { w: 1, h: 1 });
 });
+
+test("countLibraryAssets counts nested assets and skips .gitkeep / README / LICENSE", () => {
+  const os = require("node:os");
+  const { countLibraryAssets } = require("../paths");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fc-rive-lib-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "pack"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, ".gitkeep"), "");
+    fs.writeFileSync(path.join(tmp, "README.md"), "");
+    fs.writeFileSync(path.join(tmp, "LICENSE"), "");
+    fs.writeFileSync(path.join(tmp, "one.riv"), "");
+    fs.writeFileSync(path.join(tmp, "readme.riv"), "");
+    fs.writeFileSync(path.join(tmp, "readme.svg"), "");
+    fs.writeFileSync(path.join(tmp, "license.mp3"), "");
+    fs.writeFileSync(path.join(tmp, "pack", "two.riv"), "");
+    fs.writeFileSync(path.join(tmp, "pack", "README.md"), "");
+    fs.writeFileSync(path.join(tmp, "pack", ".DS_Store"), "");
+    assert.equal(countLibraryAssets(tmp), 5);
+    assert.equal(countLibraryAssets(path.join(tmp, "missing")), 0);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("style.css styles timeline .thumbs on Rive clips too", () => {
+  const css = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
+  assert.match(css, /\.clip\.c-rive\s+\.thumbs\b/);
+});

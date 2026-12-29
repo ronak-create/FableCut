@@ -25,7 +25,8 @@
   ],
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "image:build": "docker build -t fablecut:latest -f Dockerfile ."
   },
   "keywords": [
     "video-editor",
