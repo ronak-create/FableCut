@@ -415,7 +415,7 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
   const clip = { id: "c_bad", kind: "rive", mediaId: "m_bad", props: {} };
   const runtime = {
     projectGen: 1,
-    mediaAux: new Map(), riveInst: new Map(),
+    mediaAux: new Map(), riveInst: new Map(), rivePending: new Map(),
     sourceRive: null, sourceRiveFailed: null,
   };
   const state = { dirtyTimeline: false, selId: null, libSelSrc: null };
@@ -424,7 +424,7 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
     "runtime", "state", "project", "riveRt", "lastDrawKey",
     "ensureRive", "fetch", "riveDelete", "riveCatalogFromFile", "riveResolveSelection",
     "riveClipSelKey", "riveSelectionKey", "riveNotifyFallback", "destroyRiveInst",
-    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "renderInspector", "riveCanvasSize",
+    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "anyClip", "renderInspector", "riveCanvasSize",
     "noteActivity", "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
     "mediaTimeAt", "projectFps",
     `${code}\nreturn { riveMediaFailed, loadRiveMedia, ensureRiveClip, getRiveCanvas };`
@@ -450,6 +450,7 @@ test("failed or in-flight .riv load is not re-fetched on every redraw, and retri
     async () => {},
     (id) => (id === media.id ? media : null),
     () => null,
+    (id) => (id === clip.id ? clip : null),
     () => {},
     riveCanvasSize,
     () => {},
@@ -499,7 +500,7 @@ test("stale loadRiveMedia completion after projectGen change releases file and l
   const media = { id: "m_r", kind: "rive", src: "/media/a.riv", width: 100, height: 100, duration: 1 };
   const runtime = {
     projectGen: 1,
-    mediaAux: new Map(), riveInst: new Map(),
+    mediaAux: new Map(), riveInst: new Map(), rivePending: new Map(),
     sourceRive: null, sourceRiveFailed: null,
   };
   const project = { clips: [] };
@@ -507,7 +508,7 @@ test("stale loadRiveMedia completion after projectGen change releases file and l
     "runtime", "state", "project", "riveRt", "lastDrawKey",
     "ensureRive", "fetch", "riveDelete", "riveCatalogFromFile", "riveResolveSelection",
     "riveClipSelKey", "riveSelectionKey", "riveNotifyFallback", "destroyRiveInst",
-    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "renderInspector",
+    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "anyClip", "renderInspector",
     "noteActivity", "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
     "mediaTimeAt", "projectFps",
     `${code}\nreturn { loadRiveMedia };`
@@ -518,7 +519,7 @@ test("stale loadRiveMedia completion after projectGen change releases file and l
     async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(4) }),
     (f) => deleted.push(f),
     () => CAT, riveResolveSelection, () => "", riveSelectionKey, () => {}, () => {}, () => null,
-    async () => {}, (id) => (id === media.id ? media : null), () => null, () => {}, () => {},
+    async () => {}, (id) => (id === media.id ? media : null), () => null, () => null, () => {}, () => {},
     () => [], () => {}, () => null, () => 0, () => 30,
   );
 
@@ -598,4 +599,74 @@ test("countLibraryAssets counts nested assets and skips .gitkeep / README / LICE
 test("style.css styles timeline .thumbs on Rive clips too", () => {
   const css = fs.readFileSync(path.join(ROOT, "style.css"), "utf8");
   assert.match(css, /\.clip\.c-rive\s+\.thumbs\b/);
+});
+
+test("ensureRiveClip shares pending init, preserves existing valid instance, and skips deleted clips", async () => {
+  const code = slice("function riveMediaFailed(", "async function prepareRiveFrame(");
+  let resolveRt = null;
+  let made = 0;
+  let destroyed = 0;
+  const media = { id: "m1", kind: "rive", src: "/media/a.riv", width: 800, height: 450, duration: 2 };
+  let liveClip = { id: "c1", kind: "rive", mediaId: "m1", props: {} };
+  const runtime = {
+    projectGen: 1,
+    mediaAux: new Map([["m1", { riveFile: {}, riveCatalog: CAT }]]),
+    riveInst: new Map(),
+    rivePending: new Map(),
+    sourceRive: null, sourceRiveFailed: null,
+  };
+  const api = new Function(
+    "runtime", "state", "project", "riveRt", "lastDrawKey",
+    "ensureRive", "fetch", "riveDelete", "riveCatalogFromFile", "riveResolveSelection",
+    "riveClipSelKey", "riveSelectionKey", "riveNotifyFallback", "destroyRiveInst",
+    "makeRiveInst", "grabRiveThumb", "getMedia", "getClip", "anyClip", "renderInspector", "riveCanvasSize",
+    "noteActivity", "riveBindFieldsForArtboard", "applyRiveBindData", "seekAndPaintRive",
+    "mediaTimeAt", "projectFps",
+    `${code}\nreturn { ensureRiveClip, getRiveCanvas };`
+  )(
+    runtime, { dirtyTimeline: false, selId: null, libSelSrc: null }, { clips: [liveClip] },
+    { rive: {}, failed: false }, "k",
+    () => new Promise((r) => { resolveRt = r; }),
+    async () => { throw new Error("should not fetch"); },
+    () => {}, () => CAT, riveResolveSelection,
+    (c) => riveSelectionKey(c.mediaId, "Main", "Intro"),
+    riveSelectionKey, () => {}, () => { destroyed++; },
+    () => { made++; return { canvas: { width: 800, height: 450 }, artboardName: "Main", animationName: "Intro" }; },
+    async () => {},
+    (id) => (id === media.id ? media : null),
+    (id) => (liveClip && id === liveClip.id ? liveClip : null),
+    (id) => (liveClip && id === liveClip.id ? liveClip : null),
+    () => {}, riveCanvasSize, () => {}, () => [], () => {}, () => null, () => 0, () => 30,
+  );
+
+  // Two concurrent calls share one pending initialization
+  const p1 = api.ensureRiveClip(liveClip);
+  const p2 = api.ensureRiveClip(liveClip);
+  assert.equal(p1, p2);
+  assert.equal(api.getRiveCanvas(liveClip, 0), null);
+  resolveRt();
+  const [i1, i2] = await Promise.all([p1, p2]);
+  assert.equal(i1, i2);
+  assert.equal(made, 1);
+  assert.equal(destroyed, 0);
+
+  // Existing valid instance is preserved after await
+  runtime.riveInst.clear();
+  const keep = { mediaId: "m1", selKey: riveSelectionKey("m1", "Main", "Intro") };
+  const p3 = api.ensureRiveClip(liveClip);
+  runtime.riveInst.set("c1", keep);
+  resolveRt();
+  assert.equal(await p3, keep);
+  assert.equal(made, 1);
+  assert.equal(destroyed, 0);
+
+  // Deleted clip while awaiting does not create an instance
+  runtime.riveInst.clear();
+  const staleRef = liveClip;
+  const p4 = api.ensureRiveClip(staleRef);
+  liveClip = null;
+  resolveRt();
+  assert.equal(await p4, null);
+  assert.equal(made, 1);
+  assert.equal(runtime.riveInst.size, 0);
 });
