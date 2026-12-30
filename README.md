@@ -216,7 +216,7 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 - **Jump to cut** — <kbd>↑</kbd> / <kbd>↓</kbd> move the playhead to the previous / next edit (clip In or Out). With a clip selected, the first taps land on that clip’s start then end (Premiere-style); with no selection they walk cuts on targeted tracks. In the Source monitor they jump among 0, In, Out, and duration. Left/right still step frames; Home/End still go to the sequence (or IN/OUT with Limit).
 - **Ripple delete** — the timeline **Ripple delete** button (or <kbd>⇧Del</kbd>) removes the selection and pulls later clips left on each **targeted** track to close the gap; plain <kbd>Del</kbd> still lifts (leaves a gap). Linked AV partners always move together, even on untargeted tracks (sync lock); locked clips are never deleted or moved.
 - **Reset a property** — <kbd>Ctrl/Cmd+click</kbd> an inspector **label** or **slider** restores that effect/prop to its default *and* clears every keyframe on the channel (scale → 1, opacity → 1, paired fields like Crop L/R reset together; transition labels clear the in/out transition). <kbd>Shift+click</kbd> a label is playhead-local: if you are parked on a keyframe it removes **that** keyframe only; otherwise it sets the value at the playhead to the default (auto-keys if the channel is already animated).
-- **Replace media** — the inspector's **Source** button (any video/audio/image/svg
+- **Replace media** — the inspector's **Source** button (any video/audio/image/svg/rive
   clip) swaps the underlying file while keeping position, trim, keyframes,
   transitions and every effect. Pick another item already in the bin or
   **Browse file…** to import and replace in one step. A video's linked L/R
@@ -347,6 +347,19 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   animation at any time). Agents can author their own vector overlays —
   lower-thirds, confetti, sparkles — as plain `.svg` files. Starters included.
 
+**Rive clips**
+
+- A first-class `rive` clip kind for `.riv` files. Each clip picks an artboard
+  and a linear animation by name (`riveArtboard` / `riveAnimation`); the
+  compositor seeks that animation to frame-quantized clip-local time
+  (preview and export share the path). One-shot / loop / ping-pong come from
+  the file. Click a Rive library item or clip to edit **data-binding** fields
+  (view-model strings, numbers, booleans, colors, enums) in the inspector —
+  library selection stores `media.riveData` (defaults for new clips); clip
+  selection stores `props.riveData`. `@rive-app/canvas-advanced` is fetched from a
+  CDN on first use — not an npm dependency; offline, a toast and the clip is
+  skipped.
+
 **Remake a reference video**
 
 - Give it a reference edit (a reel you like) and get back an **edit blueprint**:
@@ -379,7 +392,7 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 **Asset library**
 
 - `library/` folders surface as tabs in the UI: **Elements** (overlay art),
-  **Sound FX**, **SVG** — drop files in, the open editor refreshes live. It ships
+  **Sound FX**, **SVG**, **Rive** — drop files in, the open editor refreshes live. It ships
   60 animated SVG stickers (arrows and callouts, badges, reactions, like / follow /
   share prompts, accents, a timer and a checklist) and 24 frames and overlays
   (polaroid, film strip, phone, laptop, viewfinder, VHS, comic, torn paper, light
@@ -442,7 +455,8 @@ node server.js        # → http://localhost:7777
 
 Requirements: **Node 22+** and a Chromium-based browser. **ffmpeg on PATH** is
 optional but recommended (fast export + upload remuxing). AI background
-removal fetches its model from a CDN on first use.
+removal fetches its model from a CDN on first use. Rive clips similarly
+fetch `@rive-app/canvas-advanced` on first use.
 
 The server binds **127.0.0.1 only** (v1.3.1+). To use it from another device on
 your LAN, opt in explicitly: `HOST=0.0.0.0 FABLECUT_ALLOWED_HOSTS=<your-ip> node server.js`.
@@ -599,7 +613,7 @@ encoding-profiles.json
 project.json     your timeline (created on first run; gitignored)
 media/           project footage (gitignored)
 analysis/        cached edit blueprints from /api/analyze (gitignored)
-library/         default assets: elements/ sfx/ svg/ fonts/
+library/         default assets: elements/ sfx/ svg/ rive/ fonts/
 exports/         finished renders (gitignored)
 ```
 
@@ -719,6 +733,8 @@ examples in [`library/svg/`](library/svg/).
   yours to fill (gitignored): sound-effect sites typically don't allow
   redistributing their files in a public repo, so FableCut ships none of theirs —
   `library/sfx/README.md` lists good free sources.
+- `library/rive/` is the same pattern for `.riv` files (gitignored except the
+  README). Author them in Rive Editor and drop them in.
 - Export runs in the browser because the compositor *is* the browser; agents
   ask you to click Export (or render directly with ffmpeg from `media/`).
 

@@ -134,13 +134,14 @@
   <span class="tk-k">"sequence"</span>: <span class="tk-s">"main"</span>, <span class="tk-k">"sequences"</span>: [ { <span class="tk-k">"id"</span>: <span class="tk-s">"main"</span>, <span class="tk-k">"name"</span>: <span class="tk-s">"Main"</span> }, { <span class="tk-k">"id"</span>: <span class="tk-s">"seq_v9"</span>, <span class="tk-k">"name"</span>: <span class="tk-s">"Reel 9:16"</span>, <span class="tk-k">"width"</span>: <span class="tk-n">1080</span>, <span class="tk-k">"height"</span>: <span class="tk-n">1920</span>, <span class="tk-k">"clips"</span>: [ <span class="tk-c">/* … */</span> ] } ],
   <span class="tk-c">// ^ optional — several timelines in one project; the open one is this top level; see "Sequences"</span>
   <span class="tk-k">"media"</span>: [
-    { <span class="tk-k">"id"</span>: <span class="tk-s">"m_abc"</span>, <span class="tk-k">"name"</span>: <span class="tk-s">"intro.mp4"</span>, <span class="tk-k">"kind"</span>: <span class="tk-s">"video"</span>,  <span class="tk-c">// video|audio|image|svg</span>
+    { <span class="tk-k">"id"</span>: <span class="tk-s">"m_abc"</span>, <span class="tk-k">"name"</span>: <span class="tk-s">"intro.mp4"</span>, <span class="tk-k">"kind"</span>: <span class="tk-s">"video"</span>,  <span class="tk-c">// video|audio|image|svg|rive</span>
       <span class="tk-k">"src"</span>: <span class="tk-s">"/media/intro.mp4"</span>,             <span class="tk-c">// path under ./media or ./library (never a raw https:// URL)</span>
       <span class="tk-k">"duration"</span>: <span class="tk-n">12.4</span>, <span class="tk-k">"width"</span>: <span class="tk-n">1920</span>, <span class="tk-k">"height"</span>: <span class="tk-n">1080</span>,
       <span class="tk-k">"fps"</span>: <span class="tk-n">29.97</span>, <span class="tk-k">"codec"</span>: <span class="tk-s">"h264"</span>, <span class="tk-k">"audioCodec"</span>: <span class="tk-s">"aac"</span>, <span class="tk-k">"audioChannels"</span>: <span class="tk-n">2</span>, <span class="tk-k">"sampleRate"</span>: <span class="tk-n">48000</span>,
       <span class="tk-k">"size"</span>: <span class="tk-n">45200000</span>, <span class="tk-k">"bitrate"</span>: <span class="tk-n">29300000</span>, <span class="tk-c">// probed from the file (read-only; see "Media management")</span>
       <span class="tk-k">"favorite"</span>: <span class="tk-n">true</span>, <span class="tk-k">"tags"</span>: [ <span class="tk-s">"interview"</span>, <span class="tk-s">"day 1"</span> ],   <span class="tk-c">// optional: bin organization</span>
-      <span class="tk-k">"folderId"</span>: <span class="tk-n">null</span> },                    <span class="tk-c">// optional: id of a folders[] entry</span>
+      <span class="tk-k">"folderId"</span>: <span class="tk-n">null</span>,                      <span class="tk-c">// optional: id of a folders[] entry</span>
+      <span class="tk-k">"riveData"</span>: { <span class="tk-k">"text"</span>: <span class="tk-s">"LIVE"</span> } },      <span class="tk-c">// optional: view-model defaults for kind:"rive" (new clips copy these)</span>
     { <span class="tk-k">"id"</span>: <span class="tk-s">"m_abd"</span>, <span class="tk-k">"name"</span>: <span class="tk-s">"intro.denoise-medium.flac"</span>, <span class="tk-k">"kind"</span>: <span class="tk-s">"audio"</span>, <span class="tk-k">"src"</span>: <span class="tk-s">"/media/intro.denoise-medium.flac"</span>,
       <span class="tk-k">"derivedFrom"</span>: <span class="tk-s">"m_abc"</span>, <span class="tk-k">"denoise"</span>: <span class="tk-s">"medium"</span> }  <span class="tk-c">// a noise-reduced copy of m_abc (see "Audio mix")</span>
   ],
@@ -148,11 +149,11 @@
     {
       <span class="tk-k">"id"</span>: <span class="tk-s">"c_xyz"</span>,             <span class="tk-c">// unique string</span>
       <span class="tk-k">"mediaId"</span>: <span class="tk-s">"m_abc"</span>,        <span class="tk-c">// null for kind:"text", "adjust", "shape", "null" and "comp"</span>
-      <span class="tk-k">"kind"</span>: <span class="tk-s">"video"</span>,           <span class="tk-c">// video | audio | image | svg | text | adjust | shape | null | comp</span>
+      <span class="tk-k">"kind"</span>: <span class="tk-s">"video"</span>,           <span class="tk-c">// video | audio | image | svg | rive | text | adjust | shape | null | comp</span>
       <span class="tk-c">// kind:"comp" also has "compId" (a comps[] entry) — see "Compositions (nested sequences)"</span>
       <span class="tk-k">"track"</span>: <span class="tk-s">"V1"</span>,             <span class="tk-c">// Vn…V1 (video) | A1…An (audio); extras via UI +V/+A or tracks[]</span>
       <span class="tk-k">"start"</span>: <span class="tk-n">0</span>,                <span class="tk-c">// timeline position, seconds</span>
-      <span class="tk-k">"in"</span>: <span class="tk-n">2.5</span>,                 <span class="tk-c">// offset into source media, seconds (0 for image/svg/text)</span>
+      <span class="tk-k">"in"</span>: <span class="tk-n">2.5</span>,                 <span class="tk-c">// offset into source media, seconds (0 for image/svg/text; rive uses it like video)</span>
       <span class="tk-k">"duration"</span>: <span class="tk-n">5</span>,             <span class="tk-c">// clip length on timeline, seconds</span>
       <span class="tk-k">"name"</span>: <span class="tk-s">"intro"</span>,
       <span class="tk-k">"linkGroup"</span>: <span class="tk-s">"lg_abc"</span>,     <span class="tk-c">// OPTIONAL — AV link: video + per-channel audio stems share one id</span>
@@ -179,7 +180,7 @@
   ]
 }</code></pre><button class="copy" type="button" aria-label="Copy this example"><svg class="i i-cp" aria-hidden="true"><use href="#i-copy"/></svg><svg class="i i-ok" aria-hidden="true"><use href="#i-check"/></svg></button></div>
     <div class="docs-end">
-      <a class="more" href="https://github.com/ronak-create/FableCut/blob/main/CLAUDE.md#L376" rel="noopener" target="_blank">Edit this in CLAUDE.md <svg class="i i-ne" aria-hidden="true"><use href="#i-ne"/></svg></a>
+      <a class="more" href="https://github.com/ronak-create/FableCut/blob/main/CLAUDE.md#L417" rel="noopener" target="_blank">Edit this in CLAUDE.md <svg class="i i-ne" aria-hidden="true"><use href="#i-ne"/></svg></a>
       <a class="more" href="https://raw.githubusercontent.com/ronak-create/FableCut/main/CLAUDE.md" rel="noopener" target="_blank">The whole manual as Markdown <svg class="i i-ne" aria-hidden="true"><use href="#i-ne"/></svg></a>
     </div>
     <nav class="docs-pn" aria-label="Previous and next page"><a class="docs-pn-prev" href="../mcp/"><span>Previous</span><b>MCP tools</b></a><a class="docs-pn-next" href="../props/"><span>Next</span><b>Clip props</b></a></nav>

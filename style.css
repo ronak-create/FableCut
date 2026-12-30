@@ -1838,6 +1838,12 @@ body.track-size-s .clip.selected {
   color: #cfc8ff;
 }
 
+.insp-row.insp-rive-bind label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .insp-ctrls {
   display: flex;
   flex: 1;
@@ -2704,7 +2710,8 @@ body.track-size-s .clip .fade-grip {
   background: linear-gradient(180deg, #4c66ff33, #4c66ff11), #273575;
 }
 
-.clip.c-video .thumbs {
+.clip.c-video .thumbs,
+.clip.c-rive .thumbs {
   position: absolute;
   inset: 0;
   background-repeat: repeat-x;
@@ -2846,6 +2853,10 @@ body.track-size-s .clip.c-comp .comp-open-hint {
 
 .clip.c-null .clip-body {
   background: repeating-linear-gradient(90deg, #ff6b6b22 0 6px, transparent 6px 12px), #4a2430;
+}
+
+.clip.c-rive .clip-body {
+  background: linear-gradient(180deg, #7b6cff33, #7b6cff11), #3d2f7a;
 }
 
 .clip.c-adjust .clip-body {

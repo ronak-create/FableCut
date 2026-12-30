@@ -414,10 +414,10 @@ test("a file reloaded under the same name gets a new thumbnail URL", async () =>
   const t = loadThumbs(), m = { id: "m", kind: "video", src: "/media/a.mp4", duration: 4 };
   await t.grabThumb(m);
   const before = t.aux("m").thumb;
-  Object.assign(t.runtime, { clipEls: new Map(), wavePeaks: new Map(), audioBufs: new Map([[m.src, "old audio"]]) });
+  Object.assign(t.runtime, { clipEls: new Map(), riveInst: new Map(), rivePending: new Map(), wavePeaks: new Map(), audioBufs: new Map([[m.src, "old audio"]]) });
   const noop = () => {};
   const env = { runtime: t.runtime, thumbVersion: t.thumbVersion, grabThumb: t.grabThumb, proxyStatus: new Map(), state: { source: {} },
-    releaseClipEl: noop, seekMediaWhilePaused: noop, loadMediaMetadata: async () => {}, ensureWave: noop, renderBin: noop, refreshProxyStatus: noop };
+    releaseClipEl: noop, riveDelete: noop, seekMediaWhilePaused: noop, loadMediaMetadata: async () => {}, ensureWave: noop, renderBin: noop, refreshProxyStatus: noop };
   new Function(...Object.keys(env), `${app.slice(start, end)}; return reloadMediaSource;`)(...Object.values(env))(m);
   await new Promise((r) => setTimeout(r, 10));
   assert.ok(t.aux("m").thumb);

@@ -145,8 +145,8 @@ const PAGES = [
   },
   {
     slug: "library", nav: "Asset library", title: "Asset library", group: "The timeline",
-    lede: "Sound effects, overlays, fonts and animated SVGs that ship with the editor, and how to make your own.",
-    parts: [["The asset library", "*"], ["Authoring animated SVGs", "*"]],
+    lede: "Sound effects, overlays, fonts and animated SVGs that ship with the editor, plus your own Rive animations, and how to make your own.",
+    parts: [["The asset library", "*"], ["Authoring animated SVGs", "*"], ["Rive clips", "*"]],
   },
   {
     slug: "recipes", nav: "Recipes", title: "Recipes", group: "Guides",

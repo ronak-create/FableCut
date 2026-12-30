@@ -91,6 +91,15 @@ test("GET /api/library lists assets and validates the dir argument", async (t) =
   assert.match(one.headers.get("content-security-policy") || "", /sandbox/);
   await one.arrayBuffer();
 
+  const rive = await fetch(base + "/api/library?dir=rive");
+  assert.equal(rive.status, 200);
+  const riveItems = await rive.json();
+  assert.ok(Array.isArray(riveItems));
+  for (const item of riveItems) {
+    assert.doesNotMatch(item.name, /^(readme.*|\.gitkeep)$/i,
+      `library listing leaked a non-asset: ${item.name}`);
+  }
+
   for (const bad of ["", "bogus", "../..", "sfx/../../.."]) {
     const r = await fetch(base + "/api/library?dir=" + encodeURIComponent(bad));
     assert.equal(r.status, 400, `dir=${bad} should be refused`);

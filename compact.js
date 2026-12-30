@@ -394,7 +394,7 @@
     select: ["selAll", "selNone", "del", "ripple", "split", "menu", "edit"],
     trans: ["del", "trans", "edit"],
   };
-  const kindBar = (c) => BARS[c.kind] ? c.kind : c.kind === "svg" ? "image" : "multi";
+  const kindBar = (c) => BARS[c.kind] ? c.kind : (c.kind === "svg" || c.kind === "rive") ? "image" : "multi";
   function context() {
     if (runtime.selectMode) return "select";
     const c = getClip(state.selId);

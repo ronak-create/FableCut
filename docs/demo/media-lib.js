@@ -24,7 +24,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const KINDS = ["video", "audio", "image", "svg"];
+  const KINDS = ["video", "audio", "image", "svg", "rive"];
   /** Fields the server probes. Written back to the entry; never user-set. */
   const INFO_KEYS = ["size", "fps", "codec", "audioCodec", "audioChannels", "sampleRate", "bitrate"];
   const MAX_TAGS = 24, MAX_TAG_LEN = 32;
@@ -254,8 +254,9 @@
     mp4: "video", webm: "video", mov: "video", mkv: "video", m4v: "video", avi: "video",
     mp3: "audio", wav: "audio", ogg: "audio", m4a: "audio", aac: "audio", flac: "audio", opus: "audio",
     png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", svg: "svg",
+    riv: "rive",
   };
-  /** video | audio | image | svg from a file name or src, or null. */
+  /** video | audio | image | svg | rive from a file name or src, or null. */
   function kindFromName(n) {
     const ext = (/\.([a-z0-9]+)$/i.exec(String(n || "").split("?")[0]) || [])[1];
     return (ext && KIND_BY_EXT[ext.toLowerCase()]) || null;

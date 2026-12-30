@@ -23,7 +23,8 @@ Every Claude Code session then has these tools:
 - `fablecut_patch_project` — apply targeted ops (add/update/remove clip/media,
   set project fields, add and open sequences) without round-tripping the document. **Prefer this for edits.**
 - `fablecut_import_media` — copy a local file (or download an `https://` URL)
-  into `./media/` and register it. The stored `src` is always `/media/…`.
+  into `./media/` and register it (video/audio/image/svg/rive; remote SVG is
+  refused). The stored `src` is always `/media/…`.
 - `fablecut_files` — the real folders in `./media/`: list one, make folders, move or rename
   files and folders, trash and restore (nothing is deleted). See "Media management" below.
 - `fablecut_analyze_reference` — turn a reference video into an edit blueprint
@@ -288,12 +289,13 @@ SVG, Shapes, Templates); a group remembers the tab last open in it.
 | `library/sfx/`      | **SFX** | 30 sound effects in `starter/` that ship with FableCut, plus the user's own (the tab also searches sound effects online — see "Music") |
 | `library/elements/` | **Elements** | overlay art: alpha PNGs, light leaks, textures, stickers |
 | `library/svg/`      | **SVG**      | animated vector graphics **you author** (convention below) |
+| `library/rive/`     | **Rive**     | `.riv` animations (per-clip artboard + linear animation; CDN runtime, see below) |
 | `library/fonts/`    | font editor  | `.ttf/.otf/.woff/.woff2`, auto-registered, family name = file name; a variable font draws every `weight` |
 | `library/presets/`  | Inspector → Motion → Presets | saved animation presets, one `.json` each (see "Presets and templates") |
 | `library/templates/`| **Templates** | saved templates, one `.json` each, listed after the built-in ones |
 | `library/workflows/`| — | saved workflows, one `.json` each (see "Workflows") |
 
-- List via `GET /api/library?dir=sfx|elements|svg|fonts|presets|templates|workflows` (recursive; subfolders OK).
+- List via `GET /api/library?dir=sfx|elements|svg|rive|fonts|presets|templates|workflows` (recursive; subfolders OK).
 - To use one in the timeline, add a media entry whose `src` is its library path,
   e.g. `{ "id":"m_x", "name":"whoosh-short.mp3", "kind":"audio", "src":"/library/sfx/starter/whoosh-short.mp3" }`
   — then reference it from clips like any other media.
@@ -373,6 +375,45 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
 `halftone` with `blend:"multiply"` at a lower `opacity`). The text on a sticker
 (`number-marker`'s digit, a badge's word) is plain SVG text: edit the file to change it.
 
+## Rive clips (the `rive` clip kind)
+
+Import a `.riv` file into `media/` (or drop one in `library/rive/`) and
+register it as `"kind": "rive"`. Place the clip on a video track (default **V3**,
+same as SVG). Preview and export share one compositor path: a named linear
+animation is sought to clip-local time, painted onto an offscreen canvas, then
+`drawImage`'d.
+
+The runtime is **`@rive-app/canvas-advanced`**, loaded lazily from jsDelivr the
+first time a Rive clip is probed or drawn — same shape as MediaPipe `bgRemove`.
+It is **not** an npm dependency. Offline: a toast, and the clip is skipped.
+
+**Playback (linear animations only — exactly scrubbable):**
+1. Probe enumerates every artboard and its linear animations (name, duration,
+   FPS, loop mode) into runtime media metadata — not `project.json`.
+2. Each clip selects by **name**: `props.riveArtboard` and `props.riveAnimation`.
+   Empty / omitted = the file's default artboard and that board's first linear
+   animation (backward-compatible). Resolve by name, never index.
+   View-model **data binding** fields are listed in the inspector when you click
+   a Rive library item or a rive clip. Persist overrides as `props.riveData`
+   (path → value). Lists, images, fonts, artboards, and triggers are not editable.
+3. If a named item disappears after the source file is replaced, the clip falls
+   back to that default and the UI toasts.
+4. Seek is absolute and frame-quantized to `project.fps` (same as animated SVG):
+   `sourceTime = mediaTimeAt(clip, t)` (honors `in`, `speed`, speed ramps), then
+   clamp / wrap / reflect for one-shot / loop / ping-pong. The engine sets
+   `animation.time` and `apply(1)` — it does **not** `advance(delta)` or run a
+   Rive-owned loop, so `0.8 → 0.2 → 1.1` yields the same frame either way.
+5. One-shots hold the final frame past the source duration; loops wrap; existing
+   clip length is preserved when you change the selection. New clips take the
+   selected animation's duration.
+6. Files with no linear animation still draw (bind pose) but are not
+   timeline-scrubbable. State-machine names may appear in probe metadata; they
+   are not offered as animations.
+
+Layout / filter / motion props work like SVG. No chroma key or `bgRemove` on
+Rive clips. Two clips of the same `.riv` (or the same file with different
+artboard/animation selections) each get their own runtime instance.
+
 ## project.json schema
 
 ```jsonc
@@ -429,13 +470,14 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
   "sequence": "main", "sequences": [ { "id": "main", "name": "Main" }, { "id": "seq_v9", "name": "Reel 9:16", "width": 1080, "height": 1920, "clips": [ /* … */ ] } ],
   // ^ optional — several timelines in one project; the open one is this top level; see "Sequences"
   "media": [
-    { "id": "m_abc", "name": "intro.mp4", "kind": "video",  // video|audio|image|svg
+    { "id": "m_abc", "name": "intro.mp4", "kind": "video",  // video|audio|image|svg|rive
       "src": "/media/intro.mp4",             // path under ./media or ./library (never a raw https:// URL)
       "duration": 12.4, "width": 1920, "height": 1080,
       "fps": 29.97, "codec": "h264", "audioCodec": "aac", "audioChannels": 2, "sampleRate": 48000,
       "size": 45200000, "bitrate": 29300000, // probed from the file (read-only; see "Media management")
       "favorite": true, "tags": [ "interview", "day 1" ],   // optional: bin organization
-      "folderId": null },                    // optional: id of a folders[] entry
+      "folderId": null,                      // optional: id of a folders[] entry
+      "riveData": { "text": "LIVE" } },      // optional: view-model defaults for kind:"rive" (new clips copy these)
     { "id": "m_abd", "name": "intro.denoise-medium.flac", "kind": "audio", "src": "/media/intro.denoise-medium.flac",
       "derivedFrom": "m_abc", "denoise": "medium" }  // a noise-reduced copy of m_abc (see "Audio mix")
   ],
@@ -443,11 +485,11 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
     {
       "id": "c_xyz",             // unique string
       "mediaId": "m_abc",        // null for kind:"text", "adjust", "shape", "null" and "comp"
-      "kind": "video",           // video | audio | image | svg | text | adjust | shape | null | comp
+      "kind": "video",           // video | audio | image | svg | rive | text | adjust | shape | null | comp
       // kind:"comp" also has "compId" (a comps[] entry) — see "Compositions (nested sequences)"
       "track": "V1",             // Vn…V1 (video) | A1…An (audio); extras via UI +V/+A or tracks[]
       "start": 0,                // timeline position, seconds
-      "in": 2.5,                 // offset into source media, seconds (0 for image/svg/text)
+      "in": 2.5,                 // offset into source media, seconds (0 for image/svg/text; rive uses it like video)
       "duration": 5,             // clip length on timeline, seconds
       "name": "intro",
       "linkGroup": "lg_abc",     // OPTIONAL — AV link: video + per-channel audio stems share one id
@@ -490,7 +532,7 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
 | `blend` | "normal" | how the clip lays over what is under it (see Track mattes and blending) |
 | `matte` · `matteTrack` | — | a track matte (see Track mattes and blending) |
 
-**Layout** (video/image/svg):
+**Layout** (video/image/svg/rive):
 | prop | default | notes |
 |---|---|---|
 | `fit` | "contain" | contain · cover (fill canvas, crop overflow) · stretch · none (native px) |
@@ -499,7 +541,7 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
 | `reframe` | — | set by Reframe (`"follow"` or `"centre"`): the clip's `fit` and position are Reframe's own, so running it again replaces them (see "Sequences") |
 | `flipH`, `flipV` | false | mirror |
 
-**Filter / color** (video/image/svg):
+**Filter / color** (video/image/svg/rive):
 | prop | default | notes |
 |---|---|---|
 | `filterPreset` | "none" | one of: cinematic · teal-orange · noir · vintage · faded · warm · cold · pop · dreamy · retro · bw-soft · cyberpunk · sunset · midnight · fresh · soft-skin · bright-day · clean · tasty · golden · crisp · vivid-sky · lush-green · desert · ocean · 70s · 80s · 90s-cam · polaroid · sepia-tone · moody · dusk · rainy · neon-night · pastel · matte · bw-high · bw-film · silver · cyanotype · faded-film. Combines non-destructively with the sliders below. |
@@ -512,7 +554,7 @@ footage with `fit:"stretch"`, and overlays (`overlay-dust`, `light-leak-pink`,
 
 These are quick looks. For real grading use `props.grade` (see "Color" below).
 
-**Motion FX** (video/image/svg/adjust — all animatable):
+**Motion FX** (video/image/svg/rive/adjust — all animatable):
 | prop | default | notes |
 |---|---|---|
 | `shake` | 0 | camera-shake amplitude in px (deterministic — identical in export) |
@@ -571,6 +613,13 @@ These are quick looks. For real grading use `props.grade` (see "Color" below).
 | `textPath` | — | set the title along a path: one shape item (`path`, `line`, `ellipse`, `rect`, `polygon`, `star`) whose outline is the baseline; more lines follow on parallel curves below it. See "Motion paths, motion blur and text on a path" |
 | `pathOffset` · `pathAlign` | 0 · "start" | where along the path the text sits (% of its length, keyframable, wraps on closed paths) · which end of the text sits there: start · center · end |
 | `fontCutSet` | (curated) | array of font family names cycled by `font-cut`, e.g. `["Anton","Bebas Neue","Archivo Black","Oswald"]`; each is auto-loaded |
+
+**Rive clips only** (`kind:"rive"`):
+| prop | default | notes |
+|---|---|---|
+| `riveArtboard` | "" | artboard name; `""` = the file's default artboard |
+| `riveAnimation` | "" | linear animation name on that artboard; `""` = the first linear animation. State machines are not selectable. Missing names fall back to those defaults. |
+| `riveData` | | map of data-binding **path → value** applied to the artboard's default view-model instance (string / number / boolean / `#rrggbb` / enum name). Nested properties use `/` (`"Header/title"`). The inspector lists whatever the `.riv` exposes. Media-level `media.riveData` is the default for new clips; clip `props.riveData` overrides. |
 
 **Title styles (one-tap cohesive looks).** Text clips created in the UI now
 rotate through curated styles so titles vary instead of all looking basic (the
@@ -1058,7 +1107,7 @@ colour sits under **Animation**, and a note says its words follow the speech.
 
 ### Color
 
-A clip's color grade lives in `props.grade` on any video, image, svg or
+A clip's color grade lives in `props.grade` on any video, image, svg, rive or
 adjustment clip (an adjustment layer grades everything below it). It runs on
 the GPU (WebGL2; CPU fallback) **before** the clip is composited, in preview and
 export alike, so it comes before the Filter / color sliders and presets, which
@@ -2408,7 +2457,7 @@ user drops favourite takes on, cut into the edit from the Source monitor.
   letters, digits, `_` and `-` and they never change. Written text (names, titles, notes,
   tags, credits, `src`) is kept as it is.
 
-- Rendering order: V1 is drawn first, then V2, V3, … on top. SVG/image/text clips
+- Rendering order: V1 is drawn first, then V2, V3, … on top. SVG/Rive/image/text clips
   go on any V track (higher V lanes are handy overlay lanes). Add lanes with the
   timeline **+V** / **+A** buttons (or by listing them in `tracks`); up to 16 per kind.
   Right-click an empty track header → **Remove track** (disabled if the lane has
@@ -2637,7 +2686,7 @@ obvious cuts were missed, raise it if motion is being misread as cuts.
   `trash {paths, force?}` → `{trashed:[{id, src}], offline}` (409 while a project uses one or can't be read, unless `force:true`;
   a batch that stops part-way answers 400 with `trashed` and `failed`; `stillThere` lists uses whose file is still in place) ·
   `trash-list` → `{items}` · `restore {id}`. See "Media management".
-- `GET  /api/library?dir=sfx|elements|svg|fonts|presets|templates` — list library assets
+- `GET  /api/library?dir=sfx|elements|svg|rive|fonts|presets|templates` — list library assets
 - `GET  /api/presets` · `GET /api/templates` — the saved presets / templates, validated (bad files skipped);
   `POST /api/presets {preset}` · `POST /api/templates {template}` — validate one and save it as
   `library/presets/<id>.json` / `library/templates/<id>.json`, returning `{id, name, file}`
@@ -2654,7 +2703,8 @@ obvious cuts were missed, raise it if motion is being misread as cuts.
   HTTPS only; rejects localhost, private/link-local/CGNAT addresses, and
   redirects to those. Remote SVG is refused (`/media/*.svg` is served
   same-origin as `image/svg+xml` — a scripted SVG opened as a document would
-  run on the editor origin). Does not write `project.json` — register the media
+  run on the editor origin). Remote `.riv` is fine (binary). Does not write
+  `project.json` — register the media
   afterwards (UI and `fablecut_import_media` do this). Do **not** put a
   raw `https://` URL (or another origin, including `localhost` on a different
   port) in `media.src`: canvas CORS would taint the compositor and Fast /
@@ -2910,6 +2960,14 @@ behind its baseline. Pair with a `serifDrop`/`zoom-in` kicker above it.
 register `{kind:"svg", src:"/library/svg/foo.svg"}`, clip on V2/V3. Scale/move/
 rotate with normal props & keyframes; the SVG's own CSS animation plays on top,
 frame-accurately.
+
+**Rive overlay**: drop a `.riv` into `library/rive/` (or import into `media/`),
+register `{kind:"rive", src:"/library/rive/foo.riv"}`, clip on V2/V3. Default is
+the file's default artboard + first linear animation; pick another with
+`props: {riveArtboard:"Hero", riveAnimation:"Intro"}`. Scale/move/grade like
+any visual clip. Click the library item (or the clip) to edit view-model
+fields in the inspector — persist them as `props.riveData`, e.g.
+`{riveData:{text:"LIVE"}}`.
 
 **Whoosh on a cut**: `whoosh-short.mp3` (0.45 s) from `library/sfx/starter/` on A2, starting
 0.22 s before the cut so it peaks on it.

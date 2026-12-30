@@ -57,6 +57,7 @@
     textAnim: "none", wordRate: 0.15, highlightColor: "#ffd166", direction: "auto", count: 0, countDecimals: 0, countSeparator: "", boxW: 0, boxH: 0, boxFit: false, vAlign: "middle",
     anchorX: 0, anchorY: 0, trimStart: 0, trimEnd: 100, trimOffset: 0,
     autoOrient: false, motionBlur: 0, motionBlurSamples: 8, pathOffset: 0, pathAlign: "start",
+    riveArtboard: "", riveAnimation: "",
   };
 
   /* ── Timeline edits (patch ops split … crossfade) ──
@@ -148,7 +149,7 @@
         if (m.kind === "video") {
           try { const n = ctx && ctx.audioChannels ? ctx.audioChannels(m) : null; if (n != null) stems = n; } catch { /* no ffprobe: assume stereo */ }
         }
-        const r = (name === "insert" ? E.insertAt : E.overwriteAt)(m, timed ? inn : 0, dur, num(op.at, "at"), stems);
+        const r = (name === "insert" ? E.insertAt : E.overwriteAt)(m, timed || m.kind === "rive" ? inn : 0, dur, num(op.at, "at"), stems);
         if (typeof r === "string") throw refused(r.replace(" — click a track name to target it (and unlock it)", " — every lane for it is untargeted or locked (pass tracks:[…])"));
         const placed = r.clip ? (r.clip.linkGroup ? proj.clips.filter((x) => x.linkGroup === r.clip.linkGroup) : [r.clip]) : [];
         return `${name}@${r3(r.at)} ` + placed.map((x) => `+${x.id}(${x.track})`).join("") + (name === "insert" ? ` · later clips moved +${r3(dur)}s` : "");
@@ -556,7 +557,7 @@
           for (const id of ids) {
             const c = proj.clips.find((x) => x.id === id);
             if (!c) throw new Error("setGrade: no clip " + id);
-            if (!["video", "image", "svg", "adjust"].includes(c.kind)) throw new Error(`setGrade: ${id} is a ${c.kind} clip — grades go on video, image, svg or adjust clips`);
+            if (!["video", "image", "svg", "rive", "adjust"].includes(c.kind)) throw new Error(`setGrade: ${id} is a ${c.kind} clip — grades go on video, image, svg, rive or adjust clips`);
             refuseLocked("setGrade", lockReason(c), op);
             const cur = c.props?.grade;
             let base = op.replace ? null : cur;
@@ -580,7 +581,7 @@
           for (const id of ids) {
             const c = proj.clips.find((x) => x.id === id);
             if (!c) throw new Error("setGradeLayer: no clip " + id);
-            if (!["video", "image", "svg", "adjust"].includes(c.kind)) throw new Error(`setGradeLayer: ${id} is a ${c.kind} clip — grades go on video, image, svg or adjust clips`);
+            if (!["video", "image", "svg", "rive", "adjust"].includes(c.kind)) throw new Error(`setGradeLayer: ${id} is a ${c.kind} clip — grades go on video, image, svg, rive or adjust clips`);
             refuseLocked("setGradeLayer", lockReason(c), op);
             const layers = (c.props?.grade?.layers || []).map((l) => ({ ...l }));
             let i = byName ? layers.findIndex((l) => l.name === op.layer.trim()) : op.layer;
