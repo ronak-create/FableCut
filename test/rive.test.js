@@ -274,7 +274,7 @@ test("Source monitor renders Rive media with clip overrides and fallback duratio
   const c = { id: "c_r1", kind: "rive", mediaId: "m_r1", props: { riveArtboard: "Alt", riveAnimation: "Spin", riveData: { text: "CLIP" } } };
   const state = { source: { mediaId: "m_r1", fromClipId: null, time: 0.4, in: null, out: null } };
   const runtime = {
-    mediaAux: new Map([["m_r1", { riveFile: {}, riveCatalog: CAT }]]),
+    mediaAux: new Map(),
     sourceRive: null, sourceRivePending: null, sourceRiveFailed: null, sourceRiveGen: 0,
   };
   const bound = [];
@@ -306,10 +306,14 @@ test("Source monitor renders Rive media with clip overrides and fallback duratio
     () => 30, (t) => String(t), (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
   );
 
-  // Unprobed Rive falls back to 5s like image/svg
+  // Unprobed Rive falls back to 5s like image/svg, or uses m.duration before catalog loads
   assert.equal(api.sourceDur(), 5);
   m.duration = 2.4;
   assert.equal(api.sourceDur(), 2.4);
+
+  // Once probed, Source uses the resolved animation's duration
+  runtime.mediaAux.set("m_r1", { riveFile: {}, riveCatalog: CAT });
+  assert.equal(api.sourceDur(), 1.2);
 
   // First draw kicks off building the Source Rive instance for the default artboard/animation
   api.drawSourceFrame();
@@ -329,8 +333,9 @@ test("Source monitor renders Rive media with clip overrides and fallback duratio
   assert.deepEqual(bound.at(-1), { text: "FILE", live: true });
   assert.equal(seeked.at(-1), 0.4);
 
-  // Switching to a timeline clip of the same media uses its artboard, animation, and merged data
+  // Switching to a timeline clip of the same media uses its artboard, animation, duration, and merged data
   state.source.fromClipId = c.id;
+  assert.equal(api.sourceDur(), 0.8);
   const spec = api.sourceRiveSpec(m);
   assert.equal(spec.artboard, "Alt");
   assert.equal(spec.animation, "Spin");
@@ -928,4 +933,105 @@ test("grabRiveThumb tries mid-animation if frame 0 is blank and skips saving an 
   assert.deepEqual(sought, [0, 0.6]);
   assert.equal(runtime.mediaAux.get("m_t").thumb, "data:image/jpeg;base64,ok");
   assert.equal(renders, 1);
+});
+
+test("Source monitor uses the clip's selected Rive animation length and preserves marks on Replace", () => {
+  const winAndReplace = slice("function sourceInsertWindow() {", "/* Resolve (and cache) a media's real channel count");
+  const durAndPersist = slice("function sourceMedia() {", "function clearSource()");
+  const loadFns = slice("function loadSourceFromMedia(m, opts = {}) {", "function setSourceInMark(at)");
+  const specFn = slice("function sourceRiveSpec(m) {", "async function ensureSourceRive(m)");
+  const vehiclesCat = {
+    defaultArtboard: "Car",
+    artboards: [{
+      name: "Car", width: 800, height: 450,
+      animations: [
+        { name: "idle", duration: 2, fps: 60, loop: 1 },
+        { name: "curves", duration: 5, fps: 60, loop: 1 },
+      ],
+      stateMachines: [],
+      bindings: null,
+    }],
+  };
+  const m = { id: "m_veh", kind: "rive", name: "vehicles.riv", duration: 2, width: 800, height: 450 };
+  const c = {
+    id: "c_veh", kind: "rive", mediaId: "m_veh", track: "V3",
+    start: 0, duration: 4, in: 0,
+    props: { riveArtboard: "Car", riveAnimation: "curves" },
+    keyframes: {},
+  };
+  const later = { id: "c_next", kind: "rive", mediaId: "m_veh", track: "V3", start: 4, duration: 3, in: 0, props: {}, keyframes: {} };
+  const project = { media: [m], clips: [c, later] };
+  const state = {
+    playing: false, time: 0, dirtyTimeline: false,
+    source: { mediaId: null, fromClipId: null, time: 0, in: null, out: null, playing: false },
+  };
+  const runtime = {
+    mediaAux: new Map([["m_veh", { riveFile: {}, riveCatalog: vehiclesCat }]]),
+    sourceMarks: new Map(),
+    sourceEl: null,
+    sourceRive: null,
+    sourceRiveFailed: null,
+  };
+  const api = new Function(
+    "project", "state", "runtime", "MIN_DUR",
+    "getMedia", "getClip", "clipSpeed", "hasSpeedRamp", "clipEnd",
+    "riveResolveSelection", "riveSelectionKey",
+    "clamp", "pause", "pauseSource", "ensureSourceEl", "releaseSourceRive",
+    "ensureSourceRive", "setMonitorMode", "updateSourceScrub", "seekSourceEl",
+    "loadMediaMetadata", "loadSvgMedia", "mediaTimeAt", "toast", "toastLocked",
+    "sourceEditTracks", "EDIT", "pruneSelection", "selectClip", "pushUndo",
+    "isGroupLocked", "withLinked", "withoutLocked", "isEditTarget",
+    "shiftKF", "scheduleSave", "ensurePlayheadVisible", "renderInspector",
+    "lastDrawKey", "noteActivity",
+    `${durAndPersist}\n${specFn}\n${loadFns}\n${winAndReplace}\nreturn { sourceDur, loadSourceFromClip, sourceInsertWindow, replaceSourceAtPlayhead };`
+  )(
+    project, state, runtime, 0.05,
+    (id) => project.media.find((x) => x.id === id) || null,
+    (id) => project.clips.find((x) => x.id === id) || null,
+    () => 1, () => false, (x) => x.start + x.duration,
+    riveResolveSelection, riveSelectionKey,
+    (v, lo, hi) => Math.min(hi, Math.max(lo, v)),
+    () => {}, () => {}, () => null, () => {},
+    async () => null, () => {}, () => {}, () => {},
+    async () => {}, async () => {}, () => 0, () => {}, () => {},
+    () => [true], {}, () => {}, () => {}, () => {},
+    () => false, (xs) => xs, (xs) => xs, () => true,
+    (kf) => kf, () => {}, () => {}, () => {},
+    "", () => {},
+  );
+
+  // 4s clip on "curves" (5s) opens with a 5s Source, keeps playhead at 3.2s, and Replace keeps clip & later clips intact
+  api.loadSourceFromClip(c, { time: 3.2 });
+  assert.equal(api.sourceDur(), 5);
+  assert.equal(state.source.time, 3.2);
+  assert.deepEqual(api.sourceInsertWindow(), { m, inn: 0, duration: 4 });
+  api.replaceSourceAtPlayhead();
+  assert.equal(c.duration, 4);
+  assert.equal(later.start, 4);
+
+  // A looped Rive clip longer than its animation (8s on 5s "curves") also survives Replace unchanged
+  c.duration = 8;
+  later.start = 8;
+  api.loadSourceFromClip(c, { time: 6.5 });
+  assert.equal(api.sourceDur(), 8);
+  assert.equal(state.source.time, 6.5);
+  assert.deepEqual(api.sourceInsertWindow(), { m, inn: 0, duration: 8 });
+  api.replaceSourceAtPlayhead();
+  assert.equal(c.duration, 8);
+  assert.equal(later.start, 8);
+
+  // Clearing Out reverts Source length to the selected animation's natural duration (5s)
+  state.source.out = null;
+  assert.equal(api.sourceDur(), 5);
+
+  // Before the .riv catalog loads (only default m.duration=2 known), a 4s clip still isn't chopped to 2s
+  runtime.mediaAux.set("m_veh", { riveFile: null, riveCatalog: null });
+  c.duration = 4;
+  later.start = 4;
+  api.loadSourceFromClip(c, { time: 3 });
+  assert.equal(api.sourceDur(), 4);
+  assert.equal(state.source.time, 3);
+  api.replaceSourceAtPlayhead();
+  assert.equal(c.duration, 4);
+  assert.equal(later.start, 4);
 });

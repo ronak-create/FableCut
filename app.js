@@ -1180,6 +1180,7 @@ function applyInspectorReset(keys, channelWide) {
   if (keys.some((k) => k === "riveArtboard" || k === "riveAnimation")) {
     if (keys.includes("riveArtboard")) c.props.riveAnimation = "";
     releaseClipEl(c.id);
+    if (state.source.fromClipId === c.id) setSourceTime(state.source.time);
     state.dirtyTimeline = true;
   }
   scheduleSave();
@@ -7976,6 +7977,7 @@ function renderInspector(lite) {
             c.props.riveAnimation = ab.animations[0]?.name || "";
         }
         releaseClipEl(c.id);
+        if (state.source.fromClipId === c.id) setSourceTime(state.source.time);
         state.dirtyTimeline = true;
         scheduleSave();
         renderInspector();
@@ -8461,7 +8463,14 @@ function sourceMedia() { return state.source.mediaId ? getMedia(state.source.med
 function sourceDur() {
   const m = sourceMedia();
   if (!m) return 0;
-  if (m.kind === "image" || m.kind === "svg" || m.kind === "rive") return Math.max(m.duration || 5, 0.1);
+  if (m.kind === "rive") {
+    const spec = sourceRiveSpec(m);
+    const animDur = spec.sel.animation?.duration
+      || (runtime.sourceRive?.mediaId === m.id && runtime.sourceRive?.selKey === spec.selKey ? runtime.sourceRive.animDuration : 0)
+      || m.duration || 5;
+    return Math.max(animDur, state.source.out || 0, 0.1);
+  }
+  if (m.kind === "image" || m.kind === "svg") return Math.max(m.duration || 5, 0.1);
   return Math.max(+m.duration || 0, 0);
 }
 function persistSourceMarks() {
@@ -8838,7 +8847,7 @@ function loadSourceFromMedia(m, opts = {}) {
     state.source.in = null;
     state.source.out = null;
   }
-  const dur = Math.max(+m.duration || (m.kind === "image" || m.kind === "svg" || m.kind === "rive" ? 5 : 0), 0);
+  const dur = sourceDur();
   // Re-opening the same media without an explicit time keeps the Source playhead.
   let t;
   if (opts.time != null) t = +opts.time;
