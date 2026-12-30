@@ -1091,6 +1091,7 @@ test("onProjectSwitched and reloadMediaSource release Rive instances and File ha
     riveInst: new Map([["c_a", instA], ["c_b", instB]]),
     rivePending: new Map([["c_a", { mediaId: "m_a" }]]),
     mediaAux: new Map([["m_a", { riveFile: fileA }], ["m_b", { riveFile: fileB }], ["m_img", { img: {} }]]),
+    sourceMarks: new Map([["m_a", { in: 0, out: 4 }]]),
     wavePeaks: new Map(),
   };
   const onProjectSwitched = new Function(
@@ -1112,4 +1113,5 @@ test("onProjectSwitched and reloadMediaSource release Rive instances and File ha
   assert.equal(runtime2.riveInst.size, 0);
   assert.equal(runtime2.rivePending.size, 0);
   assert.equal(runtime2.mediaAux.size, 0);
+  assert.equal(runtime2.sourceMarks.size, 0);
 });

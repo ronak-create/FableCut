@@ -4504,6 +4504,7 @@ function onProjectSwitched() {
   runtime.rivePending.clear();
   for (const aux of runtime.mediaAux.values()) riveDelete(aux.riveFile);
   runtime.mediaAux.clear();
+  runtime.sourceMarks.clear();
   runtime.wavePeaks.clear();
   proxyStatus.clear();
 }
