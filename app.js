@@ -3143,6 +3143,14 @@ function reloadMediaSource(m, oldSrc) {
   proxyStatus.delete(m.id);
   for (const [id, el] of runtime.clipEls)
     if (el._fcSrc === m.src || (oldSrc && el._fcSrc === oldSrc) || (proxySrc && el._fcSrc === proxySrc)) releaseClipEl(id);
+  for (const [id, inst] of runtime.riveInst) {
+    if (inst.mediaId === m.id) { destroyRiveInst(inst); runtime.riveInst.delete(id); }
+  }
+  for (const [id, pend] of runtime.rivePending) {
+    if (pend.mediaId === m.id) runtime.rivePending.delete(id);
+  }
+  if (runtime.sourceRive?.mediaId === m.id) releaseSourceRive();
+  riveDelete(runtime.mediaAux.get(m.id)?.riveFile);
   runtime.mediaAux.delete(m.id);
   thumbVersion.set(m.src, (thumbVersion.get(m.src) || 0) + 1);
   runtime.wavePeaks.delete(m.id);
@@ -4491,6 +4499,10 @@ function onProjectSwitched() {
   // duplicate or a template shares with a different file: rebuild them for this project
   pause();
   for (const id of [...runtime.clipEls.keys()]) releaseClipEl(id);
+  for (const inst of runtime.riveInst.values()) destroyRiveInst(inst);
+  runtime.riveInst.clear();
+  runtime.rivePending.clear();
+  for (const aux of runtime.mediaAux.values()) riveDelete(aux.riveFile);
   runtime.mediaAux.clear();
   runtime.wavePeaks.clear();
   proxyStatus.clear();

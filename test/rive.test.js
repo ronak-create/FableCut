@@ -1035,3 +1035,81 @@ test("Source monitor uses the clip's selected Rive animation length and preserve
   assert.equal(c.duration, 4);
   assert.equal(later.start, 4);
 });
+
+test("onProjectSwitched and reloadMediaSource release Rive instances and File handles before dropping mediaAux", () => {
+  const switchFn = slice("function onProjectSwitched() {", "function initProjectsUi()");
+  const reloadFn = slice("function reloadMediaSource(m, oldSrc) {", "/** Point a media entry at another file.");
+  const events = [];
+  const fileA = { id: "fileA", delete() { events.push("del:fileA"); } };
+  const fileB = { id: "fileB", delete() { events.push("del:fileB"); } };
+  const instA = { mediaId: "m_a", name: "instA" };
+  const instB = { mediaId: "m_b", name: "instB" };
+
+  // 1) reloadMediaSource releases only the reloaded media's Rive instances, sourceRive, and File handle
+  const runtime1 = {
+    clipEls: new Map(),
+    riveInst: new Map([["c_a", instA], ["c_b", instB]]),
+    rivePending: new Map([["c_a", { mediaId: "m_a" }], ["c_b", { mediaId: "m_b" }]]),
+    sourceRive: { mediaId: "m_a" },
+    mediaAux: new Map([["m_a", { riveFile: fileA }], ["m_b", { riveFile: fileB }]]),
+    wavePeaks: new Map(),
+    audioBufs: new Map(),
+  };
+  const reloadMediaSource = new Function(
+    "runtime", "state", "proxyStatus", "thumbVersion",
+    "releaseClipEl", "destroyRiveInst", "releaseSourceRive", "riveDelete",
+    "clearSource", "loadSourceFromMedia", "seekMediaWhilePaused",
+    "loadMediaMetadata", "grabThumb", "ensureWave", "renderBin", "refreshProxyStatus",
+    `${reloadFn}\nreturn reloadMediaSource;`
+  )(
+    runtime1, { source: { mediaId: "m_a" }, dirtyTimeline: false }, new Map(), new Map(),
+    () => {},
+    (inst) => events.push(`inst:${inst.name}`),
+    () => { events.push("srcRive"); runtime1.sourceRive = null; },
+    (f) => { if (f) f.delete(); },
+    () => events.push("clearSource"),
+    () => events.push("loadSource"),
+    () => {},
+    async () => {}, () => Promise.resolve(), () => {}, () => {}, () => {},
+  );
+
+  reloadMediaSource({ id: "m_a", kind: "rive", src: "/media/a.riv" });
+  assert.deepEqual(events.slice(0, 3), ["inst:instA", "srcRive", "del:fileA"]);
+  assert.equal(runtime1.riveInst.has("c_a"), false);
+  assert.equal(runtime1.riveInst.has("c_b"), true);
+  assert.equal(runtime1.rivePending.has("c_a"), false);
+  assert.equal(runtime1.rivePending.has("c_b"), true);
+  assert.equal(runtime1.mediaAux.has("m_a"), false);
+  assert.equal(runtime1.mediaAux.has("m_b"), true);
+
+  // 2) onProjectSwitched destroys all Rive instances and deletes all Rive Files before clearing mediaAux
+  events.length = 0;
+  const runtime2 = {
+    projectGen: 1, saveTimer: null, saveFailed: false,
+    undo: [], redo: [], seqUndo: new Map(), seqOpen: null,
+    clipEls: new Map(),
+    riveInst: new Map([["c_a", instA], ["c_b", instB]]),
+    rivePending: new Map([["c_a", { mediaId: "m_a" }]]),
+    mediaAux: new Map([["m_a", { riveFile: fileA }], ["m_b", { riveFile: fileB }], ["m_img", { img: {} }]]),
+    wavePeaks: new Map(),
+  };
+  const onProjectSwitched = new Function(
+    "runtime", "state", "exportQueue", "proxyStatus",
+    "renderQueue", "toast", "clearSource", "setSelection", "pause",
+    "releaseClipEl", "destroyRiveInst", "riveDelete",
+    `${switchFn}\nreturn onProjectSwitched;`
+  )(
+    runtime2, { compCtx: null }, [], new Map(),
+    () => {}, () => {},
+    () => events.push("clearSource"),
+    () => {}, () => {}, () => {},
+    (inst) => events.push(`inst:${inst.name}`),
+    (f) => { if (f) f.delete(); },
+  );
+
+  onProjectSwitched();
+  assert.deepEqual(events, ["clearSource", "inst:instA", "inst:instB", "del:fileA", "del:fileB"]);
+  assert.equal(runtime2.riveInst.size, 0);
+  assert.equal(runtime2.rivePending.size, 0);
+  assert.equal(runtime2.mediaAux.size, 0);
+});
