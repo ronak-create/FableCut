@@ -228,6 +228,7 @@
     const out = [];
     for (const block of src.split(/\n{2,}/)) {
       const lines = block.split("\n").filter((l) => l.trim() !== "");
+      if (vtt && /^(?:NOTE(?:[ \t]|$)|STYLE[ \t]*$|REGION[ \t]*$)/.test(lines[0] || "")) continue;
       const at = lines.findIndex((l) => l.includes("-->"));
       if (at < 0) continue;
       const [a, b] = lines[at].split("-->");

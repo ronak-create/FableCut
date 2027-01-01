@@ -128,6 +128,24 @@ test("WebVTT decoding recognizes a header preceded by blank lines", () => {
   assert.deepEqual(C.parse(imported), [{ start: 1, end: 3, text: "Tom & Jerry" }]);
 });
 
+test("WebVTT skips NOTE, STYLE, and REGION blocks even when they contain timing arrows", () => {
+  const imported = [
+    "WEBVTT",
+    "NOTE\n00:00:01.000 --> 00:00:02.000\ncommented cue",
+    "NOTE\ttabbed\n00:00:02.000 --> 00:00:03.000\ntab comment",
+    "STYLE\n::cue { color: red; }\n00:00:03.000 --> 00:00:04.000\nnot a cue",
+    "REGION\nid:r1\n00:00:04.000 --> 00:00:05.000\nnot a cue",
+    "NOTES\n00:00:05.000 --> 00:00:06.000\nvalid identifier",
+    "00:00:06.000 --> 00:00:07.000\nHello",
+  ].join("\n\n");
+  assert.deepEqual(C.parse(imported), [
+    { start: 5, end: 6, text: "valid identifier" },
+    { start: 6, end: 7, text: "Hello" },
+  ]);
+  const srt = "NOTE\n00:00:01,000 --> 00:00:02,000\nSRT cue\n";
+  assert.deepEqual(C.parse(srt), [{ start: 1, end: 2, text: "SRT cue" }], "SubRip behavior is unchanged");
+});
+
 test("fromClips lists the caption clips in time order", () => {
   const clips = [
     { kind: "text", start: 5, duration: 1, props: { caption: true, text: "second" } },
