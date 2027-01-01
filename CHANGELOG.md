@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - WebVTT caption import and export preserve literal ampersands and angle brackets instead of showing escapes or losing text. Import also decodes numeric references and quotes, skips decoded blank cues, and accepts leading blank lines before the header.
+- WebVTT caption import skips `NOTE`, `STYLE`, and `REGION` blocks even when they contain `-->` timing lines.
 
 ## [1.25.0] - 2026-12-26
 
